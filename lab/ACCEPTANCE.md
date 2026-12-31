@@ -100,7 +100,7 @@ X25519 was listed first (server preference enforced).
   OpenAPI 3.1 schema: passes. After deliberately changing
   `HandshakeJson.properties.endpoint.type` to `integer`, it exited 1 with 15
   schema failures (`'hello' is not of type 'integer'`); reverted and passed.
-- **Postman**: collection v2.1 has one request per hostname (8 requests),
+- **Postman**: collection v2.1 has one request per hostname (9 requests),
   example responses from captured handshakes, and collection variable
   `base_domain`. Newman imported and ran it against the local instance:
   **requests 8, failed 0** (local trust of dev roots and a `SecP384r1MLKEM1024`
@@ -175,7 +175,7 @@ are in `lab/RUNBOOK.md`.
 
 Local checks added for these remarks: `lab/scripts/check_deploy_hygiene.py`
 (no old SSH/cloud/IP leftovers; signing, ancestry, updater/helper, rollback),
-`lab/scripts/test_page_commands.py` (extracts the 24 command blocks from the
+`lab/scripts/test_page_commands.py` (extracts the 27 command blocks from the
 rendered landing page and runs them in clean directories against a local
 instance; ML-DSA/mixed download their root first, public hosts use the
 default trust store), `lab/scripts/test_roots.py` (page, `/roots/`,

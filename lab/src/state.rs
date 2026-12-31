@@ -12,15 +12,15 @@ use openssl::x509::X509;
 use serde::{Deserialize, Serialize};
 
 use crate::api::{
-    CertificateStatus, EndpointState, ProbeResultJson, ReadyCheck, ReadyJson, RootEntry, RootsJson,
-    StatusJson, VersionJson,
+    CaKeyType, CertificateStatus, EndpointState, ProbeResultJson, ReadyCheck, ReadyJson, RootEntry,
+    RootsJson, StatusJson, VersionJson,
 };
 use crate::config::Config;
 use crate::shared;
 use crate::tls::{self, TlsState};
 
-/// Measured one full pq-doctor profile run (8 hostnames x checks x 3 repeats):
-/// 102 connections. Three runs are 306 connections, so allow 360 per window.
+/// Measured one full pq-doctor profile run (102 connections). Three runs are
+/// 306 connections, so allow 360 per window.
 pub const PROFILE_RUN_CONNECTIONS: u32 = 102;
 pub const RATE_LIMIT: u32 = 360;
 pub const RATE_WINDOW_SECS: u64 = 60;
@@ -354,6 +354,38 @@ impl AppState {
             detail: cert_detail,
         });
 
+        let mut public_key_ok = true;
+        let mut public_key_failing = Vec::new();
+        for host in shared::shared()
+            .hostnames
+            .iter()
+            .filter(|h| h.certificate == "public")
+        {
+            match tls.by_id.get(&host.id) {
+                Some(t) if t.leaf_key_bits >= 384 => {}
+                Some(t) => {
+                    public_key_ok = false;
+                    public_key_failing.push(format!(
+                        "{} public leaf key is {} bits (minimum 384)",
+                        host.id, t.leaf_key_bits
+                    ));
+                }
+                None => {
+                    public_key_ok = false;
+                    public_key_failing.push(format!("{} public leaf not loaded", host.id));
+                }
+            }
+        }
+        checks.push(ReadyCheck {
+            name: "public_leaf_key".into(),
+            ok: public_key_ok,
+            detail: if public_key_ok {
+                "all public leaf keys are at least 384 bits".into()
+            } else {
+                public_key_failing.join("; ")
+            },
+        });
+
         let tls_ok = tls::openssl_version_ok();
         let (maj, min, patch) = tls::openssl_version_number();
         checks.push(ReadyCheck {
@@ -405,9 +437,41 @@ impl AppState {
     }
 
     pub fn roots_json(&self) -> RootsJson {
+        let table: serde_json::Value = serde_json::from_str(shared::CA_KEY_TYPES_JSON)
+            .unwrap_or_else(|_| serde_json::json!({}));
+        let mut key_types = Vec::new();
+        for role in ["roots", "intermediates", "leaves"] {
+            let singular = match role {
+                "roots" => "root",
+                "intermediates" => "intermediate",
+                _ => "leaf",
+            };
+            if let Some(items) = table.get(role).and_then(serde_json::Value::as_array) {
+                for item in items {
+                    key_types.push(CaKeyType {
+                        role: singular.to_string(),
+                        name: item
+                            .get("name")
+                            .and_then(serde_json::Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        key_type: item
+                            .get("key_type")
+                            .and_then(serde_json::Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        chain: item
+                            .get("chain")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_string),
+                    });
+                }
+            }
+        }
         RootsJson {
             sha256_over: "DER-encoded certificate (not the PEM text)".into(),
             reproduce: "openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r".into(),
+            key_types,
             roots: self.roots.read().unwrap().clone(),
         }
     }
@@ -575,10 +639,15 @@ pub fn load_roots(dir: &Path) -> Result<Vec<RootEntry>> {
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let key_type = cert
+            .public_key()
+            .map(|k| tls::key_type_label(&k))
+            .unwrap_or_else(|_| "unknown".to_string());
         roots.push(RootEntry {
             name,
             file,
             sha256: tls::der_to_hex(&sha256(&der)),
+            key_type,
             pem,
         });
     }

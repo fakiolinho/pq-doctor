@@ -9,9 +9,22 @@
       "hostname": "lab.postquantumindex.org",
       "certificate": "public",
       "chain_kind": "public",
-      "groups": ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM768", "MLKEM1024", "X25519", "secp256r1", "secp384r1"],
+      "groups": [
+        "X25519MLKEM768",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "MLKEM768",
+        "MLKEM1024",
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
       "purpose": "Landing page, docs and API description. Same groups as hello.",
-      "checks": ["K1", "K3", "A1"]
+      "checks": [
+        "K1",
+        "K3",
+        "A1"
+      ]
     },
     {
       "id": "hello",
@@ -20,9 +33,22 @@
       "hostname": "hello.lab.postquantumindex.org",
       "certificate": "public",
       "chain_kind": "public",
-      "groups": ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM768", "MLKEM1024", "X25519", "secp256r1", "secp384r1"],
+      "groups": [
+        "X25519MLKEM768",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "MLKEM768",
+        "MLKEM1024",
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
       "purpose": "Reads back what the client offered. Server prefers hybrids. K1, K3, A1.",
-      "checks": ["K1", "K3", "A1"]
+      "checks": [
+        "K1",
+        "K3",
+        "A1"
+      ]
     },
     {
       "id": "pq-only",
@@ -31,9 +57,51 @@
       "hostname": "pq-only.lab.postquantumindex.org",
       "certificate": "public",
       "chain_kind": "public",
-      "groups": ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM768", "MLKEM1024"],
+      "groups": [
+        "X25519MLKEM768",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "MLKEM768",
+        "MLKEM1024"
+      ],
       "purpose": "Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2.",
-      "checks": ["K2", "A1"]
+      "checks": [
+        "K2",
+        "A1"
+      ]
+    },
+    {
+      "id": "p384-only",
+      "short": "p384-only",
+      "name": "P-384 only",
+      "hostname": "p384-only.lab.postquantumindex.org",
+      "certificate": "public",
+      "chain_kind": "public",
+      "groups": [
+        "X25519MLKEM768",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "MLKEM768",
+        "MLKEM1024",
+        "secp384r1"
+      ],
+      "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. C4.",
+      "checks": [
+        "C4",
+        "A1"
+      ],
+      "signature_algorithms": [
+        "ecdsa_secp384r1_sha384",
+        "rsa_pss_rsae_sha256",
+        "rsa_pss_rsae_sha384",
+        "rsa_pss_rsae_sha512",
+        "rsa_pss_pss_sha256",
+        "rsa_pss_pss_sha384",
+        "rsa_pss_pss_sha512",
+        "rsa_pkcs1_sha256",
+        "rsa_pkcs1_sha384",
+        "rsa_pkcs1_sha512"
+      ]
     },
     {
       "id": "classical",
@@ -42,9 +110,16 @@
       "hostname": "classical.lab.postquantumindex.org",
       "certificate": "public",
       "chain_kind": "public",
-      "groups": ["X25519", "secp256r1", "secp384r1"],
-      "purpose": "Classical groups only, negative control.",
-      "checks": ["A1"]
+      "groups": [
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
+      "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group; picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures.",
+      "checks": [
+        "C4",
+        "A1"
+      ]
     },
     {
       "id": "mldsa44",
@@ -53,9 +128,22 @@
       "hostname": "mldsa44.lab.postquantumindex.org",
       "certificate": "mldsa44",
       "chain_kind": "mldsa44",
-      "groups": ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM768", "MLKEM1024", "X25519", "secp256r1", "secp384r1"],
+      "groups": [
+        "X25519MLKEM768",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "MLKEM768",
+        "MLKEM1024",
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
       "purpose": "All ML-DSA-44 chain from the test CA. A2, A6.",
-      "checks": ["A1", "A2", "A6"]
+      "checks": [
+        "A1",
+        "A2",
+        "A6"
+      ]
     },
     {
       "id": "mldsa65",
@@ -64,9 +152,22 @@
       "hostname": "mldsa65.lab.postquantumindex.org",
       "certificate": "mldsa65",
       "chain_kind": "mldsa65",
-      "groups": ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM768", "MLKEM1024", "X25519", "secp256r1", "secp384r1"],
+      "groups": [
+        "X25519MLKEM768",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "MLKEM768",
+        "MLKEM1024",
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
       "purpose": "All ML-DSA-65 chain from the test CA. A2, A6.",
-      "checks": ["A1", "A2", "A6"]
+      "checks": [
+        "A1",
+        "A2",
+        "A6"
+      ]
     },
     {
       "id": "mldsa87",
@@ -75,9 +176,17 @@
       "hostname": "mldsa87.lab.postquantumindex.org",
       "certificate": "mldsa87",
       "chain_kind": "mldsa87",
-      "groups": ["SecP384r1MLKEM1024", "MLKEM1024"],
+      "groups": [
+        "SecP384r1MLKEM1024",
+        "MLKEM1024"
+      ],
       "purpose": "All ML-DSA-87 chain; groups limited to SecP384r1MLKEM1024 and MLKEM1024. A2, A6, K4.",
-      "checks": ["A1", "A2", "A6", "K4"]
+      "checks": [
+        "A1",
+        "A2",
+        "A6",
+        "K4"
+      ]
     },
     {
       "id": "mixed",
@@ -86,9 +195,21 @@
       "hostname": "mixed.lab.postquantumindex.org",
       "certificate": "mixed",
       "chain_kind": "mixed",
-      "groups": ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM768", "MLKEM1024", "X25519", "secp256r1", "secp384r1"],
+      "groups": [
+        "X25519MLKEM768",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "MLKEM768",
+        "MLKEM1024",
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
       "purpose": "ML-DSA-65 leaf under a classical intermediate and root from the test CA. A3.",
-      "checks": ["A1", "A3"]
+      "checks": [
+        "A1",
+        "A3"
+      ]
     }
   ]
 }

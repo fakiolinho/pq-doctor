@@ -7,10 +7,10 @@ connections.
 
 ## Assets and secrets
 
-- **TLS private keys:** the Let's Encrypt public certificate key and the test
-  CA intermediate keys live on the server, readable only by root and group
-  `pq-lab` (0640). `/etc/pq-lab/config.toml` is 0640 root:pq-lab. No other
-  secrets exist on the server.
+- **TLS private keys:** the Let's Encrypt public certificate key (ECDSA
+  secp384r1, P-384 leaf) and the test CA intermediate keys live on the server,
+  readable only by root and group `pq-lab` (0640). `/etc/pq-lab/config.toml`
+  is 0640 root:pq-lab. No other secrets exist on the server.
 - **Test CA root keys:** generated on the owner's machine by
   `lab/testca/init-ca.sh` and kept offline in `lab/testca/.ca/offline/`
   (gitignored). They are never copied to the server, committed, or sent to
@@ -46,8 +46,9 @@ local dev front door). A leaf for any other domain signed by a test
 intermediate is rejected by OpenSSL and Go. Trusting a test root therefore
 cannot be used to impersonate any other site. Test roots are served at
 `/roots/` with SHA-256 fingerprints over the DER-encoded certificate (not the
-PEM text) and committed under `lab/testca/roots/`; the landing page,
-`/roots/` and the repository values are tested to agree.
+PEM text), key types for every root/intermediate/leaf, and committed under
+`lab/testca/roots/`; the classical root/intermediate and public leaf are P-384.
+The landing page, `/roots/` and the repository values are tested to agree.
 Clients should trust a test root only for one request or process, not in
 their system store. The dev CA is generated separately and is never the
 production CA.
@@ -68,7 +69,8 @@ production CA.
   reply.
 - Prometheus metrics bind to 127.0.0.1 only, never the public listener.
 - The systemd unit runs as `pq-lab` with `NoNewPrivileges`, `ProtectSystem=
-  strict`, `PrivateTmp`, and only `CAP_NET_BIND_SERVICE`.
+  strict`, `PrivateTmp`, and only `CAP_NET_BIND_SERVICE`. `/readyz` fails if
+  any public leaf key is under 384 bits.
 - `lab/` forbids unsafe code (`#![forbid(unsafe_code)]`). OpenSSL and tokio
   are the memory-safe boundaries; certificates and private keys are loaded
   and validated at startup and on reload; a missing/bad certificate refuses
@@ -112,7 +114,7 @@ an issue on failure.
 
 PQ LAB v1 tests one server stack in one location. A pass here is a pass
 against this server, not a guarantee about another server, CDN, proxy or
-network path. Mutual TLS (A5) is v2. The service is read-only by design and
+network path. Mutual TLS (A5) is the next milestone after lab-v0.2.0. The service is read-only by design and
 does not accept uploads or user content; WebSocket, HTTP/2 and HTTP/3 are
 not offered (HTTP/1.1 only over TLS 1.3).
 

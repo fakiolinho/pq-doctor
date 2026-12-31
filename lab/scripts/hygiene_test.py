@@ -208,6 +208,12 @@ def main() -> int:
             assert "Port 80 is closed by design" in html
             assert "not_triggered" in html or "K3" in html
             assert "360 connections" in html and "Retry-After" in html
+            assert "p384-only.lab.postquantumindex.org" in html
+            assert "Without the hybrid your client would fall back to" in js_text
+            assert "Classical signature schemes your client accepts:" in js_text
+            assert "NIST timelines" in html and "nist-catalog-version" in html
+            assert "Test CA key types" in html
+            assert "EC P-384 (secp384r1)" in html
             st, _, body = openssl_request(port, "lab.postquantumindex.org", pub, "/llms.txt", groups="X25519MLKEM768")
             assert st == 200
             llms = body.decode("utf-8")
@@ -289,6 +295,41 @@ def main() -> int:
                 groups="X25519MLKEM768:X25519",
             )
             assert json.loads(body)["pq_only_offer"] is False
+            # Classical tier object: negotiated group, server signature, fallback, offers.
+            st, _, body = openssl_request(
+                port, "classical.lab.postquantumindex.org", pub, "/hello.json",
+                groups="X25519",
+            )
+            d = json.loads(body)
+            assert d["classical"]["negotiated_group"]["identifier"] == "X25519", d["classical"]
+            assert d["classical"]["negotiated_group"]["status"] == "not_in_nist_catalog"
+            assert d["classical"]["server_signature"]["identifier"] == "ecdsa_secp384r1_sha384"
+            assert d["classical"]["server_signature"]["status"] == "acceptable"
+            assert d["classical"]["client_fallback"]["identifier"] == "X25519"
+            assert d["checks"].get("C4") == "fail", d["checks"]
+            assert d["classical"]["nist_catalog"]["dataset_version"] == "0.1.0"
+            assert len(d["classical"]["nist_catalog"]["sha256"]) == 64
+            assert d["classical"]["as_of"]
+            offers = d["classical"]["client_signature_offers"]
+            assert any(o["identifier"] == "ecdsa_secp384r1_sha384" and o["status"] == "acceptable" for o in offers)
+            assert any(o["identifier"] == "ecdsa_secp256r1_sha256" and o["status"] == "deprecated" and o.get("note") for o in offers)
+            # Classical control honors client order: P-384 first passes C4.
+            st, _, body = openssl_request(
+                port, "classical.lab.postquantumindex.org", pub, "/hello.json",
+                groups="secp384r1:X25519:secp256r1",
+            )
+            d = json.loads(body)
+            assert d["classical"]["negotiated_group"]["identifier"] == "secp384r1", d["classical"]
+            assert d["checks"].get("C4") == "pass", d["checks"]
+            # p384-only host completes with P-384/ML-KEM groups and reports C4 pass.
+            st, _, body = openssl_request(
+                port, "p384-only.lab.postquantumindex.org", pub, "/hello.json",
+                groups="X25519MLKEM768",
+            )
+            assert st == 200, st
+            d = json.loads(body)
+            assert d["checks"].get("C4") == "pass", d["checks"]
+            assert d["classical"]["negotiated_group"]["identifier"] == "X25519MLKEM768"
             # A classical-only offer is rejected by pq-only with handshake_failure.
             req = b"GET /hello.json HTTP/1.1\r\nHost: pq-only.lab.postquantumindex.org\r\nConnection: close\r\n\r\n"
             proc = subprocess.run(
@@ -363,6 +404,64 @@ def main() -> int:
                 key.write_bytes(key_bak)
 
         check("readyz 503 for a 3-day leaf, 200 after restore", readyz_503)
+
+        def readyz_public_leaf_key() -> None:
+            cfg_text = config.read_text(encoding="utf-8")
+            import re as _re
+            pub_cert = Path(_re.search(r'public_cert\s*=\s*"([^"]+)"', cfg_text).group(1))
+            pub_key = Path(_re.search(r'public_key\s*=\s*"([^"]+)"', cfg_text).group(1))
+            cert_bak, key_bak = pub_cert.read_bytes(), pub_key.read_bytes()
+            try:
+                short_key = tmp / "pub-p256.key"
+                short_csr = tmp / "pub-p256.csr"
+                short_pem = tmp / "pub-p256.pem"
+                short_ext = tmp / "pub-p256.ext"
+                subprocess.run([OPENSSL, "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", str(short_key)], check=True, capture_output=True)
+                subprocess.run([
+                    OPENSSL, "req", "-new", "-key", str(short_key), "-out", str(short_csr),
+                    "-subj", "/O=HelloWorld PC TEST/OU=EC P-256/CN=TEST lab.postquantumindex.org",
+                ], check=True, capture_output=True)
+                short_ext.write_text(
+                    "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n"
+                    "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:lab.postquantumindex.org,DNS:*.lab.postquantumindex.org\n"
+                )
+                int_dir = ca_dir / "intermediates"
+                subprocess.run([
+                    OPENSSL, "x509", "-req", "-in", str(short_csr),
+                    "-CA", str(int_dir / "public-int.pem"),
+                    "-CAkey", str(int_dir / "public-int.key"), "-CAcreateserial",
+                    "-CAserial", str(tmp / "pub-ca.srl"),
+                    "-out", str(short_pem), "-days", "30", "-extfile", str(short_ext),
+                ], check=True, capture_output=True)
+                pub_cert.write_bytes(short_pem.read_bytes() + (int_dir / "public-int.pem").read_bytes())
+                pub_key.write_bytes(short_key.read_bytes())
+                svc.proc.send_signal(signal.SIGHUP)
+                deadline = time.time() + 8
+                st = 200
+                while time.time() < deadline:
+                    st, _, body = openssl_request(port, "lab.postquantumindex.org", pub, "/readyz")
+                    if st == 503:
+                        break
+                    time.sleep(0.3)
+                assert st == 503, f"expected 503 for P-256 public leaf, got {st}"
+                data = json.loads(body)
+                check_row = [c for c in data["checks"] if c["name"] == "public_leaf_key"][0]
+                assert check_row["ok"] is False and "384" in check_row["detail"], check_row
+                pub_cert.write_bytes(cert_bak)
+                pub_key.write_bytes(key_bak)
+                svc.proc.send_signal(signal.SIGHUP)
+                deadline = time.time() + 8
+                while time.time() < deadline:
+                    st, _, body = openssl_request(port, "lab.postquantumindex.org", pub, "/readyz")
+                    if st == 200:
+                        break
+                    time.sleep(0.3)
+                assert st == 200, f"expected 200 after restore, got {st}"
+            finally:
+                pub_cert.write_bytes(cert_bak)
+                pub_key.write_bytes(key_bak)
+
+        check("readyz public_leaf_key fails for a P-256 public leaf and recovers", readyz_public_leaf_key)
 
         def timeouts() -> None:
             # Handshake timeout: a TCP connection that sends nothing closes in <= 2 s.

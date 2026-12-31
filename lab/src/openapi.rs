@@ -13,6 +13,7 @@ use crate::state::{PROFILE_RUN_CONNECTIONS, RATE_LIMIT, RATE_WINDOW_SECS};
 const EX_HANDSHAKE_BASE: &str = include_str!("../examples/handshake/base.json");
 const EX_HANDSHAKE_HELLO: &str = include_str!("../examples/handshake/hello.json");
 const EX_HANDSHAKE_PQ_ONLY: &str = include_str!("../examples/handshake/pq-only.json");
+const EX_HANDSHAKE_P384_ONLY: &str = include_str!("../examples/handshake/p384-only.json");
 const EX_HANDSHAKE_CLASSICAL: &str = include_str!("../examples/handshake/classical.json");
 const EX_HANDSHAKE_MLDSA44: &str = include_str!("../examples/handshake/mldsa44.json");
 const EX_HANDSHAKE_MLDSA65: &str = include_str!("../examples/handshake/mldsa65.json");
@@ -117,7 +118,7 @@ fn op_version() {}
     summary = "Redoc, rendered from /openapi.json using embedded files only (base hostname only)",
     responses(
         (status = 200, description = "HTML documentation", body = String, content_type = "text/html"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -131,7 +132,7 @@ fn op_docs() {}
     summary = "OpenAPI 3.1 description (base hostname only)",
     responses(
         (status = 200, description = "OpenAPI 3.1 document", body = serde_json::Value),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -145,7 +146,7 @@ fn op_openapi() {}
     summary = "Postman collection v2.1 generated from the OpenAPI document (base hostname only)",
     responses(
         (status = 200, description = "Postman collection v2.1", body = serde_json::Value),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -159,7 +160,7 @@ fn op_postman() {}
     summary = "State of all endpoints, last self-probe time and certificate expiry (base hostname only)",
     responses(
         (status = 200, description = "Endpoint status", body = StatusJson),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -170,10 +171,10 @@ fn op_status() {}
 #[utoipa::path(
     get,
     path = "/roots/",
-    summary = "Test CA roots, PEM and fingerprints (base hostname only)",
+    summary = "Test CA roots, PEM, fingerprints and key types (base hostname only)",
     responses(
-        (status = 200, description = "Test CA roots as JSON", body = RootsJson),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 200, description = "Test CA roots, fingerprints and key types as JSON", body = RootsJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -202,7 +203,7 @@ fn op_root_file() {}
     summary = "Plain-text guide for LLM agents: hosts, checks, JSON fields, limits, caller-handshake rule (base hostname only)",
     responses(
         (status = 200, description = "llms.txt", body = String, content_type = "text/plain"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -216,7 +217,7 @@ fn op_llms() {}
     summary = "What is and is not stored (base hostname only)",
     responses(
         (status = 200, description = "Privacy statement", body = String, content_type = "text/plain"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -230,7 +231,7 @@ fn op_privacy() {}
     summary = "Behaviour changes, newest first (base hostname only)",
     responses(
         (status = 200, description = "Changelog", body = String, content_type = "text/plain"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -244,7 +245,7 @@ fn op_changelog() {}
     summary = "Contact and policy (base hostname only)",
     responses(
         (status = 200, description = "security.txt", body = String, content_type = "text/plain"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -258,7 +259,7 @@ fn op_security_txt() {}
     summary = "Allow all crawlers (base hostname only)",
     responses(
         (status = 200, description = "robots.txt", body = String, content_type = "text/plain"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -272,7 +273,7 @@ fn op_robots() {}
     summary = "Embedded Redoc bundle for /docs (base hostname only)",
     responses(
         (status = 200, description = "JavaScript", body = String, content_type = "application/javascript"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -286,7 +287,7 @@ fn op_redoc_js() {}
     summary = "Embedded Redoc initialiser for /docs (base hostname only)",
     responses(
         (status = 200, description = "JavaScript", body = String, content_type = "application/javascript"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -300,7 +301,7 @@ fn op_redoc_init_js() {}
     summary = "Embedded landing page stylesheet (base hostname only)",
     responses(
         (status = 200, description = "CSS", body = String, content_type = "text/css"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -314,7 +315,7 @@ fn op_landing_css() {}
     summary = "Embedded landing page script that renders the caller's own handshake (base hostname only)",
     responses(
         (status = 200, description = "JavaScript", body = String, content_type = "application/javascript"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -328,7 +329,7 @@ fn op_landing_js() {}
     summary = "Embedded Post-Quantum Index mark used by the landing page and docs (base hostname only)",
     responses(
         (status = 200, description = "SVG image", body = String, content_type = "image/svg+xml"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -342,7 +343,7 @@ fn op_mark_svg() {}
     summary = "Embedded sponsor mark used by the landing page and docs (base hostname only)",
     responses(
         (status = 200, description = "SVG image", body = String, content_type = "image/svg+xml"),
-        (status = 404, description = "Base hostname only: the other seven hostnames return 404", body = ErrorJson),
+        (status = 404, description = "Base hostname only: the other eight hostnames return 404", body = ErrorJson),
         (status = 405, description = "Method not allowed", body = ErrorJson),
         (status = 429, description = "Rate limit exceeded", body = ErrorJson)
     )
@@ -355,7 +356,7 @@ fn op_hammer_control_svg() {}
     info(
         title = "PQ LAB v1",
         version = env!("PQ_LAB_VERSION"),
-        description = "Public endpoints for testing post-quantum TLS handshakes. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design. Unknown or missing SNI receives handshake_failure. A tool such as Postman or a browser sees its own handshake in the JSON, not your application's.\n\nRate limit: {RATE_LIMIT} connections per {RATE_WINDOW_SECS} s per IPv4 address or IPv6 /64 prefix; one measured full pq-doctor profile run is {PROFILE_RUN_CONNECTIONS} connections, so this allows at least three runs per minute. /healthz and loopback are exempt. Exceeded requests get 429 with code rate_limited and Retry-After seconds until the 60 s window resets.\n\nChecks K1, K2, K3, K4, A1, A2, A3 and A6 follow index/profile/checks.yaml; each endpoint reports only the checks it can decide. On ML-DSA and mixed hosts, receiving the JSON is the A2 or A3 pass. A6 on each ML-DSA host reports pass for the parameter set that host serves; K3 is not_triggered with a reason when the client did not send a hybrid in supported_groups with only a classical key share. K2 for clients means completing against a server that accepts only post-quantum groups (any client that completes on pq-only passes); `pq_only_offer` reports whether the caller's own ClientHello offered only PQ/hybrid groups. For servers K2 means accepting a ClientHello with only PQ groups.\n\n## Hostnames\n\n{HOSTNAME_TABLE}"
+        description = "Public endpoints for testing post-quantum TLS handshakes. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design. Unknown or missing SNI receives handshake_failure. A tool such as Postman or a browser sees its own handshake in the JSON, not your application's.\n\nRate limit: {RATE_LIMIT} connections per {RATE_WINDOW_SECS} s per IPv4 address or IPv6 /64 prefix; one measured full pq-doctor profile run is {PROFILE_RUN_CONNECTIONS} connections, so this allows at least three runs per minute. /healthz and loopback are exempt. Exceeded requests get 429 with code rate_limited and Retry-After seconds until the 60 s window resets.\n\nChecks K1, K2, K3, K4, A1, A2, A3 and A6 follow index/profile/checks.yaml; each endpoint reports only the checks it can decide. On ML-DSA and mixed hosts, receiving the JSON is the A2 or A3 pass. A6 on each ML-DSA host reports pass for the parameter set that host serves; K3 is not_triggered with a reason when the client did not send a hybrid in supported_groups with only a classical key share. The `classical` object reports NIST classical-tier status for the negotiated group, server signature, client fallback and offered signature schemes (unknown code points report `unknown_identifier`). Server: accepts a ClientHello that offers only post-quantum groups. Client: completes against a server that accepts only post-quantum groups. `pq_only_offer` records whether the client's own ClientHello offered only post-quantum groups.\n\n## Hostnames\n\n{HOSTNAME_TABLE}"
     ),
     paths(
         op_root, op_hello_json, op_healthz, op_readyz, op_version, op_docs,
@@ -366,8 +367,9 @@ fn op_hammer_control_svg() {}
     ),
     components(schemas(
         HandshakeJson, Negotiated, ClientHelloJson, ChainJson, CheckStatus,
-        VersionJson, ReadyJson, ReadyCheck, StatusJson, EndpointState,
-        ProbeResultJson, CertificateStatus, RootsJson, RootEntry, ErrorJson
+        ClassicalJson, ClassicalGroupTier, ClassicalSignatureTier, ClientSignatureOffer,
+        NistCatalogRef, VersionJson, ReadyJson, ReadyCheck, StatusJson, EndpointState,
+        ProbeResultJson, CertificateStatus, RootsJson, RootEntry, CaKeyType, ErrorJson
     ))
 )]
 struct ApiDoc;
@@ -433,6 +435,7 @@ pub fn build_openapi() -> Value {
     let ex_base = parse_example(EX_HANDSHAKE_BASE);
     let ex_hello = parse_example(EX_HANDSHAKE_HELLO);
     let ex_pq = parse_example(EX_HANDSHAKE_PQ_ONLY);
+    let ex_p384 = parse_example(EX_HANDSHAKE_P384_ONLY);
     let ex_classical = parse_example(EX_HANDSHAKE_CLASSICAL);
     let ex_44 = parse_example(EX_HANDSHAKE_MLDSA44);
     let ex_65 = parse_example(EX_HANDSHAKE_MLDSA65);
@@ -586,6 +589,7 @@ pub fn build_openapi() -> Value {
             ("base", ex_base.clone()),
             ("hello", ex_hello.clone()),
             ("pq-only", ex_pq.clone()),
+            ("p384-only", ex_p384.clone()),
             ("classical", ex_classical.clone()),
             ("mldsa44", ex_44.clone()),
             ("mldsa65", ex_65.clone()),

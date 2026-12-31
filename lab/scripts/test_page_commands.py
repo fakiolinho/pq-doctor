@@ -28,6 +28,7 @@ HOSTS = [
     "lab.postquantumindex.org",
     "hello.lab.postquantumindex.org",
     "pq-only.lab.postquantumindex.org",
+    "p384-only.lab.postquantumindex.org",
     "classical.lab.postquantumindex.org",
     "mldsa44.lab.postquantumindex.org",
     "mldsa65.lab.postquantumindex.org",

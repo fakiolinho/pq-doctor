@@ -5773,7 +5773,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
     fields = (
         "<ul>"
         "<li><code>service</code>, <code>version</code>, <code>commit</code> — what answered.</li>"
-        "<li><code>endpoint</code> — base, hello, pq-only, classical, mldsa44, mldsa65, mldsa87 or mixed.</li>"
+        "<li><code>endpoint</code> — base, hello, pq-only, p384-only, classical, mldsa44, mldsa65, mldsa87 or mixed.</li>"
         "<li><code>time</code> — UTC time of the handshake.</li>"
         "<li><code>negotiated</code> — <code>tls_version</code> (always 1.3), <code>group</code>, "
         "<code>cipher_suite</code>, <code>hello_retry_request</code> and <code>server_signature_algorithm</code>.</li>"
@@ -5783,11 +5783,17 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "first TLS record before OpenSSL sees it. Code points are given as <code>Name (0xhex)</code>.</li>"
         "<li><code>pq_only_offer</code> — true when the caller's <code>supported_groups</code> contained "
         "at least one group and every non-GREASE group was PQ or hybrid; false for a mixed offer.</li>"
+        "<li><code>classical</code> — NIST classical-tier view: <code>negotiated_group</code> "
+        "(<code>identifier</code>, <code>status</code>, <code>changes_on</code>, "
+        "<code>classical_component</code>), <code>server_signature</code> (<code>identifier</code>, "
+        "<code>status</code>, <code>changes_on</code>), <code>client_fallback</code>, "
+        "<code>client_signature_offers</code> (each with <code>status</code>, <code>changes_on</code> and "
+        "the sign-timeline note), <code>nist_catalog</code> (<code>dataset_version</code>, "
+        "<code>sha256</code>) and <code>as_of</code> (today UTC). Unknown code points report "
+        "<code>unknown_identifier</code>, never a status.</li>"
         "<li><code>checks</code> — only the checks this endpoint can decide: K1/K3/A1 on hello and lab; "
-        "K2/A1 on pq-only; A1 on classical; A1/A2/A6 on the ML-DSA hosts (A6 reports pass for the "
-        "parameter set that host serves); A1/A3 on mixed; K4 on mldsa87. K2 for clients means completing "
-        "against a server that accepts only post-quantum groups (any client that completes on pq-only "
-        "passes); the server-side condition is accepting a ClientHello with only PQ groups. Values are "
+        "K2/A1 on pq-only; C4/A1 on p384-only; A1 on classical; A1/A2/A6 on the ML-DSA hosts (A6 reports pass for the "
+        "parameter set that host serves); A1/A3 on mixed; K4 on mldsa87. K2: Server: accepts a ClientHello that offers only post-quantum groups. Client: completes against a server that accepts only post-quantum groups. `pq_only_offer` records whether the client's own ClientHello offered only post-quantum groups. Values are "
         "<code>pass</code>, <code>fail</code>, <code>not_applicable</code> or <code>not_triggered</code> "
         "(K3 is <code>not_triggered</code> with a one-line reason in <code>check_notes</code> when the "
         "client did not send a hybrid in supported_groups with only a classical key share). K4 exists "
@@ -5803,7 +5809,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         '<a class="button lab-url-link" href="https://lab.postquantumindex.org/" target="_blank" rel="noopener">https://lab.postquantumindex.org/ '
         '<span aria-hidden="true">↗</span></a> '
         'Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 '
-        '(authentication) without building a server. Mutual TLS (A5) is v2.</p>'
+        '(authentication) without building a server. Mutual TLS (A5) is the next milestone after lab-v0.2.0.</p>'
         '<p><strong>The JSON describes the handshake of the client that requested it.</strong> A browser, '
         'curl or Postman sees its own handshake in the JSON, not your application\'s. Use your client or '
         'application to make the request, or point it at an endpoint.</p>'

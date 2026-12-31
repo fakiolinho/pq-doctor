@@ -1,0 +1,50 @@
+{
+  "roots": [
+    {
+      "name": "classical",
+      "key_type": "EC P-384 (secp384r1)"
+    },
+    {
+      "name": "mldsa44",
+      "key_type": "ML-DSA-44"
+    },
+    {
+      "name": "mldsa65",
+      "key_type": "ML-DSA-65"
+    },
+    {
+      "name": "mldsa87",
+      "key_type": "ML-DSA-87"
+    }
+  ],
+  "intermediates": [
+    {
+      "name": "classical-int",
+      "key_type": "EC P-384 (secp384r1)"
+    },
+    {
+      "name": "mldsa44-int",
+      "key_type": "ML-DSA-44"
+    },
+    {
+      "name": "mldsa65-int",
+      "key_type": "ML-DSA-65"
+    },
+    {
+      "name": "mldsa87-int",
+      "key_type": "ML-DSA-87"
+    }
+  ],
+  "leaves": [
+    {
+      "name": "public",
+      "key_type": "EC P-384 (secp384r1)",
+      "chain": "public CA"
+    },
+    {
+      "name": "mixed",
+      "key_type": "ML-DSA-65",
+      "chain": "classical test CA"
+    }
+  ]
+}

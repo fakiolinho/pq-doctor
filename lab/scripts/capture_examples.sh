@@ -40,6 +40,7 @@ fetch() { # <sni> <root-file> <groups> <path> <out>
 fetch lab.postquantumindex.org public.pem X25519MLKEM768 /hello.json "$OUT/handshake/base.json"
 fetch hello.lab.postquantumindex.org public.pem X25519MLKEM768 /hello.json "$OUT/handshake/hello.json"
 fetch pq-only.lab.postquantumindex.org public.pem X25519MLKEM768 /hello.json "$OUT/handshake/pq-only.json"
+fetch p384-only.lab.postquantumindex.org public.pem X25519MLKEM768 /hello.json "$OUT/handshake/p384-only.json"
 fetch classical.lab.postquantumindex.org public.pem X25519 /hello.json "$OUT/handshake/classical.json"
 fetch mldsa44.lab.postquantumindex.org mldsa44.pem X25519MLKEM768 /hello.json "$OUT/handshake/mldsa44.json"
 fetch mldsa65.lab.postquantumindex.org mldsa65.pem X25519MLKEM768 /hello.json "$OUT/handshake/mldsa65.json"

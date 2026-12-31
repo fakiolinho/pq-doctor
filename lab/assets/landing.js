@@ -12,6 +12,19 @@
     return status === "pass" ? "pass" : status === "fail" ? "fail" : String(status || "unknown");
   }
 
+  function statusWords(status) {
+    switch (status) {
+      case "acceptable": return "acceptable";
+      case "deprecated": return "deprecated";
+      case "disallowed": return "disallowed";
+      case "legacy_use": return "legacy use";
+      case "not_in_nist_catalog": return "not in the NIST catalog";
+      case "unknown_identifier": return "unknown identifier";
+      case "not_determined": return "not determined";
+      default: return String(status || "unknown");
+    }
+  }
+
   function escapeHtml(text) {
     return String(text)
       .replace(/&/g, "&amp;")
@@ -161,6 +174,30 @@
           el("p", "muted", id + ": " + status + " — " + notes[id])
         );
       });
+
+      var classical = data.classical;
+      if (classical) {
+        var fallback = classical.client_fallback;
+        var fallbackName = fallback ? fallback.identifier : "none";
+        var fallbackStatus = fallback ? statusWords(fallback.status) : "no classical group offered";
+        target.appendChild(
+          el("p", "result-line", "Without the hybrid your client would fall back to " + fallbackName + ": " + fallbackStatus + ".")
+        );
+        var offers = classical.client_signature_offers || [];
+        var acceptable2029 = offers.filter(function (o) {
+          return o.status === "acceptable" && o.changes_on === "2029-01-01";
+        }).length;
+        var deprecated2028 = offers.filter(function (o) {
+          return o.status === "deprecated" && o.changes_on === "2028-01-01";
+        }).length;
+        target.appendChild(
+          el("p", "result-line", "Classical signature schemes your client accepts: " + acceptable2029 + " acceptable until 2029, " + deprecated2028 + " deprecated and disallowed for new signatures from 2028.")
+        );
+        var catalogVersion = document.getElementById("nist-catalog-version");
+        if (catalogVersion && classical.nist_catalog && classical.nist_catalog.dataset_version) {
+          catalogVersion.textContent = classical.nist_catalog.dataset_version;
+        }
+      }
     })
     .catch(function (err) {
       target.textContent = "Could not read your handshake JSON: " + err.message;

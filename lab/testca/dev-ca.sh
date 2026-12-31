@@ -112,13 +112,13 @@ EOF
 }
 
 echo "generating dev CA with OpenSSL $VERSION" >&2
-mkdir_ca public EC-P256 "Public Dev"
+mkdir_ca public EC-P384 "Public Dev"
 mkdir_ca mldsa44 ML-DSA-44 "ML-DSA-44"
 mkdir_ca mldsa65 ML-DSA-65 "ML-DSA-65"
 mkdir_ca mldsa87 ML-DSA-87 "ML-DSA-87"
 mkdir_ca classical EC-P384 "Classical"
 
-issue_leaf public public EC-P256 "$DOMAIN,*.$DOMAIN" "$DOMAIN"
+issue_leaf public public EC-P384 "$DOMAIN,*.$DOMAIN" "$DOMAIN"
 issue_leaf mldsa44 mldsa44 ML-DSA-44 "mldsa44.$DOMAIN" "mldsa44.$DOMAIN"
 issue_leaf mldsa65 mldsa65 ML-DSA-65 "mldsa65.$DOMAIN" "mldsa65.$DOMAIN"
 issue_leaf mldsa87 mldsa87 ML-DSA-87 "mldsa87.$DOMAIN" "mldsa87.$DOMAIN"

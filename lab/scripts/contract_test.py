@@ -262,7 +262,7 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             failures.append(f"roots/{'{file}'}: {e}")
 
-        # Base-only paths return a documented 404 on the other seven hosts.
+        # Base-only paths return a documented 404 on the other eight hosts.
         try:
             for path in BASE_PATHS:
                 status, _, body = request(port, "hello.lab.postquantumindex.org", roots_dir / "public.pem", "GET", path)

@@ -202,7 +202,7 @@ fn valid_date(value: &str) -> bool {
     if year == 0 || !(1..=12).contains(&month) || day == 0 {
         return false;
     }
-    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let leap = (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400);
     let days = match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -517,7 +517,7 @@ fn timeline_step<'a>(row: &'a Value, as_of: &str) -> Option<(usize, &'a Value)> 
     for (index, step) in timeline.iter().enumerate() {
         let from = step.get("from").and_then(Value::as_str);
         let until = step.get("until").and_then(Value::as_str);
-        if from.map_or(true, |from| as_of >= from) && until.map_or(true, |until| as_of <= until) {
+        if from.is_none_or(|from| as_of >= from) && until.is_none_or(|until| as_of <= until) {
             return Some((index, step));
         }
     }
@@ -646,7 +646,7 @@ fn signing_disallowed_date(
             for step in timeline {
                 if step.get("status").and_then(Value::as_str) == Some("disallowed") {
                     if let Some(from) = step.get("from").and_then(Value::as_str) {
-                        if earliest.as_deref().map_or(true, |e| from < e) {
+                        if earliest.as_deref().is_none_or(|e| from < e) {
                             earliest = Some(from.to_string());
                         }
                     }

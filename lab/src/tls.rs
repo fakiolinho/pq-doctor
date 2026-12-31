@@ -82,6 +82,10 @@ pub struct EndpointTls {
     pub leaf_not_after: String,
     pub leaf_days_remaining: i64,
     pub chain_min_days_remaining: i64,
+    /// Public key size of the leaf certificate in bits (EC P-384 = 384).
+    pub leaf_key_bits: u32,
+    /// Leaf EC curve name when the leaf key is EC (P-256, P-384, P-521).
+    pub leaf_key_curve: Option<String>,
 }
 
 #[derive(Debug)]
@@ -243,6 +247,27 @@ fn build_one(
     }
     let (sigalg_list, sigalg_code, sigalg_name) = sigalg_for_key(&pubkey)
         .with_context(|| format!("choosing signature algorithm for {}", cert_path.display()))?;
+    let override_sigalgs = host
+        .signature_algorithms
+        .as_ref()
+        .filter(|list| !list.is_empty())
+        .map(|list| list.join(":"));
+    let sigalg_list = override_sigalgs.as_deref().unwrap_or(sigalg_list);
+    let leaf_key_bits = pubkey.bits();
+    let leaf_key_curve = if pubkey.is_a(KeyType::EC) {
+        pubkey
+            .ec_key()
+            .ok()
+            .and_then(|ec| ec.group().curve_name())
+            .map(|nid| match nid {
+                Nid::X9_62_PRIME256V1 => "P-256".to_string(),
+                Nid::SECP384R1 => "P-384".to_string(),
+                Nid::SECP521R1 => "P-521".to_string(),
+                _ => "unknown".to_string(),
+            })
+    } else {
+        None
+    };
 
     let all_groups = shared::openssl_groups(&host.groups);
     let ctx = Arc::new(make_context(cert_path, key_path, &all_groups, sigalg_list)?);
@@ -274,6 +299,8 @@ fn build_one(
         leaf_not_after: format_asn1_time(&leaf_not_after),
         leaf_days_remaining: leaf_days,
         chain_min_days_remaining: chain_min_days,
+        leaf_key_bits,
+        leaf_key_curve,
     })
 }
 
@@ -284,10 +311,55 @@ pub fn select_group<'a>(host: &'a shared::Host, client_groups: &[u16]) -> Option
         .iter()
         .map(|g| pq_doctor::parser::group_name(*g))
         .collect();
+    if host.id == "classical" {
+        // The classical control host measures the client's own fallback
+        // preference (C4): honor the client's supported_groups order.
+        return offered
+            .iter()
+            .find_map(|o| host.groups.iter().find(|g| *g == o))
+            .map(String::as_str);
+    }
     host.groups
         .iter()
         .find(|g| offered.iter().any(|o| o == *g))
         .map(String::as_str)
+}
+
+/// Human-readable public-key type for certificate/root tables.
+pub fn key_type_label(key: &PKey<openssl::pkey::Public>) -> String {
+    if key.is_a(KeyType::ML_DSA_44) {
+        return "ML-DSA-44".to_string();
+    }
+    if key.is_a(KeyType::ML_DSA_65) {
+        return "ML-DSA-65".to_string();
+    }
+    if key.is_a(KeyType::ML_DSA_87) {
+        return "ML-DSA-87".to_string();
+    }
+    if key.is_a(KeyType::EC) {
+        if let Ok(ec) = key.ec_key() {
+            if let Some(nid) = ec.group().curve_name() {
+                let curve = match nid {
+                    Nid::X9_62_PRIME256V1 => "P-256",
+                    Nid::SECP384R1 => "P-384",
+                    Nid::SECP521R1 => "P-521",
+                    _ => "unknown curve",
+                };
+                return format!(
+                    "EC {curve} ({})",
+                    if curve == "P-384" { "secp384r1" } else { curve }
+                );
+            }
+        }
+        return format!("EC ({} bits)", key.bits());
+    }
+    if key.is_a(KeyType::RSA) {
+        return format!("RSA-{}", key.bits());
+    }
+    if key.is_a(KeyType::ED25519) {
+        return "Ed25519".to_string();
+    }
+    format!("{:?} ({} bits)", key.id(), key.bits())
 }
 
 pub fn der_to_hex(bytes: &[u8]) -> String {

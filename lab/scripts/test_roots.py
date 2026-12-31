@@ -87,6 +87,34 @@ def main() -> int:
         assert "openssl dgst -sha256" in landing or "sha256sum" in landing
         assert roots_json["reproduce"] in html.unescape(landing), "printed reproduction command missing from landing page"
         assert set(repo_by_file) == set(api_by_file), (set(repo_by_file), set(api_by_file))
+        key_types = roots_json.get("key_types") or []
+        by_role_name = {(r["role"], r["name"]): r["key_type"] for r in key_types}
+        for role, name, expected in [
+            ("root", "classical", "EC P-384 (secp384r1)"),
+            ("root", "mldsa44", "ML-DSA-44"),
+            ("root", "mldsa65", "ML-DSA-65"),
+            ("root", "mldsa87", "ML-DSA-87"),
+            ("intermediate", "classical-int", "EC P-384 (secp384r1)"),
+            ("intermediate", "mldsa44-int", "ML-DSA-44"),
+            ("intermediate", "mldsa65-int", "ML-DSA-65"),
+            ("intermediate", "mldsa87-int", "ML-DSA-87"),
+            ("leaf", "public", "EC P-384 (secp384r1)"),
+            ("leaf", "mixed", "ML-DSA-65"),
+        ]:
+            if by_role_name.get((role, name)) != expected:
+                failures.append(f"key_types {role}/{name}: got {by_role_name.get((role, name))!r}, want {expected!r}")
+        for r in roots_json["roots"]:
+            expected = by_role_name.get(("root", r["name"]))
+            if r.get("key_type") != expected:
+                failures.append(f"root {r['name']} key_type {r.get('key_type')!r} != table {expected!r}")
+        readme = (ROOT / "lab" / "README.md").read_text(encoding="utf-8")
+        for role, name, expected in [
+            ("root", "classical", "EC P-384 (secp384r1)"),
+            ("intermediate", "classical-int", "EC P-384 (secp384r1)"),
+            ("leaf", "public", "EC P-384 (secp384r1)"),
+        ]:
+            if f"| {role} | `{name}` | {expected} |" not in readme:
+                failures.append(f"README key table missing {role}/{name} {expected}")
         for pem in sorted(prod_roots.glob("*.pem")):
             name = pem.name
             # Run the exact one-line command printed by /roots/ with file substituted.

@@ -7,6 +7,11 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 pub const HOSTNAMES_JSON: &str = include_str!("../hostnames.json");
+pub const CA_KEY_TYPES_JSON: &str = include_str!("../testca/key_types.json");
+
+/// The one K2 sentence used by checks.yaml, the landing page, /llms.txt and
+/// the OpenAPI description.
+pub const K2_SENTENCE: &str = "Server: accepts a ClientHello that offers only post-quantum groups. Client: completes against a server that accepts only post-quantum groups. `pq_only_offer` records whether the client's own ClientHello offered only post-quantum groups.";
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Host {
@@ -19,6 +24,10 @@ pub struct Host {
     pub groups: Vec<String>,
     pub purpose: String,
     pub checks: Vec<String>,
+    /// Optional per-host signature_algorithms list (OpenSSL names), used by
+    /// p384-only to offer only P-384 and RSA >=3072-bit schemes.
+    #[serde(default)]
+    pub signature_algorithms: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -87,7 +96,7 @@ pub const CHECK_GUIDES: &[CheckGuide] = &[
     },
     CheckGuide {
         id: "K2",
-        meaning: "Client: completes against a server that accepts only post-quantum groups. Server: accepts a ClientHello with only post-quantum groups.",
+        meaning: K2_SENTENCE,
         where_triggered: "pq-only: the server accepts only PQ/hybrid groups; any client that completes is a client K2 pass, and pq_only_offer reports whether its own ClientHello offered only PQ groups. A classical-only client gets handshake_failure.",
     },
     CheckGuide {
@@ -99,6 +108,11 @@ pub const CHECK_GUIDES: &[CheckGuide] = &[
         id: "K4",
         meaning: "MLKEM1024 or SecP384r1MLKEM1024 is negotiated when offered.",
         where_triggered: "mldsa87 only: the client offers SecP384r1MLKEM1024 or MLKEM1024 (CNSA 2.0 shape); pass when one is negotiated.",
+    },
+    CheckGuide {
+        id: "C4",
+        meaning: "Against a classical-only reference server offering X25519, secp256r1 and secp384r1, the client selects secp384r1 or larger.",
+        where_triggered: "classical: the server offers X25519, secp256r1 and secp384r1 and reports the chosen group; a client that picks X25519 or P-256 when P-384 was offered fails C4. p384-only is the interim-path host: a client that cannot complete there has no acceptable classical fallback.",
     },
     CheckGuide {
         id: "A1",

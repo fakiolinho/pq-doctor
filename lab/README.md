@@ -6,7 +6,7 @@ Owner: HelloWorld PC.
 
 Anyone can run the profile's client-side checks without building a server:
 **K1, K2, K3, K4** (key exchange) and **A1, A2, A3, A6** (authentication).
-Mutual TLS (A5) is v2.
+Mutual TLS (A5) is the next milestone after lab-v0.2.0.
 
 - Landing page and docs: <https://lab.postquantumindex.org/> (the landing page shows your browser's own K1/A1 result first)
 - LLM guide: <https://lab.postquantumindex.org/llms.txt>
@@ -32,7 +32,8 @@ TLS 1.3 only on every hostname. Unknown or missing SNI receives a fatal
 | `lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Front door: landing page, docs, API description. Same groups as hello. | K1, K3, A1 |
 | `hello.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Reads back what the client offered. Server prefers hybrids. | K1, K3, A1 |
 | `pq-only.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024 | Only PQ and hybrid groups; a classical-only client gets `handshake_failure`. | K2, A1 |
-| `classical.lab.postquantumindex.org` | public CA | X25519, secp256r1, secp384r1 | Classical-only negative control. | A1 |
+| `p384-only.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, secp384r1 | Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. | C4, A1 |
+| `classical.lab.postquantumindex.org` | public CA | X25519, secp256r1, secp384r1 | Classical-only negative control; reports the chosen group in `negotiated.group` and `classical.negotiated_group`. Picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures. | C4, A1 |
 | `mldsa44.lab.postquantumindex.org` | test CA | hello groups | All ML-DSA-44 chain. | A1, A2, A6 |
 | `mldsa65.lab.postquantumindex.org` | test CA | hello groups | All ML-DSA-65 chain (CertificateVerify ML-DSA-65). | A1, A2, A6 |
 | `mldsa87.lab.postquantumindex.org` | test CA | SecP384r1MLKEM1024, MLKEM1024 | All ML-DSA-87 chain, CNSA 2.0 shape. | A1, A2, A6, K4 |
@@ -42,7 +43,10 @@ Server preference is enforced from the parsed ClientHello: the first group in
 the hostname's order that the client supports is used, so a client that puts
 `X25519` before `X25519MLKEM768` still negotiates the hybrid. A client with a
 hybrid in `supported_groups` but only a classical key share gets a
-HelloRetryRequest and then the hybrid (K3).
+HelloRetryRequest and then the hybrid (K3). The `classical` control host is
+the exception: it honors the client's `supported_groups` order so C4 can
+measure whether the client picks secp384r1 when X25519, secp256r1 and
+secp384r1 are all offered.
 
 On ML-DSA and mixed hosts, receiving the handshake JSON at all is the A2 or
 A3 pass. A6 on each ML-DSA host reports `pass` for the parameter set that host
@@ -53,11 +57,13 @@ only a classical key share. Check IDs and pass conditions are defined in
 [`index/profile/checks.yaml`](../index/profile/checks.yaml); the landing page
 and `/llms.txt` state which host and client behaviour triggers each check.
 K1/K2/K3/K4 are not all answered by every host: K4 exists only on `mldsa87`,
-and K3 needs the classical-only key-share behaviour on `hello`/`lab`.
-For clients K2 means "completes against a server that accepts only
-post-quantum groups" (any completing client on `pq-only`); `pq_only_offer` in
-the JSON records whether the client's own ClientHello offered only PQ groups.
-For servers K2 remains "accepts a ClientHello with only PQ groups".
+and K3 needs the classical-only key-share behaviour on `hello`/`lab`. C4 is
+the classical fallback preference check on `classical`; `p384-only` is the
+interim-path host.
+K2: Server: accepts a ClientHello that offers only post-quantum groups.
+Client: completes against a server that accepts only post-quantum groups.
+`pq_only_offer` records whether the client's own ClientHello offered only
+post-quantum groups.
 
 ## HTTP surface
 
@@ -69,7 +75,7 @@ at `GET /roots/<root>.pem`, `GET /llms.txt`, `GET /privacy.txt`,
 `GET /changelog`, `GET /.well-known/security.txt`, `GET /robots.txt`, and the
 embedded docs/landing assets under `/assets/` (including `/assets/mark.svg`
 and `/assets/hammer-control.svg`). Base-only paths return a JSON 404 on the
-other seven hostnames.
+other eight hostnames.
 
 HEAD is allowed wherever GET is. No request bodies are read. Other methods:
 405 JSON; other paths: 404 JSON. Errors have stable `code` and plain
@@ -81,8 +87,9 @@ own files. HSTS (without `includeSubDomains`) is sent on the base hostname
 only. No redirects.
 
 `/readyz` is 200 only if every certificate is loaded and valid for more than
-7 days, OpenSSL is 3.5+, and the counters file is writable; otherwise 503 with
-a JSON list of checks.
+7 days, every public leaf key is at least 384 bits (`public_leaf_key`),
+OpenSSL is 3.5+, and the counters file is writable; otherwise 503 with a JSON
+list of checks.
 
 ## Handshake JSON
 
@@ -90,17 +97,27 @@ a JSON list of checks.
 (`tls_version`, `group`, `cipher_suite`, `hello_retry_request`,
 `server_signature_algorithm`), `client_hello` (`supported_groups`,
 `key_share_groups`, `signature_algorithms`, `signature_algorithms_cert`,
-`supported_versions`, `cipher_suites`, `alpn`), `pq_only_offer`, `checks`,
-`check_notes`, `chain` (`kind`, `fingerprints`). Code points are given as
-`Name (0xhex)`. `pq_only_offer` is true when the caller's `supported_groups`
-contained at least one group and every group was PQ or hybrid; it is false for
-a mixed offer (for example `X25519MLKEM768` plus `X25519`). K2 is the client
-check "completes against a server that accepts only post-quantum groups" and
-the server check "accepts a ClientHello with only PQ groups". The ClientHello
-is read from the first TLS record before the TLS library sees it (2 s limit,
-16 KB cap) using pq-doctor's parser through the library dependency. A first
-record that is not a TLS handshake is closed without a reply. Unit tests for
-the parser and record handling are in `lab/src/tls.rs`.
+`supported_versions`, `cipher_suites`, `alpn`), `pq_only_offer`, `classical`,
+`checks`, `check_notes`, `chain` (`kind`, `fingerprints`). Code points are
+given as `Name (0xhex)`. `pq_only_offer` is true when the caller's
+`supported_groups` contained at least one group and every group was PQ or
+hybrid; it is false for a mixed offer (for example `X25519MLKEM768` plus
+`X25519`). K2: Server: accepts a ClientHello that offers only post-quantum
+groups. Client: completes against a server that accepts only post-quantum
+groups. `pq_only_offer` records whether the client's own ClientHello offered
+only post-quantum groups. `classical` is the NIST classical-tier view from pq-doctor's single
+tier implementation: `negotiated_group` (`identifier`, `status`,
+`changes_on`, `classical_component`), `server_signature` (`identifier`,
+`status`, `changes_on`), `client_fallback` (the first classical group in the
+caller's `supported_groups` with its tier, or null), `client_signature_offers`
+(each offered scheme with `status`, `changes_on` and the sign-timeline note
+"a peer could not newly sign with this from <date>"), `nist_catalog`
+(`dataset_version`, `sha256`) and `as_of` (today UTC). Unknown code points
+report `unknown_identifier`, never a status. The ClientHello is read from the
+first TLS record before the TLS library sees it (2 s limit, 16 KB cap) using
+pq-doctor's parser through the library dependency. A first record that is not
+a TLS handshake is closed without a reply. Unit tests for the parser and
+record handling are in `lab/src/tls.rs`.
 
 ## Running locally with the dev CA
 
@@ -142,7 +159,7 @@ python3 lab/scripts/check_deploy_hygiene.py
 python3 lab/scripts/check_tag_guards.py
 ```
 
-`test_page_commands.py` extracts the 24 command blocks from the rendered
+`test_page_commands.py` extracts the 27 command blocks from the rendered
 landing page and runs each in an empty directory against a local instance on
 port 443 (it maps the lab hostnames in `/etc/hosts` for the test only). The
 landing commands need OpenSSL 3.5+ and a curl linked against it; on macOS use
@@ -160,9 +177,13 @@ pq-doctor, Go 1.27 and Java 21, plus the expected failures). See
 Public hostnames use one Let's Encrypt certificate for
 `lab.postquantumindex.org` and `*.lab.postquantumindex.org`, issued by
 certbot with its DNS-01 Cloudflare plugin on the server and renewed by
-`certbot.timer`. A deploy hook copies the renewed files with group `pq-lab`
-readability and sends SIGHUP; the service also polls certificate/key mtimes
-every 15 seconds and swaps contexts without dropping open connections.
+`certbot.timer`. The key is ECDSA on secp384r1 (`--key-type ecdsa
+--elliptic-curve secp384r1`); the leaf is P-384, so `/status` reports
+`sig=ecdsa_secp384r1_sha384` on base, hello, pq-only, p384-only and classical,
+and `/readyz` fails if any public leaf key is under 384 bits. A deploy hook
+copies the renewed files with group `pq-lab` readability and sends SIGHUP; the
+service also polls certificate/key mtimes every 15 seconds and swaps contexts
+without dropping open connections.
 
 Test CA hostnames use roots and intermediate keys from
 [`lab/testca/`](testca/). Root keys are generated on the owner's machine by
@@ -174,6 +195,25 @@ intermediate carries a critical `nameConstraints` extension permitting only
 `.lab.postquantumindex.org` form; test leaves are subdomains). Committed
 public roots and fingerprints are in [`lab/testca/roots/`](testca/roots/) and
 [`lab/testca/roots.json`](testca/roots.json).
+
+### Test CA key types
+
+The same table is published as `key_types` at `/roots/` (and the landing page
+root block). Leaf keys under the classical chains are P-384; the `mixed` leaf
+is intentionally ML-DSA-65 under the classical P-384 root/intermediate.
+
+| Role | Name | Key type |
+|---|---|---|
+| root | `classical` | EC P-384 (secp384r1) |
+| root | `mldsa44` | ML-DSA-44 |
+| root | `mldsa65` | ML-DSA-65 |
+| root | `mldsa87` | ML-DSA-87 |
+| intermediate | `classical-int` | EC P-384 (secp384r1) |
+| intermediate | `mldsa44-int` | ML-DSA-44 |
+| intermediate | `mldsa65-int` | ML-DSA-65 |
+| intermediate | `mldsa87-int` | ML-DSA-87 |
+| leaf | `public` | EC P-384 (secp384r1) |
+| leaf | `mixed` | ML-DSA-65 |
 
 Trust a test root only for a single request/process. The name constraint
 means a test root cannot be used to impersonate any other site.

@@ -258,6 +258,38 @@ the binary/roots/units/scripts and the self-probe and leaf-renewal timers.
   certificates without dropping open connections and also notices changed
   certificate/key files every 15 seconds. Check with
   `systemctl list-timers certbot.timer` and `certbot certificates`.
+
+### Public leaf on P-384 (reissue and reload)
+
+The public certificate must use an ECDSA key on secp384r1 for the base and
+wildcard names. `lab/deploy/issue-public-cert.sh` passes `--key-type ecdsa
+--elliptic-curve secp384r1`; to reissue an existing P-256 certificate on the
+server as root:
+
+```sh
+certbot certonly --force-renewal --non-interactive --agree-tos --dns-cloudflare \
+  --key-type ecdsa --elliptic-curve secp384r1 \
+  --dns-cloudflare-credentials /etc/pq-lab/cloudflare.ini \
+  --dns-cloudflare-propagation-seconds 30 \
+  --cert-name pq-lab-public \
+  -d lab.postquantumindex.org -d '*.lab.postquantumindex.org' \
+  --deploy-hook /usr/local/sbin/pq-lab-certbot-deploy.sh
+/usr/local/sbin/pq-lab-certbot-deploy.sh || \
+  RENEWED_LINEAGE=/etc/letsencrypt/live/pq-lab-public /usr/local/sbin/pq-lab-certbot-deploy.sh
+systemctl kill -s HUP pq-lab.service
+```
+
+The deploy hook copies the renewed files and sends SIGHUP; the explicit HUP is
+safe if the service was not active during the hook. Verify from outside:
+
+```sh
+curl -sS https://lab.postquantumindex.org/status | jq '.endpoints[] | select(.endpoint=="base" or .endpoint=="hello" or .endpoint=="pq-only" or .endpoint=="p384-only" or .endpoint=="classical") | {endpoint, detail:.state.detail}'
+curl -sS https://lab.postquantumindex.org/readyz | jq .
+```
+
+`/status` must show `sig=ecdsa_secp384r1_sha384` on base, hello, pq-only,
+p384-only and classical. `/readyz` includes `public_leaf_key` and returns 503
+if any public leaf key is under 384 bits.
 - **Test CA leaves:** `pq-lab-leaves.timer` runs weekly and reissues 30-day
   leaves with the server's intermediate keys, then sends SIGHUP. No root key
   is needed on the server.
@@ -347,6 +379,10 @@ Intermediates live 1 year. When you need to rotate one (or all):
   - test leaves: `systemctl start pq-lab-leaves.service`, then
     `ls -l /etc/pq-lab/leaves/*/fullchain.pem`;
   - after fixing files: `systemctl kill -s HUP pq-lab.service` or wait 15 s.
+- `public_leaf_key` — a public leaf certificate key is under 384 bits (for
+  example a P-256 certbot certificate): reissue with `--key-type ecdsa
+  --elliptic-curve secp384r1` as above, reload, and check `/status` shows
+  `sig=ecdsa_secp384r1_sha384`.
 - `tls_library` — the linked OpenSSL is below 3.5 or the version check
   failed: `pq-lab --version`, `openssl version`; Debian 13 provides OpenSSL
   3.5. Update packages or rebuild against 3.5+.

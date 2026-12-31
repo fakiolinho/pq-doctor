@@ -3,6 +3,33 @@
 Behaviour changes, newest first. A behaviour change is a new hostname or an
 entry here, never silent.
 
+## 0.2.0
+
+- Public leaf certificate is ECDSA on secp384r1 (P-384) for the base and
+  wildcard names; `/status` reports `sig=ecdsa_secp384r1_sha384` on base,
+  hello, pq-only, p384-only and classical. `/readyz` adds `public_leaf_key`
+  and fails if any public leaf key is under 384 bits.
+- Test CA key types are documented in one table in `lab/README.md` and
+  published at `/roots/` (classical root/intermediate EC P-384; ML-DSA-44/65/87
+  roots/intermediates; public leaf EC P-384; mixed leaf ML-DSA-65).
+- Handshake JSON adds `classical`: NIST classical-tier status for the
+  negotiated group (with `classical_component`), server signature, first
+  classical client fallback, every offered client signature scheme on the
+  SIGN timeline with the date note, `nist_catalog` (`dataset_version`,
+  `sha256`) and `as_of` (today UTC), using pq-doctor's single tier function.
+  Unknown code points report `unknown_identifier`, never a status.
+- Landing page under "Your handshake" adds the fallback line and the
+  classical signature-scheme counts, links the NIST timelines page and shows
+  the catalog version.
+- New host `p384-only.lab.postquantumindex.org`: public P-384 leaf, only
+  hybrid/ML-KEM/secp384r1 groups, only P-384 and RSA >=3072-bit signature
+  schemes; check C4. Added to hostnames.json, OpenAPI, Postman, llms.txt and
+  self-probe. `classical` keeps its groups and reports the chosen group.
+- K2 uses one sentence across checks.yaml, landing page, llms.txt and OpenAPI.
+- Added `lab/MTC.md` (Merkle Tree Certificates design note) and `lab/MTLS.md`
+  (A5 mutual TLS design note; A5 moved to the next milestone after this one).
+- OpenSSH 8.8p1 fixture banner suffix fix carried from 0.1.1.
+
 ## 0.1.0
 
 ### 0.1.0 fixes
@@ -11,7 +38,7 @@ entry here, never silent.
   developer machine. `/readyz` no longer includes filesystem paths.
 - OpenAPI: `info.contact`, real schemas for `/openapi.json` and
   `/postman.json`, distinct 404/405/429 examples, and base-only paths document
-  the 404 returned on the other seven hostnames. Added `/llms.txt`, direct
+  the 404 returned on the other non-base hostnames. Added `/llms.txt`, direct
   `/roots/<root>.pem` downloads, and embedded landing assets.
 - Rate limit: 360 connections per 60 s keyed by IPv4 address or IPv6 /64;
   bucket map has a hard 4096-entry cap with oldest-first eviction; loopback

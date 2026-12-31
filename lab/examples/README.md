@@ -2,20 +2,20 @@
 
 Everything here is a real capture from a `pq-lab` built and run in the
 Debian 13 / OpenSSL 3.5.10 x86_64 container (the same environment as
-production, with `PQ_LAB_TAG=lab-v0.1.1`), using the dev CA
+production, with `PQ_LAB_TAG=lab-v0.2.0`), using the dev CA
 (`lab/testca/dev-ca.sh`), not hand-written. Regenerate with
 `lab/scripts/capture_examples_container.sh`.
 
 - `handshake/<endpoint>.json` — the JSON served by `GET /hello.json` on each
-  hostname (base, hello, pq-only, classical, mldsa44, mldsa65, mldsa87,
+  hostname (base, hello, pq-only, p384-only, classical, mldsa44, mldsa65, mldsa87,
   mixed), including `pq_only_offer` (true for a PQ-only offer, false for a
-  mixed offer). These are also attached to the OpenAPI document and Postman
+  mixed offer) and the `classical` NIST tier object. These are also attached to the OpenAPI document and Postman
   collection as example responses.
 - `responses/` — real response bodies for `/readyz` (200 and 503 with a
-  3-day leaf), `/version` (reports tag `lab-v0.1.1` and the full commit on Debian x86_64),
+  3-day leaf), `/version` (reports tag `lab-v0.2.0` and the full commit on Debian x86_64),
   `/status` (after the host self-probe), `/roots/` (with `sha256_over:
-  "DER-encoded certificate (not the PEM text)"` and the reproducible
-  one-line command), `/healthz`, and the
+  "DER-encoded certificate (not the PEM text)"`, the reproducible one-line
+  command and the test CA `key_types` table), `/healthz`, and the
   status-specific JSON errors `error-404.json` (`not_found`),
   `error-405.json` (`method_not_allowed`) and `error-429.json`
   (`rate_limited`, captured from a non-loopback source).

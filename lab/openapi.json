@@ -1,6 +1,32 @@
 {
   "components": {
     "schemas": {
+      "CaKeyType": {
+        "properties": {
+          "chain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "description": "root, intermediate or leaf.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "key_type"
+        ],
+        "type": "object"
+      },
       "CertificateStatus": {
         "properties": {
           "certificate": {
@@ -65,6 +91,94 @@
         ],
         "type": "string"
       },
+      "ClassicalGroupTier": {
+        "properties": {
+          "changes_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "classical_component": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "identifier",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ClassicalJson": {
+        "properties": {
+          "as_of": {
+            "type": "string"
+          },
+          "client_fallback": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClassicalGroupTier"
+              }
+            ]
+          },
+          "client_signature_offers": {
+            "items": {
+              "$ref": "#/components/schemas/ClientSignatureOffer"
+            },
+            "type": "array"
+          },
+          "negotiated_group": {
+            "$ref": "#/components/schemas/ClassicalGroupTier"
+          },
+          "nist_catalog": {
+            "$ref": "#/components/schemas/NistCatalogRef"
+          },
+          "server_signature": {
+            "$ref": "#/components/schemas/ClassicalSignatureTier"
+          }
+        },
+        "required": [
+          "negotiated_group",
+          "server_signature",
+          "client_signature_offers",
+          "nist_catalog",
+          "as_of"
+        ],
+        "type": "object"
+      },
+      "ClassicalSignatureTier": {
+        "properties": {
+          "changes_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "identifier",
+          "status"
+        ],
+        "type": "object"
+      },
       "ClientHelloJson": {
         "properties": {
           "alpn": {
@@ -123,6 +237,33 @@
         ],
         "type": "object"
       },
+      "ClientSignatureOffer": {
+        "properties": {
+          "changes_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "identifier",
+          "status"
+        ],
+        "type": "object"
+      },
       "EndpointState": {
         "properties": {
           "checks": {
@@ -176,8 +317,8 @@
         "example": {
           "chain": {
             "fingerprints": [
-              "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-              "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+              "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+              "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
             ],
             "kind": "public"
           },
@@ -188,6 +329,154 @@
             "A1": "pass",
             "K1": "pass",
             "K3": "not_triggered"
+          },
+          "classical": {
+            "as_of": "2026-12-31",
+            "client_fallback": null,
+            "client_signature_offers": [
+              {
+                "changes_on": null,
+                "identifier": "ML-DSA-65",
+                "note": null,
+                "status": "acceptable"
+              },
+              {
+                "changes_on": null,
+                "identifier": "ML-DSA-87",
+                "note": null,
+                "status": "acceptable"
+              },
+              {
+                "changes_on": null,
+                "identifier": "ML-DSA-44",
+                "note": null,
+                "status": "acceptable"
+              },
+              {
+                "changes_on": "2028-01-01",
+                "identifier": "ecdsa_secp256r1_sha256",
+                "note": "a peer could not newly sign with this from 2028-01-01",
+                "status": "deprecated"
+              },
+              {
+                "changes_on": "2029-01-01",
+                "identifier": "ecdsa_secp384r1_sha384",
+                "note": "a peer could not newly sign with this from 2033-01-01",
+                "status": "acceptable"
+              },
+              {
+                "changes_on": "2029-01-01",
+                "identifier": "ecdsa_secp521r1_sha512",
+                "note": "a peer could not newly sign with this from 2033-01-01",
+                "status": "acceptable"
+              },
+              {
+                "changes_on": "2028-01-01",
+                "identifier": "ed25519",
+                "note": "a peer could not newly sign with this from 2028-01-01",
+                "status": "deprecated"
+              },
+              {
+                "changes_on": "2029-01-01",
+                "identifier": "ed448",
+                "note": "a peer could not newly sign with this from 2033-01-01",
+                "status": "acceptable"
+              },
+              {
+                "changes_on": null,
+                "identifier": "ecdsa_sha224",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "ecdsa_sha256",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "ecdsa_sha384",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pss_pss_sha256",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pss_pss_sha384",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pss_pss_sha512",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pss_rsae_sha256",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pss_rsae_sha384",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pss_rsae_sha512",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pkcs1_sha256",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pkcs1_sha384",
+                "note": null,
+                "status": "not_determined"
+              },
+              {
+                "changes_on": null,
+                "identifier": "rsa_pkcs1_sha512",
+                "note": null,
+                "status": "not_determined"
+              }
+            ],
+            "negotiated_group": {
+              "changes_on": null,
+              "classical_component": {
+                "catalog_version": "0.1.0",
+                "changes_on": null,
+                "changes_to": null,
+                "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                "record_id": null,
+                "status": "not_in_nist_catalog"
+              },
+              "identifier": "X25519MLKEM768",
+              "status": "acceptable"
+            },
+            "nist_catalog": {
+              "dataset_version": "0.1.0",
+              "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+            },
+            "server_signature": {
+              "changes_on": "2029-01-01",
+              "identifier": "ecdsa_secp384r1_sha384",
+              "status": "acceptable"
+            }
           },
           "client_hello": {
             "alpn": [],
@@ -229,19 +518,19 @@
               "TLS 1.3 (0x0304)"
             ]
           },
-          "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+          "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
           "endpoint": "hello",
           "negotiated": {
             "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
             "group": "X25519MLKEM768 (0x11ec)",
             "hello_retry_request": false,
-            "server_signature_algorithm": "ecdsa_secp256r1_sha256 (0x0403)",
+            "server_signature_algorithm": "ecdsa_secp384r1_sha384 (0x0503)",
             "tls_version": "1.3"
           },
           "pq_only_offer": true,
           "service": "pq-lab",
-          "time": "2026-12-31T19:03:17Z",
-          "version": "0.1.1"
+          "time": "2026-12-31T23:27:43Z",
+          "version": "0.2.0"
         },
         "properties": {
           "chain": {
@@ -265,6 +554,9 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "classical": {
+            "$ref": "#/components/schemas/ClassicalJson"
           },
           "client_hello": {
             "$ref": "#/components/schemas/ClientHelloJson"
@@ -301,6 +593,7 @@
           "negotiated",
           "client_hello",
           "pq_only_offer",
+          "classical",
           "checks",
           "check_notes",
           "chain"
@@ -335,6 +628,21 @@
           "cipher_suite",
           "hello_retry_request",
           "server_signature_algorithm"
+        ],
+        "type": "object"
+      },
+      "NistCatalogRef": {
+        "properties": {
+          "dataset_version": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset_version",
+          "sha256"
         ],
         "type": "object"
       },
@@ -378,8 +686,13 @@
         "example": {
           "checks": [
             {
-              "detail": "8 certificate chains loaded; minimum 29 days remaining",
+              "detail": "9 certificate chains loaded; minimum 29 days remaining",
               "name": "certificates",
+              "ok": true
+            },
+            {
+              "detail": "all public leaf keys are at least 384 bits",
+              "name": "public_leaf_key",
               "ok": true
             },
             {
@@ -417,6 +730,10 @@
           "file": {
             "type": "string"
           },
+          "key_type": {
+            "description": "Public key type of this root certificate.",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -432,34 +749,93 @@
           "name",
           "file",
           "sha256",
+          "key_type",
           "pem"
         ],
         "type": "object"
       },
       "RootsJson": {
         "example": {
+          "key_types": [
+            {
+              "key_type": "EC P-384 (secp384r1)",
+              "name": "classical",
+              "role": "root"
+            },
+            {
+              "key_type": "ML-DSA-44",
+              "name": "mldsa44",
+              "role": "root"
+            },
+            {
+              "key_type": "ML-DSA-65",
+              "name": "mldsa65",
+              "role": "root"
+            },
+            {
+              "key_type": "ML-DSA-87",
+              "name": "mldsa87",
+              "role": "root"
+            },
+            {
+              "key_type": "EC P-384 (secp384r1)",
+              "name": "classical-int",
+              "role": "intermediate"
+            },
+            {
+              "key_type": "ML-DSA-44",
+              "name": "mldsa44-int",
+              "role": "intermediate"
+            },
+            {
+              "key_type": "ML-DSA-65",
+              "name": "mldsa65-int",
+              "role": "intermediate"
+            },
+            {
+              "key_type": "ML-DSA-87",
+              "name": "mldsa87-int",
+              "role": "intermediate"
+            },
+            {
+              "chain": "public CA",
+              "key_type": "EC P-384 (secp384r1)",
+              "name": "public",
+              "role": "leaf"
+            },
+            {
+              "chain": "classical test CA",
+              "key_type": "ML-DSA-65",
+              "name": "mixed",
+              "role": "leaf"
+            }
+          ],
           "reproduce": "openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r",
           "roots": [
             {
               "file": "classical.pem",
+              "key_type": "EC P-384 (secp384r1)",
               "name": "classical",
               "pem": "-----BEGIN CERTIFICATE-----\nMIICfjCCAgSgAwIBAgIUE5Y5ae4nSFyEih7y1Wwc3u8BVekwCgYIKoZIzj0EAwIw\nVTEbMBkGA1UECgwSSGVsbG9Xb3JsZCBQQyBURVNUMREwDwYDVQQLDAhFQyBQLTM4\nNDEjMCEGA1UEAwwaUFEgTEFCIFRFU1QgUm9vdCBDbGFzc2ljYWwwHhcNMjYxMjMx\nMTE0NDEzWhcNMjgxMjMwMTE0NDEzWjBVMRswGQYDVQQKDBJIZWxsb1dvcmxkIFBD\nIFRFU1QxETAPBgNVBAsMCEVDIFAtMzg0MSMwIQYDVQQDDBpQUSBMQUIgVEVTVCBS\nb290IENsYXNzaWNhbDB2MBAGByqGSM49AgEGBSuBBAAiA2IABIRKGbDUwHXcjaqE\nc4fbd+1wrTo/FSN9OSOtrAXxFtvb262bsDJvy4OQ3/BAzh2cZAh3OMbNq8rJN4DC\neXOoh6SwOt65iM36udv5OZCDfdBEYdtVHtapkeohaOmC5Cwu+aOBlDCBkTASBgNV\nHRMBAf8ECDAGAQH/AgECMA4GA1UdDwEB/wQEAwIBBjArBgNVHR4BAf8EITAfoB0w\nG4IZLmxhYi5wb3N0cXVhbnR1bWluZGV4Lm9yZzAdBgNVHQ4EFgQUJ3FjN/jTNrs4\nZIXkzFfOEFfWZ0UwHwYDVR0jBBgwFoAUJ3FjN/jTNrs4ZIXkzFfOEFfWZ0UwCgYI\nKoZIzj0EAwIDaAAwZQIxAMUnQWyzr8dL8kuTOlNxPWjrwVzQ/so3OYP2XWa93OLB\nzOCiIZW3h1Lh2F9waf9CHgIwDqXPlYV51u/t5JFVwx066VryaqwebtMfii3HBAGK\nJu2+tRy+t85FOfRYXcYMSVAz\n-----END CERTIFICATE-----\n",
               "sha256": "345ebdd0d3f4502e8b8beba4f2a68d71246a0bb60f169efbda97f63cf55654e0"
             },
             {
               "file": "mldsa44.pem",
+              "key_type": "ML-DSA-44",
               "name": "mldsa44",
               "pem": "-----BEGIN CERTIFICATE-----\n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\nJTZF\n-----END CERTIFICATE-----\n",
               "sha256": "a652949c4f53562f525117379819d5a7eb1c31712f73c5270778d9ec03596a0c"
             },
             {
               "file": "mldsa65.pem",
+              "key_type": "ML-DSA-65",
               "name": "mldsa65",
               "pem": "-----BEGIN CERTIFICATE-----\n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\n-----END CERTIFICATE-----\n",
               "sha256": "5b75dd7a4ea82562405fb53ad91e44b8f6d648f24e633e7ca1a6141bf1d1ab00"
             },
             {
               "file": "mldsa87.pem",
+              "key_type": "ML-DSA-87",
               "name": "mldsa87",
               "pem": "-----BEGIN CERTIFICATE-----\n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\n-----END CERTIFICATE-----\n",
               "sha256": "3d24e2d790a63c1ecbe2e5b672b2233cef055d0b71c638936b0f672c0a1534d1"
@@ -468,6 +844,13 @@
           "sha256_over": "DER-encoded certificate (not the PEM text)"
         },
         "properties": {
+          "key_types": {
+            "description": "Key type of every root, intermediate and leaf in lab/testca.",
+            "items": {
+              "$ref": "#/components/schemas/CaKeyType"
+            },
+            "type": "array"
+          },
           "reproduce": {
             "description": "One-line command that reproduces a root fingerprint.",
             "type": "string"
@@ -486,6 +869,7 @@
         "required": [
           "sha256_over",
           "reproduce",
+          "key_types",
           "roots"
         ],
         "type": "object"
@@ -498,88 +882,99 @@
               "days_remaining": 29,
               "endpoint": "base",
               "fingerprints": [
-                "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
               ],
               "hostname": "lab.postquantumindex.org",
-              "not_after": "2027-01-30T19:03:14Z"
+              "not_after": "2027-01-30T23:27:40Z"
             },
             {
               "certificate": "public",
               "days_remaining": 29,
               "endpoint": "hello",
               "fingerprints": [
-                "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
               ],
               "hostname": "hello.lab.postquantumindex.org",
-              "not_after": "2027-01-30T19:03:14Z"
+              "not_after": "2027-01-30T23:27:40Z"
             },
             {
               "certificate": "public",
               "days_remaining": 29,
               "endpoint": "pq-only",
               "fingerprints": [
-                "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
               ],
               "hostname": "pq-only.lab.postquantumindex.org",
-              "not_after": "2027-01-30T19:03:14Z"
+              "not_after": "2027-01-30T23:27:40Z"
+            },
+            {
+              "certificate": "public",
+              "days_remaining": 29,
+              "endpoint": "p384-only",
+              "fingerprints": [
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+              ],
+              "hostname": "p384-only.lab.postquantumindex.org",
+              "not_after": "2027-01-30T23:27:40Z"
             },
             {
               "certificate": "public",
               "days_remaining": 29,
               "endpoint": "classical",
               "fingerprints": [
-                "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
               ],
               "hostname": "classical.lab.postquantumindex.org",
-              "not_after": "2027-01-30T19:03:14Z"
+              "not_after": "2027-01-30T23:27:40Z"
             },
             {
               "certificate": "mldsa44",
               "days_remaining": 29,
               "endpoint": "mldsa44",
               "fingerprints": [
-                "a7891353691841f7859399e14e9bdb058e871d98c7fbf83f6f219262284681cb",
-                "9548e78a9e37ea1343f8a0ffe28137cc886fdcf227d9f61248a20e2f3009ca74"
+                "3459965b976346fa4c4e45f1744ab869801b6bca0f18a58a17ea976667495c90",
+                "d73bb8b36614835b739b1eafd8833d0e591c140e83a966d79982054a9c763546"
               ],
               "hostname": "mldsa44.lab.postquantumindex.org",
-              "not_after": "2027-01-30T19:03:14Z"
+              "not_after": "2027-01-30T23:27:40Z"
             },
             {
               "certificate": "mldsa65",
               "days_remaining": 29,
               "endpoint": "mldsa65",
               "fingerprints": [
-                "7aadd35e16843e18c582d24d0f89293c43fd1f310dab433de7d606e4cfb90816",
-                "613b11623dd7e75015c65a8e7d1e9254dca38c5392d04039d903cc7a8e71f599"
+                "c3e2e93a028da1cc44662fa3b6348b188227d52d168d56a5c4aff95822fc4ff7",
+                "1cdcc1223a76da655919bd1500f53c624279345fc6d4619facf5d215fe53e53c"
               ],
               "hostname": "mldsa65.lab.postquantumindex.org",
-              "not_after": "2027-01-30T19:03:14Z"
+              "not_after": "2027-01-30T23:27:40Z"
             },
             {
               "certificate": "mldsa87",
               "days_remaining": 29,
               "endpoint": "mldsa87",
               "fingerprints": [
-                "d09f3952f540b96cc8415c2662ee5614eb41bc0f72c4107ffa01ac00c32f8a6f",
-                "4c6c891768ffb0d865bf6c21ecd798b421c7121dff7404f8bb2d9694e35a9275"
+                "32bdb9e363247b7e7fe0911855ec39db4e793d8d1e64b5355fd07c1350a648dd",
+                "0f565f00d23dfd929a97725de4d227931dbecfc11b1c962117593c559d78e5ed"
               ],
               "hostname": "mldsa87.lab.postquantumindex.org",
-              "not_after": "2027-01-30T19:03:15Z"
+              "not_after": "2027-01-30T23:27:40Z"
             },
             {
               "certificate": "mixed",
               "days_remaining": 29,
               "endpoint": "mixed",
               "fingerprints": [
-                "b67610ccb2a156451a4869a22909cb6c5243a316bbc31f9e9587c9d003cd45d0",
-                "40fa6ef742f99cc69bd9091a18916b839826da18729a2798e992a1f0461f5362"
+                "9a1e3fe2b8dfc6134120f6f5e96c09877db0ebf38261c0945c4288227e469547",
+                "5135f0af049986290d7d5de1440d84f6a362c923211845d688a446d7326e0fba"
               ],
               "hostname": "mixed.lab.postquantumindex.org",
-              "not_after": "2027-01-30T19:03:15Z"
+              "not_after": "2027-01-30T23:27:41Z"
             }
           ],
           "endpoints": [
@@ -593,7 +988,7 @@
               "hostname": "lab.postquantumindex.org",
               "purpose": "Landing page, docs and API description. Same groups as hello.",
               "state": {
-                "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp256r1_sha256",
+                "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
                 "ok": true
               }
             },
@@ -607,7 +1002,7 @@
               "hostname": "hello.lab.postquantumindex.org",
               "purpose": "Reads back what the client offered. Server prefers hybrids. K1, K3, A1.",
               "state": {
-                "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp256r1_sha256",
+                "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
                 "ok": true
               }
             },
@@ -620,19 +1015,33 @@
               "hostname": "pq-only.lab.postquantumindex.org",
               "purpose": "Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2.",
               "state": {
-                "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp256r1_sha256",
+                "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
                 "ok": true
               }
             },
             {
               "checks": [
+                "C4",
+                "A1"
+              ],
+              "endpoint": "p384-only",
+              "hostname": "p384-only.lab.postquantumindex.org",
+              "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. C4.",
+              "state": {
+                "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
+                "ok": true
+              }
+            },
+            {
+              "checks": [
+                "C4",
                 "A1"
               ],
               "endpoint": "classical",
               "hostname": "classical.lab.postquantumindex.org",
-              "purpose": "Classical groups only, negative control.",
+              "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group; picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures.",
               "state": {
-                "detail": "TLS 1.3 sig=ecdsa_secp256r1_sha256",
+                "detail": "TLS 1.3 sig=ecdsa_secp384r1_sha384",
                 "ok": true
               }
             },
@@ -693,9 +1102,9 @@
               }
             }
           ],
-          "last_self_probe": "2026-12-31T19:03:19Z",
+          "last_self_probe": "2026-12-31T23:27:45Z",
           "service": "pq-lab",
-          "time": "2026-12-31T19:03:20Z"
+          "time": "2026-12-31T23:27:45Z"
         },
         "properties": {
           "certificates": {
@@ -734,15 +1143,15 @@
       "VersionJson": {
         "example": {
           "arch": "x86_64",
-          "build_time": "2026-12-31T18:58:36Z",
-          "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+          "build_time": "2026-12-31T23:07:23Z",
+          "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
           "os": "Debian GNU/Linux 13 (trixie)",
           "service": "pq-lab",
-          "tag": "lab-v0.1.1",
+          "tag": "lab-v0.2.0",
           "tls_library": "OpenSSL",
           "tls_library_full": "OpenSSL 3.5.10 1 Dec 2026",
           "tls_library_version": "OpenSSL 3.5.10",
-          "version": "0.1.1"
+          "version": "0.2.0"
         },
         "properties": {
           "arch": {
@@ -800,13 +1209,13 @@
       "name": "PQ LAB security",
       "url": "https://github.com/fakiolinho/pq-doctor/security/advisories/new"
     },
-    "description": "Public endpoints for testing post-quantum TLS handshakes. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design. Unknown or missing SNI receives handshake_failure. A tool such as Postman or a browser sees its own handshake in the JSON, not your application's.\n\nRate limit: 360 connections per 60 s per IPv4 address or IPv6 /64 prefix; one measured full pq-doctor profile run is 102 connections, so this allows at least three runs per minute. /healthz and loopback are exempt. Exceeded requests get 429 with code rate_limited and Retry-After seconds until the 60 s window resets.\n\nChecks K1, K2, K3, K4, A1, A2, A3 and A6 follow index/profile/checks.yaml; each endpoint reports only the checks it can decide. On ML-DSA and mixed hosts, receiving the JSON is the A2 or A3 pass. A6 on each ML-DSA host reports pass for the parameter set that host serves; K3 is not_triggered with a reason when the client did not send a hybrid in supported_groups with only a classical key share. K2 for clients means completing against a server that accepts only post-quantum groups (any client that completes on pq-only passes); `pq_only_offer` reports whether the caller's own ClientHello offered only PQ/hybrid groups. For servers K2 means accepting a ClientHello with only PQ groups.\n\n## Hostnames\n\n| Hostname | Certificate | Groups | Purpose | Checks |\n|---|---|---|---|---|\n| `lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Landing page, docs and API description. Same groups as hello. | K1, K3, A1 |\n| `hello.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Reads back what the client offered. Server prefers hybrids. K1, K3, A1. | K1, K3, A1 |\n| `pq-only.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024 | Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2. | K2, A1 |\n| `classical.lab.postquantumindex.org` | public | X25519, secp256r1, secp384r1 | Classical groups only, negative control. | A1 |\n| `mldsa44.lab.postquantumindex.org` | mldsa44 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | All ML-DSA-44 chain from the test CA. A2, A6. | A1, A2, A6 |\n| `mldsa65.lab.postquantumindex.org` | mldsa65 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | All ML-DSA-65 chain from the test CA. A2, A6. | A1, A2, A6 |\n| `mldsa87.lab.postquantumindex.org` | mldsa87 | SecP384r1MLKEM1024, MLKEM1024 | All ML-DSA-87 chain; groups limited to SecP384r1MLKEM1024 and MLKEM1024. A2, A6, K4. | A1, A2, A6, K4 |\n| `mixed.lab.postquantumindex.org` | mixed | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | ML-DSA-65 leaf under a classical intermediate and root from the test CA. A3. | A1, A3 |\n",
+    "description": "Public endpoints for testing post-quantum TLS handshakes. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design. Unknown or missing SNI receives handshake_failure. A tool such as Postman or a browser sees its own handshake in the JSON, not your application's.\n\nRate limit: 360 connections per 60 s per IPv4 address or IPv6 /64 prefix; one measured full pq-doctor profile run is 102 connections, so this allows at least three runs per minute. /healthz and loopback are exempt. Exceeded requests get 429 with code rate_limited and Retry-After seconds until the 60 s window resets.\n\nChecks K1, K2, K3, K4, A1, A2, A3 and A6 follow index/profile/checks.yaml; each endpoint reports only the checks it can decide. On ML-DSA and mixed hosts, receiving the JSON is the A2 or A3 pass. A6 on each ML-DSA host reports pass for the parameter set that host serves; K3 is not_triggered with a reason when the client did not send a hybrid in supported_groups with only a classical key share. The `classical` object reports NIST classical-tier status for the negotiated group, server signature, client fallback and offered signature schemes (unknown code points report `unknown_identifier`). Server: accepts a ClientHello that offers only post-quantum groups. Client: completes against a server that accepts only post-quantum groups. `pq_only_offer` records whether the client's own ClientHello offered only post-quantum groups.\n\n## Hostnames\n\n| Hostname | Certificate | Groups | Purpose | Checks |\n|---|---|---|---|---|\n| `lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Landing page, docs and API description. Same groups as hello. | K1, K3, A1 |\n| `hello.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Reads back what the client offered. Server prefers hybrids. K1, K3, A1. | K1, K3, A1 |\n| `pq-only.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024 | Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2. | K2, A1 |\n| `p384-only.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, secp384r1 | Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. C4. | C4, A1 |\n| `classical.lab.postquantumindex.org` | public | X25519, secp256r1, secp384r1 | Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group; picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures. | C4, A1 |\n| `mldsa44.lab.postquantumindex.org` | mldsa44 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | All ML-DSA-44 chain from the test CA. A2, A6. | A1, A2, A6 |\n| `mldsa65.lab.postquantumindex.org` | mldsa65 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | All ML-DSA-65 chain from the test CA. A2, A6. | A1, A2, A6 |\n| `mldsa87.lab.postquantumindex.org` | mldsa87 | SecP384r1MLKEM1024, MLKEM1024 | All ML-DSA-87 chain; groups limited to SecP384r1MLKEM1024 and MLKEM1024. A2, A6, K4. | A1, A2, A6, K4 |\n| `mixed.lab.postquantumindex.org` | mixed | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | ML-DSA-65 leaf under a classical intermediate and root from the test CA. A3. | A1, A3 |\n",
     "license": {
       "identifier": "MIT",
       "name": "MIT"
     },
     "title": "PQ LAB v1",
-    "version": "0.1.1"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -821,8 +1230,8 @@
                 "example": {
                   "chain": {
                     "fingerprints": [
-                      "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                      "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                      "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                      "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
                     ],
                     "kind": "public"
                   },
@@ -833,6 +1242,154 @@
                     "A1": "pass",
                     "K1": "pass",
                     "K3": "not_triggered"
+                  },
+                  "classical": {
+                    "as_of": "2026-12-31",
+                    "client_fallback": null,
+                    "client_signature_offers": [
+                      {
+                        "changes_on": null,
+                        "identifier": "ML-DSA-65",
+                        "note": null,
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ML-DSA-87",
+                        "note": null,
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ML-DSA-44",
+                        "note": null,
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": "2028-01-01",
+                        "identifier": "ecdsa_secp256r1_sha256",
+                        "note": "a peer could not newly sign with this from 2028-01-01",
+                        "status": "deprecated"
+                      },
+                      {
+                        "changes_on": "2029-01-01",
+                        "identifier": "ecdsa_secp384r1_sha384",
+                        "note": "a peer could not newly sign with this from 2033-01-01",
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": "2029-01-01",
+                        "identifier": "ecdsa_secp521r1_sha512",
+                        "note": "a peer could not newly sign with this from 2033-01-01",
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": "2028-01-01",
+                        "identifier": "ed25519",
+                        "note": "a peer could not newly sign with this from 2028-01-01",
+                        "status": "deprecated"
+                      },
+                      {
+                        "changes_on": "2029-01-01",
+                        "identifier": "ed448",
+                        "note": "a peer could not newly sign with this from 2033-01-01",
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ecdsa_sha224",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ecdsa_sha256",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ecdsa_sha384",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_pss_sha256",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_pss_sha384",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_pss_sha512",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_rsae_sha256",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_rsae_sha384",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_rsae_sha512",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pkcs1_sha256",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pkcs1_sha384",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pkcs1_sha512",
+                        "note": null,
+                        "status": "not_determined"
+                      }
+                    ],
+                    "negotiated_group": {
+                      "changes_on": null,
+                      "classical_component": {
+                        "catalog_version": "0.1.0",
+                        "changes_on": null,
+                        "changes_to": null,
+                        "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                        "record_id": null,
+                        "status": "not_in_nist_catalog"
+                      },
+                      "identifier": "X25519MLKEM768",
+                      "status": "acceptable"
+                    },
+                    "nist_catalog": {
+                      "dataset_version": "0.1.0",
+                      "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+                    },
+                    "server_signature": {
+                      "changes_on": "2029-01-01",
+                      "identifier": "ecdsa_secp384r1_sha384",
+                      "status": "acceptable"
+                    }
                   },
                   "client_hello": {
                     "alpn": [],
@@ -874,19 +1431,19 @@
                       "TLS 1.3 (0x0304)"
                     ]
                   },
-                  "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+                  "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
                   "endpoint": "hello",
                   "negotiated": {
                     "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
                     "group": "X25519MLKEM768 (0x11ec)",
                     "hello_retry_request": false,
-                    "server_signature_algorithm": "ecdsa_secp256r1_sha256 (0x0403)",
+                    "server_signature_algorithm": "ecdsa_secp384r1_sha384 (0x0503)",
                     "tls_version": "1.3"
                   },
                   "pq_only_offer": true,
                   "service": "pq-lab",
-                  "time": "2026-12-31T19:03:17Z",
-                  "version": "0.1.1"
+                  "time": "2026-12-31T23:27:43Z",
+                  "version": "0.2.0"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/HandshakeJson"
@@ -960,7 +1517,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1021,7 +1578,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1082,7 +1639,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1143,7 +1700,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1204,7 +1761,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1265,7 +1822,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1326,7 +1883,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1387,7 +1944,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1448,7 +2005,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -1528,8 +2085,8 @@
                 "example": {
                   "chain": {
                     "fingerprints": [
-                      "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                      "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                      "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                      "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
                     ],
                     "kind": "public"
                   },
@@ -1540,6 +2097,154 @@
                     "A1": "pass",
                     "K1": "pass",
                     "K3": "not_triggered"
+                  },
+                  "classical": {
+                    "as_of": "2026-12-31",
+                    "client_fallback": null,
+                    "client_signature_offers": [
+                      {
+                        "changes_on": null,
+                        "identifier": "ML-DSA-65",
+                        "note": null,
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ML-DSA-87",
+                        "note": null,
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ML-DSA-44",
+                        "note": null,
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": "2028-01-01",
+                        "identifier": "ecdsa_secp256r1_sha256",
+                        "note": "a peer could not newly sign with this from 2028-01-01",
+                        "status": "deprecated"
+                      },
+                      {
+                        "changes_on": "2029-01-01",
+                        "identifier": "ecdsa_secp384r1_sha384",
+                        "note": "a peer could not newly sign with this from 2033-01-01",
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": "2029-01-01",
+                        "identifier": "ecdsa_secp521r1_sha512",
+                        "note": "a peer could not newly sign with this from 2033-01-01",
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": "2028-01-01",
+                        "identifier": "ed25519",
+                        "note": "a peer could not newly sign with this from 2028-01-01",
+                        "status": "deprecated"
+                      },
+                      {
+                        "changes_on": "2029-01-01",
+                        "identifier": "ed448",
+                        "note": "a peer could not newly sign with this from 2033-01-01",
+                        "status": "acceptable"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ecdsa_sha224",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ecdsa_sha256",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "ecdsa_sha384",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_pss_sha256",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_pss_sha384",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_pss_sha512",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_rsae_sha256",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_rsae_sha384",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pss_rsae_sha512",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pkcs1_sha256",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pkcs1_sha384",
+                        "note": null,
+                        "status": "not_determined"
+                      },
+                      {
+                        "changes_on": null,
+                        "identifier": "rsa_pkcs1_sha512",
+                        "note": null,
+                        "status": "not_determined"
+                      }
+                    ],
+                    "negotiated_group": {
+                      "changes_on": null,
+                      "classical_component": {
+                        "catalog_version": "0.1.0",
+                        "changes_on": null,
+                        "changes_to": null,
+                        "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                        "record_id": null,
+                        "status": "not_in_nist_catalog"
+                      },
+                      "identifier": "X25519MLKEM768",
+                      "status": "acceptable"
+                    },
+                    "nist_catalog": {
+                      "dataset_version": "0.1.0",
+                      "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+                    },
+                    "server_signature": {
+                      "changes_on": "2029-01-01",
+                      "identifier": "ecdsa_secp384r1_sha384",
+                      "status": "acceptable"
+                    }
                   },
                   "client_hello": {
                     "alpn": [],
@@ -1581,19 +2286,19 @@
                       "TLS 1.3 (0x0304)"
                     ]
                   },
-                  "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+                  "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
                   "endpoint": "hello",
                   "negotiated": {
                     "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
                     "group": "X25519MLKEM768 (0x11ec)",
                     "hello_retry_request": false,
-                    "server_signature_algorithm": "ecdsa_secp256r1_sha256 (0x0403)",
+                    "server_signature_algorithm": "ecdsa_secp384r1_sha384 (0x0503)",
                     "tls_version": "1.3"
                   },
                   "pq_only_offer": true,
                   "service": "pq-lab",
-                  "time": "2026-12-31T19:03:17Z",
-                  "version": "0.1.1"
+                  "time": "2026-12-31T23:27:43Z",
+                  "version": "0.2.0"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/HandshakeJson"
@@ -1637,8 +2342,8 @@
           "base": {
             "chain": {
               "fingerprints": [
-                "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
               ],
               "kind": "public"
             },
@@ -1649,6 +2354,154 @@
               "A1": "pass",
               "K1": "pass",
               "K3": "not_triggered"
+            },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": null,
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": {
+                  "catalog_version": "0.1.0",
+                  "changes_on": null,
+                  "changes_to": null,
+                  "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                  "record_id": null,
+                  "status": "not_in_nist_catalog"
+                },
+                "identifier": "X25519MLKEM768",
+                "status": "acceptable"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": "2029-01-01",
+                "identifier": "ecdsa_secp384r1_sha384",
+                "status": "acceptable"
+              }
             },
             "client_hello": {
               "alpn": [],
@@ -1690,31 +2543,178 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
             "endpoint": "base",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
               "group": "X25519MLKEM768 (0x11ec)",
               "hello_retry_request": false,
-              "server_signature_algorithm": "ecdsa_secp256r1_sha256 (0x0403)",
+              "server_signature_algorithm": "ecdsa_secp384r1_sha384 (0x0503)",
               "tls_version": "1.3"
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T19:03:17Z",
-            "version": "0.1.1"
+            "time": "2026-12-31T23:27:42Z",
+            "version": "0.2.0"
           },
           "classical": {
             "chain": {
               "fingerprints": [
-                "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
               ],
               "kind": "public"
             },
             "check_notes": {},
             "checks": {
-              "A1": "pass"
+              "A1": "pass",
+              "C4": "fail"
+            },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": {
+                "changes_on": null,
+                "classical_component": null,
+                "identifier": "X25519",
+                "status": "not_in_nist_catalog"
+              },
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": null,
+                "identifier": "X25519",
+                "status": "not_in_nist_catalog"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": "2029-01-01",
+                "identifier": "ecdsa_secp384r1_sha384",
+                "status": "acceptable"
+              }
             },
             "client_hello": {
               "alpn": [],
@@ -1756,25 +2756,25 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
             "endpoint": "classical",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
               "group": "X25519 (0x001d)",
               "hello_retry_request": false,
-              "server_signature_algorithm": "ecdsa_secp256r1_sha256 (0x0403)",
+              "server_signature_algorithm": "ecdsa_secp384r1_sha384 (0x0503)",
               "tls_version": "1.3"
             },
             "pq_only_offer": false,
             "service": "pq-lab",
-            "time": "2026-12-31T19:03:17Z",
-            "version": "0.1.1"
+            "time": "2026-12-31T23:27:43Z",
+            "version": "0.2.0"
           },
           "hello": {
             "chain": {
               "fingerprints": [
-                "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
               ],
               "kind": "public"
             },
@@ -1786,6 +2786,154 @@
               "K1": "pass",
               "K3": "not_triggered"
             },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": null,
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": {
+                  "catalog_version": "0.1.0",
+                  "changes_on": null,
+                  "changes_to": null,
+                  "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                  "record_id": null,
+                  "status": "not_in_nist_catalog"
+                },
+                "identifier": "X25519MLKEM768",
+                "status": "acceptable"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": "2029-01-01",
+                "identifier": "ecdsa_secp384r1_sha384",
+                "status": "acceptable"
+              }
+            },
             "client_hello": {
               "alpn": [],
               "cipher_suites": [
@@ -1826,25 +2974,25 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
             "endpoint": "hello",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
               "group": "X25519MLKEM768 (0x11ec)",
               "hello_retry_request": false,
-              "server_signature_algorithm": "ecdsa_secp256r1_sha256 (0x0403)",
+              "server_signature_algorithm": "ecdsa_secp384r1_sha384 (0x0503)",
               "tls_version": "1.3"
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T19:03:17Z",
-            "version": "0.1.1"
+            "time": "2026-12-31T23:27:43Z",
+            "version": "0.2.0"
           },
           "mixed": {
             "chain": {
               "fingerprints": [
-                "b67610ccb2a156451a4869a22909cb6c5243a316bbc31f9e9587c9d003cd45d0",
-                "40fa6ef742f99cc69bd9091a18916b839826da18729a2798e992a1f0461f5362"
+                "9a1e3fe2b8dfc6134120f6f5e96c09877db0ebf38261c0945c4288227e469547",
+                "5135f0af049986290d7d5de1440d84f6a362c923211845d688a446d7326e0fba"
               ],
               "kind": "mixed"
             },
@@ -1853,6 +3001,154 @@
               "A1": "pass",
               "A3": "pass"
             },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": null,
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": {
+                  "catalog_version": "0.1.0",
+                  "changes_on": null,
+                  "changes_to": null,
+                  "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                  "record_id": null,
+                  "status": "not_in_nist_catalog"
+                },
+                "identifier": "X25519MLKEM768",
+                "status": "acceptable"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": null,
+                "identifier": "ML-DSA-65",
+                "status": "acceptable"
+              }
+            },
             "client_hello": {
               "alpn": [],
               "cipher_suites": [
@@ -1893,7 +3189,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
             "endpoint": "mixed",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -1904,14 +3200,14 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T19:03:18Z",
-            "version": "0.1.1"
+            "time": "2026-12-31T23:27:43Z",
+            "version": "0.2.0"
           },
           "mldsa44": {
             "chain": {
               "fingerprints": [
-                "a7891353691841f7859399e14e9bdb058e871d98c7fbf83f6f219262284681cb",
-                "9548e78a9e37ea1343f8a0ffe28137cc886fdcf227d9f61248a20e2f3009ca74"
+                "3459965b976346fa4c4e45f1744ab869801b6bca0f18a58a17ea976667495c90",
+                "d73bb8b36614835b739b1eafd8833d0e591c140e83a966d79982054a9c763546"
               ],
               "kind": "mldsa44"
             },
@@ -1920,6 +3216,154 @@
               "A1": "pass",
               "A2": "pass",
               "A6": "pass"
+            },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": null,
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": {
+                  "catalog_version": "0.1.0",
+                  "changes_on": null,
+                  "changes_to": null,
+                  "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                  "record_id": null,
+                  "status": "not_in_nist_catalog"
+                },
+                "identifier": "X25519MLKEM768",
+                "status": "acceptable"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": null,
+                "identifier": "ML-DSA-44",
+                "status": "acceptable"
+              }
             },
             "client_hello": {
               "alpn": [],
@@ -1961,7 +3405,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
             "endpoint": "mldsa44",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -1972,14 +3416,14 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T19:03:17Z",
-            "version": "0.1.1"
+            "time": "2026-12-31T23:27:43Z",
+            "version": "0.2.0"
           },
           "mldsa65": {
             "chain": {
               "fingerprints": [
-                "7aadd35e16843e18c582d24d0f89293c43fd1f310dab433de7d606e4cfb90816",
-                "613b11623dd7e75015c65a8e7d1e9254dca38c5392d04039d903cc7a8e71f599"
+                "c3e2e93a028da1cc44662fa3b6348b188227d52d168d56a5c4aff95822fc4ff7",
+                "1cdcc1223a76da655919bd1500f53c624279345fc6d4619facf5d215fe53e53c"
               ],
               "kind": "mldsa65"
             },
@@ -1988,6 +3432,154 @@
               "A1": "pass",
               "A2": "pass",
               "A6": "pass"
+            },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": null,
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": {
+                  "catalog_version": "0.1.0",
+                  "changes_on": null,
+                  "changes_to": null,
+                  "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                  "record_id": null,
+                  "status": "not_in_nist_catalog"
+                },
+                "identifier": "X25519MLKEM768",
+                "status": "acceptable"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": null,
+                "identifier": "ML-DSA-65",
+                "status": "acceptable"
+              }
             },
             "client_hello": {
               "alpn": [],
@@ -2029,7 +3621,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
             "endpoint": "mldsa65",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -2040,14 +3632,14 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T19:03:17Z",
-            "version": "0.1.1"
+            "time": "2026-12-31T23:27:43Z",
+            "version": "0.2.0"
           },
           "mldsa87": {
             "chain": {
               "fingerprints": [
-                "d09f3952f540b96cc8415c2662ee5614eb41bc0f72c4107ffa01ac00c32f8a6f",
-                "4c6c891768ffb0d865bf6c21ecd798b421c7121dff7404f8bb2d9694e35a9275"
+                "32bdb9e363247b7e7fe0911855ec39db4e793d8d1e64b5355fd07c1350a648dd",
+                "0f565f00d23dfd929a97725de4d227931dbecfc11b1c962117593c559d78e5ed"
               ],
               "kind": "mldsa87"
             },
@@ -2058,6 +3650,153 @@
               "A6": "pass",
               "K4": "pass"
             },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": null,
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": {
+                  "catalog_version": "0.1.0",
+                  "changes_on": "2029-01-01",
+                  "changes_to": "deprecated",
+                  "record_id": "ecdh",
+                  "status": "acceptable"
+                },
+                "identifier": "SecP384r1MLKEM1024",
+                "status": "acceptable"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": null,
+                "identifier": "ML-DSA-87",
+                "status": "acceptable"
+              }
+            },
             "client_hello": {
               "alpn": [],
               "cipher_suites": [
@@ -2098,7 +3837,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
             "endpoint": "mldsa87",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -2109,21 +3848,169 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T19:03:18Z",
-            "version": "0.1.1"
+            "time": "2026-12-31T23:27:43Z",
+            "version": "0.2.0"
           },
-          "pq-only": {
+          "p384-only": {
             "chain": {
               "fingerprints": [
-                "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
               ],
               "kind": "public"
             },
             "check_notes": {},
             "checks": {
               "A1": "pass",
-              "K2": "pass"
+              "C4": "pass"
+            },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": null,
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": {
+                  "catalog_version": "0.1.0",
+                  "changes_on": null,
+                  "changes_to": null,
+                  "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                  "record_id": null,
+                  "status": "not_in_nist_catalog"
+                },
+                "identifier": "X25519MLKEM768",
+                "status": "acceptable"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": "2029-01-01",
+                "identifier": "ecdsa_secp384r1_sha384",
+                "status": "acceptable"
+              }
             },
             "client_hello": {
               "alpn": [],
@@ -2165,19 +4052,234 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "endpoint": "p384-only",
+            "negotiated": {
+              "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
+              "group": "X25519MLKEM768 (0x11ec)",
+              "hello_retry_request": false,
+              "server_signature_algorithm": "ecdsa_secp384r1_sha384 (0x0503)",
+              "tls_version": "1.3"
+            },
+            "pq_only_offer": true,
+            "service": "pq-lab",
+            "time": "2026-12-31T23:27:43Z",
+            "version": "0.2.0"
+          },
+          "pq-only": {
+            "chain": {
+              "fingerprints": [
+                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+              ],
+              "kind": "public"
+            },
+            "check_notes": {},
+            "checks": {
+              "A1": "pass",
+              "K2": "pass"
+            },
+            "classical": {
+              "as_of": "2026-12-31",
+              "client_fallback": null,
+              "client_signature_offers": [
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-65",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-87",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ML-DSA-44",
+                  "note": null,
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ecdsa_secp256r1_sha256",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp384r1_sha384",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ecdsa_secp521r1_sha512",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": "2028-01-01",
+                  "identifier": "ed25519",
+                  "note": "a peer could not newly sign with this from 2028-01-01",
+                  "status": "deprecated"
+                },
+                {
+                  "changes_on": "2029-01-01",
+                  "identifier": "ed448",
+                  "note": "a peer could not newly sign with this from 2033-01-01",
+                  "status": "acceptable"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha224",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "ecdsa_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_pss_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pss_rsae_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha256",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha384",
+                  "note": null,
+                  "status": "not_determined"
+                },
+                {
+                  "changes_on": null,
+                  "identifier": "rsa_pkcs1_sha512",
+                  "note": null,
+                  "status": "not_determined"
+                }
+              ],
+              "negotiated_group": {
+                "changes_on": null,
+                "classical_component": {
+                  "catalog_version": "0.1.0",
+                  "changes_on": null,
+                  "changes_to": null,
+                  "note": "Not a NIST-approved key agreement. Listed for inventory in the NSA advisory (curves other than P-384 or P-521).",
+                  "record_id": null,
+                  "status": "not_in_nist_catalog"
+                },
+                "identifier": "X25519MLKEM768",
+                "status": "acceptable"
+              },
+              "nist_catalog": {
+                "dataset_version": "0.1.0",
+                "sha256": "fbe5b0f99e0afc65e5965b9a430cb20ff9899881eabc8b1f479bfec95f0b23a5"
+              },
+              "server_signature": {
+                "changes_on": "2029-01-01",
+                "identifier": "ecdsa_secp384r1_sha384",
+                "status": "acceptable"
+              }
+            },
+            "client_hello": {
+              "alpn": [],
+              "cipher_suites": [
+                "TLS_AES_256_GCM_SHA384 (0x1302)",
+                "TLS_CHACHA20_POLY1305_SHA256 (0x1303)",
+                "TLS_AES_128_GCM_SHA256 (0x1301)"
+              ],
+              "key_share_groups": [
+                "X25519MLKEM768 (0x11ec)"
+              ],
+              "signature_algorithms": [
+                "ML-DSA-65 (0x0905)",
+                "ML-DSA-87 (0x0906)",
+                "ML-DSA-44 (0x0904)",
+                "ecdsa_secp256r1_sha256 (0x0403)",
+                "ecdsa_secp384r1_sha384 (0x0503)",
+                "ecdsa_secp521r1_sha512 (0x0603)",
+                "ed25519 (0x0807)",
+                "ed448 (0x0808)",
+                "ecdsa_sha224 (0x081a)",
+                "ecdsa_sha256 (0x081b)",
+                "ecdsa_sha384 (0x081c)",
+                "rsa_pss_pss_sha256 (0x0809)",
+                "rsa_pss_pss_sha384 (0x080a)",
+                "rsa_pss_pss_sha512 (0x080b)",
+                "rsa_pss_rsae_sha256 (0x0804)",
+                "rsa_pss_rsae_sha384 (0x0805)",
+                "rsa_pss_rsae_sha512 (0x0806)",
+                "rsa_pkcs1_sha256 (0x0401)",
+                "rsa_pkcs1_sha384 (0x0501)",
+                "rsa_pkcs1_sha512 (0x0601)"
+              ],
+              "signature_algorithms_cert": null,
+              "supported_groups": [
+                "X25519MLKEM768 (0x11ec)"
+              ],
+              "supported_versions": [
+                "TLS 1.3 (0x0304)"
+              ]
+            },
+            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
             "endpoint": "pq-only",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
               "group": "X25519MLKEM768 (0x11ec)",
               "hello_retry_request": false,
-              "server_signature_algorithm": "ecdsa_secp256r1_sha256 (0x0403)",
+              "server_signature_algorithm": "ecdsa_secp384r1_sha384 (0x0503)",
               "tls_version": "1.3"
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T19:03:17Z",
-            "version": "0.1.1"
+            "time": "2026-12-31T23:27:43Z",
+            "version": "0.2.0"
           }
         }
       }
@@ -2208,7 +4310,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -2293,7 +4395,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -2370,7 +4472,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -2431,7 +4533,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -2476,8 +4578,13 @@
                 "example": {
                   "checks": [
                     {
-                      "detail": "8 certificate chains loaded; minimum 29 days remaining",
+                      "detail": "9 certificate chains loaded; minimum 29 days remaining",
                       "name": "certificates",
+                      "ok": true
+                    },
+                    {
+                      "detail": "all public leaf keys are at least 384 bits",
+                      "name": "public_leaf_key",
                       "ok": true
                     },
                     {
@@ -2539,6 +4646,11 @@
                       "ok": false
                     },
                     {
+                      "detail": "all public leaf keys are at least 384 bits",
+                      "name": "public_leaf_key",
+                      "ok": true
+                    },
+                    {
                       "detail": "OpenSSL 3.5.10 1 Dec 2026 (required: 3.5.0 or newer; found 3.5.10)",
                       "name": "tls_library",
                       "ok": true
@@ -2589,7 +4701,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -2632,28 +4744,86 @@
             "content": {
               "application/json": {
                 "example": {
+                  "key_types": [
+                    {
+                      "key_type": "EC P-384 (secp384r1)",
+                      "name": "classical",
+                      "role": "root"
+                    },
+                    {
+                      "key_type": "ML-DSA-44",
+                      "name": "mldsa44",
+                      "role": "root"
+                    },
+                    {
+                      "key_type": "ML-DSA-65",
+                      "name": "mldsa65",
+                      "role": "root"
+                    },
+                    {
+                      "key_type": "ML-DSA-87",
+                      "name": "mldsa87",
+                      "role": "root"
+                    },
+                    {
+                      "key_type": "EC P-384 (secp384r1)",
+                      "name": "classical-int",
+                      "role": "intermediate"
+                    },
+                    {
+                      "key_type": "ML-DSA-44",
+                      "name": "mldsa44-int",
+                      "role": "intermediate"
+                    },
+                    {
+                      "key_type": "ML-DSA-65",
+                      "name": "mldsa65-int",
+                      "role": "intermediate"
+                    },
+                    {
+                      "key_type": "ML-DSA-87",
+                      "name": "mldsa87-int",
+                      "role": "intermediate"
+                    },
+                    {
+                      "chain": "public CA",
+                      "key_type": "EC P-384 (secp384r1)",
+                      "name": "public",
+                      "role": "leaf"
+                    },
+                    {
+                      "chain": "classical test CA",
+                      "key_type": "ML-DSA-65",
+                      "name": "mixed",
+                      "role": "leaf"
+                    }
+                  ],
                   "reproduce": "openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r",
                   "roots": [
                     {
                       "file": "classical.pem",
+                      "key_type": "EC P-384 (secp384r1)",
                       "name": "classical",
                       "pem": "-----BEGIN CERTIFICATE-----\nMIICfjCCAgSgAwIBAgIUE5Y5ae4nSFyEih7y1Wwc3u8BVekwCgYIKoZIzj0EAwIw\nVTEbMBkGA1UECgwSSGVsbG9Xb3JsZCBQQyBURVNUMREwDwYDVQQLDAhFQyBQLTM4\nNDEjMCEGA1UEAwwaUFEgTEFCIFRFU1QgUm9vdCBDbGFzc2ljYWwwHhcNMjYxMjMx\nMTE0NDEzWhcNMjgxMjMwMTE0NDEzWjBVMRswGQYDVQQKDBJIZWxsb1dvcmxkIFBD\nIFRFU1QxETAPBgNVBAsMCEVDIFAtMzg0MSMwIQYDVQQDDBpQUSBMQUIgVEVTVCBS\nb290IENsYXNzaWNhbDB2MBAGByqGSM49AgEGBSuBBAAiA2IABIRKGbDUwHXcjaqE\nc4fbd+1wrTo/FSN9OSOtrAXxFtvb262bsDJvy4OQ3/BAzh2cZAh3OMbNq8rJN4DC\neXOoh6SwOt65iM36udv5OZCDfdBEYdtVHtapkeohaOmC5Cwu+aOBlDCBkTASBgNV\nHRMBAf8ECDAGAQH/AgECMA4GA1UdDwEB/wQEAwIBBjArBgNVHR4BAf8EITAfoB0w\nG4IZLmxhYi5wb3N0cXVhbnR1bWluZGV4Lm9yZzAdBgNVHQ4EFgQUJ3FjN/jTNrs4\nZIXkzFfOEFfWZ0UwHwYDVR0jBBgwFoAUJ3FjN/jTNrs4ZIXkzFfOEFfWZ0UwCgYI\nKoZIzj0EAwIDaAAwZQIxAMUnQWyzr8dL8kuTOlNxPWjrwVzQ/so3OYP2XWa93OLB\nzOCiIZW3h1Lh2F9waf9CHgIwDqXPlYV51u/t5JFVwx066VryaqwebtMfii3HBAGK\nJu2+tRy+t85FOfRYXcYMSVAz\n-----END CERTIFICATE-----\n",
                       "sha256": "345ebdd0d3f4502e8b8beba4f2a68d71246a0bb60f169efbda97f63cf55654e0"
                     },
                     {
                       "file": "mldsa44.pem",
+                      "key_type": "ML-DSA-44",
                       "name": "mldsa44",
                       "pem": "-----BEGIN CERTIFICATE-----\nMIIQTzCCBsWgAwIBAgIUGMudjsoFamxyQf+w6MO0rBMzlOUwCwYJYIZIAWUDBAMR\nMFYxGzAZBgNVBAoMEkhlbGxvV29ybGQgUEMgVEVTVDESMBAGA1UECwwJTUwtRFNB\nLTQ0MSMwIQYDVQQDDBpQUSBMQUIgVEVTVCBSb290IE1MLURTQS00NDAeFw0yNjEy\nMzExMTQ0MTNaFw0yODEyMzAxMTQ0MTNaMFYxGzAZBgNVBAoMEkhlbGxvV29ybGQg\nUEMgVEVTVDESMBAGA1UECwwJTUwtRFNBLTQ0MSMwIQYDVQQDDBpQUSBMQUIgVEVT\nVCBSb290IE1MLURTQS00NDCCBTIwCwYJYIZIAWUDBAMRA4IFIQBFvi4U+mjI/fJA\nwec/6zNRv1HoXMskiAh7Lsq5xeTUdI0xCQT/oNBT+zX3N9JcJykvVKdyUWh8fiym\ny/9S/xpjG5/04h7pFDrRHZWnxQFkJ8zyfNnsNQv/KCBE6rAtilNU2WeNVH1yp99w\nlXCK7trY6YXerlTz0AQ8clqCvkybFlBQ6L0aOohafrgGj9PJy6V/ssqgjbHcObQ+\nT2lWQCxNyrVIHhFJ8eymHNQ5CzXvd61vqh/Z++cOLoQkNF36jjtiZs61pZXKvii0\n0WtjtJFcSgXarQRfMGA0nxhXxglJ4CqCyZdx4KBwN6wjzfpVLN67i1/745l8KHao\no/oSI1Dbsc8mYjOrHfq1I7TLbUT14JCb6YS8U0xT5Y04v+pLc8bjA3BWsh/f7Wm1\n2OXm8+0tEBg3TnoGVVJk1pmuHHh4vjGMXyIvVEEfYsxclEvtpexNxk+Thetd4eT9\nI9aGzwubNrWEnpJjqwVglzIr4QFNR3WDSChAvVkOu++NYgvbuYasC4Xh5CKIW363\nFuK5L6p79FCeBp9eIiqJgxsYRncEWwF0k3/a8HHWC5rOjgooMkcddWsYRrbqNuIY\nZQN55coTW4Yb5XYkRqL4hnO+uiF8IQCa7QFqenaI8Os/gBqzZtUDbp355fvWpS2x\n3EdA2j8jz2/AnfWx9Idq9JQdLpg9O8ODI5SV1+If3eE8wcWya15U5IpfT1Z9Cws6\ndyzl2X8JCCv7BqPXzlcyokFWKAzlOQeykI/gqE4L6ZVUNI5tnVa3+UiaIz9ea0We\nf4uA9tdYxBtHJazLynhLcV4YarsCEosxLfClcfWIiJ4pwEXUQvTMACKFDfgNTaiQ\ncMs9DvUGOadG3PjZwB6toZ2AJyMsEPY2B7fbYonD5hVrFmnzgKczZAlBfkM0YfUm\nbHXNi7VXiMf6ZPfWNiUxtl971K8NSXjSRRDWXygFxxSxVMRLyE/nTzVkx8HxyzzL\n8pL1XoxDX/4s/Tur+wpn3otkvdv9Duw5PMDbvDQC9MKpEsQ117qrPuCyxfgoYPLj\n8XJg8LKuP0ESZ1dNLFYrB1/PZgABTOk15YiqmkxFYd+B4Pzye0wACT1rxPSM8J+U\nmLlNYf1EjlOTCEJmrGwjE16aBRIKkFiUCufb6VQzzKU6jjdRCKT8pQlGdGTIr9rN\nbEKER03307UyzVGsOMVorG58R5ThbWpauNz5JUuD1P/gFi+7ePYgOmIcifxaEgMK\nLb159i7m84upGpeCtk+ZYYRWyWKvUI8PxGtzPjL2deaFR6NDxYcq+2/yEPVdTgwv\neobCoCHiqopkVgeplTQl3vYIfgBar5ImAzal5FEuEmcZQQybhUxqi61P/BtZUpuG\nmLC1GcPyfpvrDa/Kh3m+U65DZkfz80pB07wCjWAMdnNb7C+IDrywI0K9B5z9oQ2q\nk/4RIbojs1OONsP5dPQcYD2PZxjKCudKCiDzp2M+2/bMHVIghcjQCr5XO+NhTXg6\nhRkxFwzBMH9aYazZkduj4JzsZeScqgEng8TmjpvD+oU+SMeQSFEG0Hs+ThWWWsCj\n8ak7yjpdPyLQtPmOufq7ttQMM3vaE+dD2snB7H33xFjKlTRoPIycTdtrTUq5Auo1\nqMrbI1G5wfz/Yt8mZiTQpuV9LJSmAwwnj9ipazSJBYpK543gW3WC4nWSE5W+U6sj\nlyEG4omNbv2x9mj3RKoaFLafyynmGkUF6uU5ubZBOhZgaE7gnNkA8Ev4piSCRnuf\nwwhRBa4ao4GUMIGRMBIGA1UdEwEB/wQIMAYBAf8CAQIwDgYDVR0PAQH/BAQDAgEG\nMCsGA1UdHgEB/wQhMB+gHTAbghkubGFiLnBvc3RxdWFudHVtaW5kZXgub3JnMB0G\nA1UdDgQWBBSQtJi1Y4G/IksAq0+Jj+IPYN5fqjAfBgNVHSMEGDAWgBSQtJi1Y4G/\nIksAq0+Jj+IPYN5fqjALBglghkgBZQMEAxEDggl1AI4rRYWqWj6SFUZb1iOLFMTz\nphDro7oWiIuFMAth+reUqZx/UnOxMYwlqQ2tMhYKARXmG8XxZbtqSN+Cyq9qJXsG\nVFgScwzrIFokkbGWrwMjZprbbLmFpyL9hWpBnnW89lBk8JGPaX3UcOikeWzDjzAB\nTBWWBqMRa3oBuQ4bnqvMiS7qhgKvQJVfjIjx+NDy3PRAHX/lKDFmfuc4qc6q7Dwa\nYDDLZgrnYL+ZtXdQL8VTz6udtxtsYT2TCAyYECeRFskW1iLEK4pwKLlLeWG0Y993\neLDhidOsa9TgRl0tXOh3bXScfTf2Ph+rH4myYrFJtuJcpcWRyGbijBZH1mfcqfaX\nTXS+P0kH8HA0Z5sfFiJEUf3gXxu4DcRdAmWKKw36/83A4TLtq1+pJIkaR8Cwff7+\nfuG5jzwz3p1h4nxz9ECpTzOdzjQjka4WoQsXOKIyJirPh5ItZuKL4kTkjD7eJW1f\nWG9PTz1Jk0FXBXU7aoaUoacSM5d2V29b4Hzbum+KtDD+a4GW6Eo8YGDkWX2CsUIH\nLPJx0tjTnV57ODHRC+HK0OFQahsLaWoJ17Sx90Nrsqy2ydBNLLQg63dKmrYJttlU\ncq2ZoEY3x4ceQBKs54UEGEpLKZAEt5kE8G8OLFL7yJVsYU2SRxJfXvlmF8cowDqe\n2jAPgto8P6XBUyPj9GqomHcKH3IfP8IvLLexaRvTwOk64N2xxhC/FxKxqP9ihZgb\ndgPWyUdfq4HQxBhYxRgaj+291wHHWIJtGccytIRuSDOu8O1sfo5TfV4u3t1SAJoc\n6rk7OsbHb1XbOELSk4/bTeu/c05kyTQ6CwR1qchdlqL71UZRCDKSWqJS1Lm+Frch\nCrv6VBgg842+uuaqI1s9KkJT3fHKaWZrI7AYqzYEhSBZ6XvexSjPgYTqAybZlDu+\nrOwGaOqD6PmG99sx3r6DYRWfqQMaBSeiBC9M4S65Vdnw4/VBLsLElU6cD21upJAj\nZ77iIUca4YjphxkEo8wYo4MAZyWNcSy+E4VGLj2gQzVg8cmkjD7IO2XGL4+fKniJ\nieuvY7rEyEdr8iSGKSpiwYGGCW/tf89vs1k6j4/LvkZ+wHljexwjkfwYK8uRBCVT\nu5xYveaoYk15febYnlHKaMa0MaL6j8G4Ifsok+mlP/0Lo6efsqRtYeBfzj7nwynj\nMt3v1ln9rCtARfVF3iBIX6u3bOMM5StJY86i99wuFb7mQ86IZcmw1VKzATWC59Pq\nFr3y3PSFNkvaAOQbV5hNFzamkgbGwvUat7n6+X0fVpOtSoMRRhLcM2N1j7fQ7gpE\nOtVfqNBN/qK5WWgLLKxRtIBBGndMMeClZTZBXBHje+lmrsCoOMbvAqt9D21irIT/\nFDU4Z+sLD2O/uO1/zSS95yCgyC8jN6nZdEmvRpqegeb/N7ZW7jFGdJUzmdehPBzH\nbS6SSDiW5KxhFqsZjLJGRnrAw1YbCIlgwGdobCi4IZY0Gbp/vt/D5kknsQ4X4mkF\ntIXRJtTTGhBu0KTzmAMqbirvPjcaTYO8QfDVtIXUpr05p1PBjmbmwkhFELhuUIuC\nfR82RPSuj3+/5ey2kMNhaCHt44F11yl3PJBfbFW/n8aXblY3Snn6HSg1yhWpD+FX\nZu+rVma0c4Zt1j6aWBMjrzvUvWMPvk8nrxu0TEzP8uMSPfHCYe9bO0mQUmtaw/yg\nVjcZe96+0b2o17JNHQxAsOFznCNtXaLzD2/3OvFjgH/lXsTLkbjVzqY2LQD3F9rm\ngzVNR6TOvnkgmAhkCVeBUyZlnV7im9jPnc0dFdtBVA/p93E+gOvPK3SOTZqCcTuv\ntRrFlP0N0b2zI+a92JF3d19Srj9p/7C++HwYNF6x51GMN5EcvUF5wXK2gXQCS97g\n3+Dj+LzzlYS/RgCXUj9MB8y8cw+u3jZ+gLTW/kcStx9SMNPMmwasCvKah5fQy5fK\nJRK+CulyQOiLS31gVEuboS+Ro0yrOnzhe+R28ovwy3NjzQp3MHJzchA9cHH5c0TW\neOnymE8MqAw/qLQ8MrXfiSk3c9O98xpgYoKfXR7Ou3QhhPqt3iKm3euimpvS4mv0\nOSVAgSWRs0vc1Eg3cJyRlSvt+km1J2LZyhy6N0Gjqc+OmkBWILMCL0XStNNc943L\n2XkPIWh+3lTfQp8nnllfF1RUH30d/zBbM8f0ZZGI2yU67dbr1X/4fosNvsBkzWe7\ns60yhvzyLSq4ajpNIrKJoL7o3P3vg+gJAqHjMCmPzxkbwzzVXiK1EnxbntMtdpB4\nKdB8Kr79NHcysDpGEXAsogPmha+UtNersRL86MIPMjhEb0IS0C4XjDPl5OJC2TNZ\nF5FiaUcWdbso/gQshiyn64CEBLRO8/5YEkfaUY0i+mlzkVnAaImHSLtvAwlb6kgN\nAUPR69Rrc4b+0cwT9h44Wxq4xTXAbEeribWKPUBwMGYbiLft1s974CcgKSkjilf7\nxm3SdgMmghKoSFl3pC5ytzbS0sdm0Km5offhN2xzLeFefB6twqhqJ7sZt57geYUV\nKoNFf07OhfpJldTF9f/OBdRZybZV5rBa0g+jvulUS2H3SrXEZ5cqx8ruYU4gwC4+\nD4pKkt4D8TKxHodfPMSGW060BTkjWW+dX+0nmEHdD2xsncqVnynSgqhuKcIOH7yp\nX1niCFDKty4gRWIMTO4TN3eUo7HeqJaYHSYsqf2ZzY6bIokGjqmJoVe4VZlhbiXq\nTu93gUTduxpCDAVvzfObIoUjYPB7g/SyYsrBmCvgKoVXfKeoz9hQn0cycynr1sPb\nFloucAWHpoQw7WgjFjVRt4gnWIvnh+O/upo2bEPOB5LYr3NVa/umCLYbaOV0qwIW\ndx3Nw/U9LjVDIuDvjzQR2heMP0EaDCbpNWhX0gbIa0/XQu7FI13JwFJvbDGQ8nCG\niOxLD4rM4a1S0tO+7bMjwpbbcm8A/JWU7DGg/97k81evfqf+4+1xyM1dFCKRAkhn\nXSxDJJTjvC99zL9EdJJeJtoumHGCP1O9zVayCQbAAju0NwHPAk6Vt7Mu/LXE5H6p\nzZ7NY6p17v/liy935vdEYqDlklNfoyd3t2KUBc5OsLS6+MplvP9+PbNTe6GAghIV\nD44PTRCMKSBshAgUo1nVAw4xNFBWWHB1foOJjo+StcPN0N/pHi06TFNjcniwuM7Z\n2uTs7iFFbnqAgYOTmpydo7/Y7e7wBhQZK0VGR1Bha6C2w+DqAAAAAAAAAAAAAAAV\nJTZF\n-----END CERTIFICATE-----\n",
                       "sha256": "a652949c4f53562f525117379819d5a7eb1c31712f73c5270778d9ec03596a0c"
                     },
                     {
                       "file": "mldsa65.pem",
+                      "key_type": "ML-DSA-65",
                       "name": "mldsa65",
                       "pem": "-----BEGIN CERTIFICATE-----\nMIIWSDCCCUWgAwIBAgIUWwIdt0N24Tu7e3s3hbw6oU5sCsUwCwYJYIZIAWUDBAMS\nMFYxGzAZBgNVBAoMEkhlbGxvV29ybGQgUEMgVEVTVDESMBAGA1UECwwJTUwtRFNB\nLTY1MSMwIQYDVQQDDBpQUSBMQUIgVEVTVCBSb290IE1MLURTQS02NTAeFw0yNjEy\nMzExMTQ0MTNaFw0yODEyMzAxMTQ0MTNaMFYxGzAZBgNVBAoMEkhlbGxvV29ybGQg\nUEMgVEVTVDESMBAGA1UECwwJTUwtRFNBLTY1MSMwIQYDVQQDDBpQUSBMQUIgVEVT\nVCBSb290IE1MLURTQS02NTCCB7IwCwYJYIZIAWUDBAMSA4IHoQD59zqcb+JyfDr7\nK6c0MAxQPujzxKF3JerurzQe7LGX/7188THWpaqK8KPtwXCgWdIpRcMYCDnTymd8\nKJIXLCXBIQpmiyqZgoesS9iYMfPc/tt19ulsB5Ku0jdnufMbxhiVSV4jBZW3F6PK\nLrG3dVgkvdf3zQPWRVm92TCvrZHKqua3a3HcOMO3usi/1S17HO0zofHoKWd4Xi9F\nG9Bl/puqwKS7asMwk8unTcWWVdRaL/3VqzA/3K7BssNEew0K7duW6XJ7p479HtBc\nAI/RtbozvJ+GA6Nn0KKMXPbNl3JwJYvEy+zUZLRrmSJmMd663YFFOqWiG7tv91gK\nxwgX8AxJQJpBrW4Mc/zopwASezL3EgCg5VCvV/OzRaQoMiwKExlLzT7TqddcTCWP\nrwe4CnrJSq/cNj1lmo9mG4bfQWDHOJ+WMq3/9ME3fnHxEgHOPMHUniQ1S3ajwAyZ\nzZKFk9drINI0j6NzLsXFKTIn/BKkJiLJx8FFMGWeM61TyphpUJ/FQoVVq7tk88te\nZ1lGmLbg8M7IdM30LuvLTuHcfavyVhNRoSi5JKc9WEuTHqJQ/Agmh2JFT9quOWki\nvnjzMMuj4TpN7c+p7GaFIp7oaSntjImnPvbHKt1aUta0rYB78JnmGjj1nWLem6Ar\ny2Qj99mv4cGGP0B6Yq7pPAxF3Tf4YpqYr7ODfsRYQBu0FCFddf2LPRK8y9ZFB3JO\nfMPjj0BBrtHem6djfPQbSZBZ4V7pUpfUSlfFByhPMP4f8Ve9YpaFiovSfIjPdF2C\nbaJHfLakighPPyzIwBQla8Z8MHmhlF0hm9XT7OPaKLygrkvDm7DobLxQYQtlL1A4\n8P1v2tVB8y0PmylaWxsCeW/Qhzwu6crIHsoOMSfY5tmF9qMxZCgQeNBwNen56stV\nT/kRbqVZRGcNrczTDqWDeFkC2p7gsATCUM1E+FKW5KTvlXMjs5GHoRYl0xqVJId7\nHAH/aYO+VbvKP0Xx5bYy+03akWAxVenuDHyyOd4VsUJkOMD2RfO9Yie6sPWMjqPB\nrvLL5lfaW8GtZo6sf3gD41PWaEIypsbPteiWpXH59tOOPUC5Q7jxbE8apBsI5t4Q\nyA2HzVwoAt1EbPM8Lh3UV0JNXLC5HAPrGYEeS5pFaKp7mhee1IuVQvs99TtBlXUU\npbm+pjTK047psDTdWsL+iyCuilLI4w1V44Uxj/r7wAyL9e9ylTh4f2JeUtJdbzij\nN97gZju4p3XAr+FWT9+eYUd473dR8/8knNh7xP1hO24qGamtYjqFB+KzmhZoiL8x\nwZYY+Y5NoVljwGKcP5BJ9mba4UD1QS4tx507174fwHCXyrptBywsMP5JL0FlHC+1\n0MWE5tI+LwFaC6Cak4BQ3dTJf+BzMG8sqjuuhNW9IJvH2tYdTfKomRKvuM/HWle1\nXkZUqcr7ynlBa4KZRnAxvCsyBiie7XrKm+rSHSjwXf3DZ4uiD39YebdH9sI6scz5\nIv92Skr9QmLfN1kvZBfwBom77/naotqifnsq2zw7sACBtsNeWmkSLDkcrm1K+8V/\nS4scbBZafGJCAxXV9iBZWFmmCR/2gaxIfQhS8VesD1eXH4R5mc1JtL1J/0ZYihIJ\nJu7ZedCxYJuI+CxHVha0hIP0kGo8H4JBTTHCahG800PPA4WxOvUft1GgYGqYG9EZ\nVoin2ETc/5pse1CszmEnT2YodPDz1nAr/LaMACEZtbnmkKqA0SeKsXrt4+Ne2ObX\nDydp/xUOfC3tg99T9V6I4VmJYXCkIPtFC9d65IrJ6TTYxtVYFW4pUrw1iPSBJo4V\nqFQV9KFNjzm8FUJjLFo3GS8AfYvSsYXz4gssWLE2l9dqqU/3pC8HC2HUTDD+XJz3\nIgnPCtLuKAbCkU1GmGv7+KtG/88a341EMft3EB/x8PolXS3zz6FagLLUp8w2kBjo\nFI+7mVMs3UuOoLreLClqbfR0I/t2TEGq3fzOQjzFew3GYq2lMQZqkou9i5RX+tzO\n1Zr+eoZAdRtlEFushDW3Rqxp36VQ6mymCi73AIHHlulc+v3kcLNjmNJhNHN+fsz6\nZ3Po2z+ITsD8e8WinLaDx9l1BwFpnimQjHJR+CcqXTPoe92jDZ/mv4p6iQwyZ8nS\nLShVsGP5tDq6h9FE4v0jZ58c46VwcjZxmeHTG8MLow6ZO54dhZXIZk4JlycBGs5l\n2G3puPirqN0b0mPh+vTt6G7NVq+ASaMiz4jCy8dNWqXAYeYCEk8Q6EJrC+jI2gJZ\nyR+ercN63fstzW3my/UX25buuaA6IOb4HYaas3gnka5ZKszJ3CA1YOi5lSGYDdW/\nokqCPiFm8p7paaQhT8RsdOByR7hzaUt3CS0z/lKDYS5XnvfHr/oUd0KzrWCOSbj1\nYEHgVgi1a2UQPccmegvENbN9v2GNtbdw9XH9JrtMy+cJn3vkkOYmu+tVd240h7bg\n5O9Rz+3f3CCT1gcEzFPMDnE0Yu5UzqMEu/bIGdcTGTtfB7JKmtZm+YXMX+116ltk\nAU2lVJb6EuDZ+RFCI+l1rGtO03/W/I+W60YWOjEjekjU1o1UfxcPSWzHQiYuulbt\nKnHay1JWCgE74a8yuMGAzSY48OXtNKOBlDCBkTASBgNVHRMBAf8ECDAGAQH/AgEC\nMA4GA1UdDwEB/wQEAwIBBjArBgNVHR4BAf8EITAfoB0wG4IZLmxhYi5wb3N0cXVh\nbnR1bWluZGV4Lm9yZzAdBgNVHQ4EFgQUCwuNJYx2AOvXxNbXO06WKU3h6XIwHwYD\nVR0jBBgwFoAUCwuNJYx2AOvXxNbXO06WKU3h6XIwCwYJYIZIAWUDBAMSA4IM7gBz\nXLmvazXJF09Z6iWzrwjqZsLQhqH01JBzbqHsHXMcNHnIkz0zvM4F5TFs3y7JpHko\nZBjrjfSk7klQRmR0FEJIa5tSDCIh9Pqw0fVml/UIaKel7aL7fBZ7bqfb/Q82AtFw\nRvUe5jWC3bJ4W6hysb/xKfHekmHtqYoowE50Byu3kOsLxTqePQWsk01TupvZH997\nljqI5hJgoboyh4sZcOc3cZVlHczUyrSeO+QhPLi1XkfB8UlYIKmrtvaoG2Kbudc9\n3ZBslZPQiK8lr6Aat0m83YYIHe/XRTM51IF4vQKTY45DEwiW/xebH0HeeRV7T50G\nPmWEb0fq5Ezn1DGMziAeeZz0eexchHPLeE8Eh2DRGSztFt062edx5rY3IQywXpN1\napU73lQp9FqZZZWMwKmXYbzhs2BnYjSh0zdEaV1aAaaqo7RdsgVNn1yCKevsypmX\nx5TSuJNrMvtgaeOUKcE4ggkgBaCH4Z5TuqUXt6vAQ+WCGiPAeTq1aWTIO+XDkoKh\n5sDKWjExiyW9N5SGOq3ukyJJfRbgypB0e8yB0Bifplu0RCgcbgSn0jd2cs+OCswX\n73YbGrqXbytFT01AH/91fu7h2IgK0rjmAukZQzStLg1yayEsu6EAG0/FeiPUTzQ3\n8I3a6AWm2oAyTyx2fMwdUtUWZSKyCwR9nrqTWvqdqsvQ6YLmiGCMtCbfC1NtEnhi\nts7+B2EWCmc8WytEUVL5P4oCfQ1c+IM4VNUkjOlEOVW+VBgkHuMl0EWSkUScT1uf\nX11US9pO8Rhv13tjmWkSFw5szRHQ6HPuJeKE4o+IKWr1n2NyyaurYv7nlMAVduKM\nCc97OSJlBqB1l3mELqFpu82vOWds8a4e36Mw7mGWGz3jrpYeM45xmNx3FEk66mFo\nxrGWuaTr7exAobSuaUskf2ITmnvYfK813BNujGfYEsdADSTtJ27MHLuX0tu9mVTh\nuZAojzqWYJd5G9mv2+brwtfGDTV1vwhQnHnoB1uAHjuBkyzfq5noaDYEMPi55NDV\n6p5uQx2/KYeSKlDhaefFXj2OIRbAxlg2zrT3eBGqPH7Jh/2Y5t0cQtXI/Vji9+WS\nGdrI4pGOgd0z6FN2hFkvRHrbgzDj3VKZo2dLj+/27ZlzuyKeZdDBYO2V8RZLsnCm\nwUMIdWU1HLi9dHuHcxoeZvHHUwmVS4hBX3LBjtQd8O3yQpyzsh6XsFvt9gbB+CLn\nT4j5wL+Plv96XjMrSmg0CLa30ERKcEwscATPxWR/wKQyM9m2848rOrSXoFlq9yAe\nMkY+tLfxWhooy24S/i/OczoSQ+up9lPvidDeIpA9D9ZdAAZrMnnThV5Rtsol3sUi\nfVXRMn4fAf1Tp3w/CDjYGJ2KF5CDDfn4b2XJ/oVhJ/KbAqjxBGTtsyHFDzXWI3dY\n8+XJc4rCjY6mrCWPU5y333jpNqvyYHM6+nWcFic4cwBCI5exWZuPxxKYzTImATlW\nam1o0ZI026NNt+jzc8CeEcAYyhK/vCw/xdM+04osvjz+8Ap4KZbiLuS26Eb3Nbfs\nXPn+4Rf9khgwNJMsFBZPynMRyEIX/s7o1tdxe+ip/uov+TSTgMjNmjVAroEUpRS2\nJKp73htJ71SORqKcGbdgF2M9euSSCejfuOTXlhvvp8nFo+xeUVRByACuiwh9u2N+\n2WpEyJ+QHsjcSnFCJPtp6Kd1ratE+seRQXWlxVV9jg/Aa5OkKFKddR2uxxnnu+p4\nAg4GOU73tgs2adjnZjgXwmQj1kC6nc4jo8Yn3EBjbXeKw0fyvDdBum2+jlGVKReG\nL4Df4XMwqVsUkaQbhis0ycrx3soH7VE/mySWBaXjq3mU2DRtNCX5rSvziKZiFqps\nntyVlUdoz3U8VhZ2fiw1EWGwJnsurMH35LLil/wEeCdi90GJmlWv62CbrWjG7fB1\nJovqZeeig3qyT96WWbXi9iHV6coWk3RU74DtjS6qduCsmcqLZ8Ttc6iF72fgTGSo\nPqkLYeOFeBWHG3qaK5HX23LlVhsGyhzeOUxD/zIN3B28peRdqrXK/WXww5PANgMK\nUWQ5EV6ZrsZPQiGumCjfRDumS59paexP6nk9qz2O/ZSgcPhKTV4wiUp6xcZZwTci\nO4d2IvxjmkJHrM9Q7mDuZkP99DlSbRaRIuGwR0zd0VV1361B2bkoYou8e9VBTnF9\nb8fMsxcvFA4ReHPzH+9QMHoRFrfQhwwDFIgnrjAkESo7xg3fphfWO2iO2hm1YsHl\nVNpxkbZFSFrV7SOi/EJkFYVvrikGULcNxTcfUO+Ixkk8HVyF3vIoOlNchyLRNOC4\nfx/R3naazWkS5xr8pv5W51XBlKTicqwlBhm35bfqZUijaU5Sz9AUt693t/z1cTgt\nP914Xikodd1ny96Cj77pAevuFPfQSXTtffkKHlcvi6hZWRuXSPF0xYjU7cvYq2aq\n9qxHFz3fj5QeL/K7xRfrGRgszeF3M9TTuWIZ9H769W5oJwr5JJMS0H6uFxfqZVaR\nKA23QvblEpqCmsRFLvCHMlWfcre6A5EtiwkkTmtkM1TXWj39zGjNUgBAkYrmYgff\n+g8IfpOBOQefNc1zhPUzC7Y0MvIcKr8hVf02BjNSKIo05oDf92HPz0BN5cezI5S/\nYeL2B1Ui+pQlFu1zpJHnE4vmt2xx9jb80CpbBhiM28MVkomaojsXlujVyH2EjOh1\n/trLMa8f+j97mjcC13bAExDznzPZku0daAykBupKkllGb6nY3rJZScTVL4MHbQZo\nXcnzk1nf6VMDXkb2nBl7pJK4WZoIdJIgvIVhoqY9dp6EroeD1kWTtgwwbBfPVUbi\nzIG0X81OZmUyjsQbHXFikDgIZOOAtmezwvcKcKcXTqw1MLw4cUf5ADpZPdnbs9zy\nm6293ukXBe3UMjZyLM5kPnCQLBg41yRxOvl7ysJecMZDmhhIM05UBm3JXVfRiZjz\npgiHgZmcaT4AU4VTK+RByM2YFqbVD8F9yWSxCB/4ozk/SJQhPlbAXkml657F6RmK\nEyN35TkhE2IFZYRXDEB1UcVaba6y97PLyghrh6jKXBlmrOLiefm4+CZX5gGB6vpe\neurBm66jrGhIZxfKPwgjDB3faQnPjOSA6azWjH2z0V9UKrz04Bs4XZUaANRsTXz3\noIZjW1KZEd+mvCt2DTRdaFxPr0+m5t6fn/Tm4PvcsMSjcUpaIN2Z2okF+lJoIXIU\nx7FCynt9J9qPrNKJxg/E0vQ0kD51nEO4CrvF4Oi6IfrDoLywT11IQzFZMDW9zR6x\nQpwrvH0VFu3cICA8TzY5d7PAQg8QYVWTRsFSxdIzZGU8kJK9X7I+ORR3cYsv0pnL\n4G+W0WYW+q3rOn8wkJjQOULIe10YcIYf5menNagLdMDpCyAM3EnPjbpVHubrNUOw\nnmMT2WQRuJtzIfMqdsnDof7iXsYHm3FRHhg1g9egGL3b6FyBhGIGSB4X3eopuS0E\naa+0OGpcLg/90kXGwOotHZ7NpeKbYbn4+tP3DqYRwNLJbYLt99iAMyEliPMwEa8h\nkusVUtY1JPG3njC4tA8SBYVVXpbVwb7G988foxRa4qviCO1x/eRp2ErH9EsnAZr/\nssQYkFXyTHtB0IvD+vG6EWAOC1mUw0X6DKrHwOh4yyN9CxknyQPbkCZm2DfSkPDN\n9m1/M7+lDq5cMH2h6wrjDeOb4wkIwHOxiGEKCd1QzT+xu4YbaaD1abKraY/h2JAB\nTCgTYu5SFJfvvfpXJ4Rlvzkk1UUjdjLd6Xnob0wj+stTPkvrIcuYoZkqwu5s3OAD\nAlR5VTSu/c/6tg9RlOMwzTxAm7Am+OOUeUdIlcbQfX59CpKj2u09mGGIHTrTD8MT\ntapzQII28eu68QmOTULdBis9vOweD8dmpjZUSY0gzAoJpd8kBpMfGtZuPA/oQ9Fj\nfobPf5PX4oZQvZPN9psZwhO4B81BxTRFwybNmBUBBEcHQK2JpjgrLeGoPjrzwKsf\n/SnHy96Gnl/bCbWp26G1po4LINCd6GZvGNxHeN9jB/1/IikVYh1EWketq1eZCxmb\nkrC2Q1Yy5WAChfdONAcN1Wy2P87Ix3wm0dkwOgZ30jShfZFJml3Q5LtDvYNyntSU\nk+Fl2TREMPnhZbMXoOS2qi60EIP8qOlgDIHYamWCAdPeYtxTKl/M92E9xobstvmO\nc5QzyMtYx6TGmmkxMC/x9JgtYXEeczlRsVv9wTXtxX1Gl3PGhm6Yv9WDhtJbY6B9\nZNixOfCwpunUKJeqgm02Dx8U8GJD1GEMZu/sHcI32JBufzCBbU8QxF0JfIoom/6R\n/h6dZoMIfEgaz/y/wHUhuxczZ9L2dWaMKwHalsM+zjBGZ4O20Q8TID17kZKqsOUJ\nDD1dm7XCxeHsNUVX7Hic2fwKGycvP2CyuwAAAAAAAAAAAAAAAAAGEBoeIio=\n-----END CERTIFICATE-----\n",
                       "sha256": "5b75dd7a4ea82562405fb53ad91e44b8f6d648f24e633e7ca1a6141bf1d1ab00"
                     },
                     {
                       "file": "mldsa87.pem",
+                      "key_type": "ML-DSA-87",
                       "name": "mldsa87",
                       "pem": "-----BEGIN CERTIFICATE-----\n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\n-----END CERTIFICATE-----\n",
                       "sha256": "3d24e2d790a63c1ecbe2e5b672b2233cef055d0b71c638936b0f672c0a1534d1"
@@ -2666,7 +4836,7 @@
                 }
               }
             },
-            "description": "Test CA roots as JSON"
+            "description": "Test CA roots, fingerprints and key types as JSON"
           },
           "404": {
             "content": {
@@ -2680,7 +4850,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -2711,7 +4881,7 @@
             "description": "Rate limit exceeded"
           }
         },
-        "summary": "Test CA roots, PEM and fingerprints (base hostname only)",
+        "summary": "Test CA roots, PEM, fingerprints and key types (base hostname only)",
         "tags": []
       }
     },
@@ -2801,88 +4971,99 @@
                       "days_remaining": 29,
                       "endpoint": "base",
                       "fingerprints": [
-                        "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                        "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
                       ],
                       "hostname": "lab.postquantumindex.org",
-                      "not_after": "2027-01-30T19:03:14Z"
+                      "not_after": "2027-01-30T23:27:40Z"
                     },
                     {
                       "certificate": "public",
                       "days_remaining": 29,
                       "endpoint": "hello",
                       "fingerprints": [
-                        "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                        "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
                       ],
                       "hostname": "hello.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T19:03:14Z"
+                      "not_after": "2027-01-30T23:27:40Z"
                     },
                     {
                       "certificate": "public",
                       "days_remaining": 29,
                       "endpoint": "pq-only",
                       "fingerprints": [
-                        "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                        "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
                       ],
                       "hostname": "pq-only.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T19:03:14Z"
+                      "not_after": "2027-01-30T23:27:40Z"
+                    },
+                    {
+                      "certificate": "public",
+                      "days_remaining": 29,
+                      "endpoint": "p384-only",
+                      "fingerprints": [
+                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                      ],
+                      "hostname": "p384-only.lab.postquantumindex.org",
+                      "not_after": "2027-01-30T23:27:40Z"
                     },
                     {
                       "certificate": "public",
                       "days_remaining": 29,
                       "endpoint": "classical",
                       "fingerprints": [
-                        "b142c1979cc58595212f35e259d03b95128c1e972be2df8638f435a3de301c68",
-                        "75a462e7b65baa1da545058c7a848f1aeb1e1609d301aa97dad15331c94bcdb5"
+                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
+                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
                       ],
                       "hostname": "classical.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T19:03:14Z"
+                      "not_after": "2027-01-30T23:27:40Z"
                     },
                     {
                       "certificate": "mldsa44",
                       "days_remaining": 29,
                       "endpoint": "mldsa44",
                       "fingerprints": [
-                        "a7891353691841f7859399e14e9bdb058e871d98c7fbf83f6f219262284681cb",
-                        "9548e78a9e37ea1343f8a0ffe28137cc886fdcf227d9f61248a20e2f3009ca74"
+                        "3459965b976346fa4c4e45f1744ab869801b6bca0f18a58a17ea976667495c90",
+                        "d73bb8b36614835b739b1eafd8833d0e591c140e83a966d79982054a9c763546"
                       ],
                       "hostname": "mldsa44.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T19:03:14Z"
+                      "not_after": "2027-01-30T23:27:40Z"
                     },
                     {
                       "certificate": "mldsa65",
                       "days_remaining": 29,
                       "endpoint": "mldsa65",
                       "fingerprints": [
-                        "7aadd35e16843e18c582d24d0f89293c43fd1f310dab433de7d606e4cfb90816",
-                        "613b11623dd7e75015c65a8e7d1e9254dca38c5392d04039d903cc7a8e71f599"
+                        "c3e2e93a028da1cc44662fa3b6348b188227d52d168d56a5c4aff95822fc4ff7",
+                        "1cdcc1223a76da655919bd1500f53c624279345fc6d4619facf5d215fe53e53c"
                       ],
                       "hostname": "mldsa65.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T19:03:14Z"
+                      "not_after": "2027-01-30T23:27:40Z"
                     },
                     {
                       "certificate": "mldsa87",
                       "days_remaining": 29,
                       "endpoint": "mldsa87",
                       "fingerprints": [
-                        "d09f3952f540b96cc8415c2662ee5614eb41bc0f72c4107ffa01ac00c32f8a6f",
-                        "4c6c891768ffb0d865bf6c21ecd798b421c7121dff7404f8bb2d9694e35a9275"
+                        "32bdb9e363247b7e7fe0911855ec39db4e793d8d1e64b5355fd07c1350a648dd",
+                        "0f565f00d23dfd929a97725de4d227931dbecfc11b1c962117593c559d78e5ed"
                       ],
                       "hostname": "mldsa87.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T19:03:15Z"
+                      "not_after": "2027-01-30T23:27:40Z"
                     },
                     {
                       "certificate": "mixed",
                       "days_remaining": 29,
                       "endpoint": "mixed",
                       "fingerprints": [
-                        "b67610ccb2a156451a4869a22909cb6c5243a316bbc31f9e9587c9d003cd45d0",
-                        "40fa6ef742f99cc69bd9091a18916b839826da18729a2798e992a1f0461f5362"
+                        "9a1e3fe2b8dfc6134120f6f5e96c09877db0ebf38261c0945c4288227e469547",
+                        "5135f0af049986290d7d5de1440d84f6a362c923211845d688a446d7326e0fba"
                       ],
                       "hostname": "mixed.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T19:03:15Z"
+                      "not_after": "2027-01-30T23:27:41Z"
                     }
                   ],
                   "endpoints": [
@@ -2896,7 +5077,7 @@
                       "hostname": "lab.postquantumindex.org",
                       "purpose": "Landing page, docs and API description. Same groups as hello.",
                       "state": {
-                        "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp256r1_sha256",
+                        "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
                         "ok": true
                       }
                     },
@@ -2910,7 +5091,7 @@
                       "hostname": "hello.lab.postquantumindex.org",
                       "purpose": "Reads back what the client offered. Server prefers hybrids. K1, K3, A1.",
                       "state": {
-                        "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp256r1_sha256",
+                        "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
                         "ok": true
                       }
                     },
@@ -2923,19 +5104,33 @@
                       "hostname": "pq-only.lab.postquantumindex.org",
                       "purpose": "Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2.",
                       "state": {
-                        "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp256r1_sha256",
+                        "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
                         "ok": true
                       }
                     },
                     {
                       "checks": [
+                        "C4",
+                        "A1"
+                      ],
+                      "endpoint": "p384-only",
+                      "hostname": "p384-only.lab.postquantumindex.org",
+                      "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. C4.",
+                      "state": {
+                        "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
+                        "ok": true
+                      }
+                    },
+                    {
+                      "checks": [
+                        "C4",
                         "A1"
                       ],
                       "endpoint": "classical",
                       "hostname": "classical.lab.postquantumindex.org",
-                      "purpose": "Classical groups only, negative control.",
+                      "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group; picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures.",
                       "state": {
-                        "detail": "TLS 1.3 sig=ecdsa_secp256r1_sha256",
+                        "detail": "TLS 1.3 sig=ecdsa_secp384r1_sha384",
                         "ok": true
                       }
                     },
@@ -2996,9 +5191,9 @@
                       }
                     }
                   ],
-                  "last_self_probe": "2026-12-31T19:03:19Z",
+                  "last_self_probe": "2026-12-31T23:27:45Z",
                   "service": "pq-lab",
-                  "time": "2026-12-31T19:03:20Z"
+                  "time": "2026-12-31T23:27:45Z"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/StatusJson"
@@ -3019,7 +5214,7 @@
                 }
               }
             },
-            "description": "Base hostname only: the other seven hostnames return 404"
+            "description": "Base hostname only: the other eight hostnames return 404"
           },
           "405": {
             "content": {
@@ -3063,15 +5258,15 @@
               "application/json": {
                 "example": {
                   "arch": "x86_64",
-                  "build_time": "2026-12-31T18:58:36Z",
-                  "commit": "824aec6504b29104ca4e2759908490fc8652e529",
+                  "build_time": "2026-12-31T23:07:23Z",
+                  "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
                   "os": "Debian GNU/Linux 13 (trixie)",
                   "service": "pq-lab",
-                  "tag": "lab-v0.1.1",
+                  "tag": "lab-v0.2.0",
                   "tls_library": "OpenSSL",
                   "tls_library_full": "OpenSSL 3.5.10 1 Dec 2026",
                   "tls_library_version": "OpenSSL 3.5.10",
-                  "version": "0.1.1"
+                  "version": "0.2.0"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/VersionJson"
@@ -3124,6 +5319,7 @@
             "lab.postquantumindex.org",
             "hello.lab.postquantumindex.org",
             "pq-only.lab.postquantumindex.org",
+            "p384-only.lab.postquantumindex.org",
             "classical.lab.postquantumindex.org",
             "mldsa44.lab.postquantumindex.org",
             "mldsa65.lab.postquantumindex.org",

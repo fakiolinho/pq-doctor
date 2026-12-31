@@ -406,6 +406,45 @@ fn check_guides_html() -> String {
     out
 }
 
+fn ca_key_types_html() -> String {
+    let table: serde_json::Value =
+        serde_json::from_str(shared::CA_KEY_TYPES_JSON).unwrap_or_else(|_| serde_json::json!({}));
+    let mut out = String::from(
+        "<h3>Test CA key types</h3><div class=\"table-wrap\"><table><thead><tr><th>Role</th><th>Name</th><th>Key type</th><th>Chain</th></tr></thead><tbody>",
+    );
+    for (role, singular) in [
+        ("roots", "root"),
+        ("intermediates", "intermediate"),
+        ("leaves", "leaf"),
+    ] {
+        if let Some(items) = table.get(role).and_then(serde_json::Value::as_array) {
+            for item in items {
+                let name = item
+                    .get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("");
+                let key_type = item
+                    .get("key_type")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("");
+                let chain = item
+                    .get("chain")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("");
+                out.push_str(&format!(
+                    "<tr><td>{}</td><td><code>{}</code></td><td>{}</td><td>{}</td></tr>",
+                    esc(singular),
+                    esc(name),
+                    esc(key_type),
+                    esc(chain)
+                ));
+            }
+        }
+    }
+    out.push_str("</tbody></table></div>");
+    out
+}
+
 fn roots_html(roots: &[RootEntry]) -> String {
     let mut out = String::from(
         "<div class=\"card\"><h2>Trust the test roots</h2>\
@@ -418,13 +457,16 @@ fn roots_html(roots: &[RootEntry]) -> String {
     );
     for r in roots {
         out.push_str(&format!(
-            "<li><a href=\"/roots/{file}\"><code>{file}</code></a> — SHA-256 <code>{sha}</code> ({name})</li>",
+            "<li><a href=\"/roots/{file}\"><code>{file}</code></a> — SHA-256 <code>{sha}</code> ({name}; key {key_type})</li>",
             file = esc(&r.file),
             sha = esc(&r.sha256),
-            name = esc(&r.name)
+            name = esc(&r.name),
+            key_type = esc(&r.key_type)
         ));
     }
-    out.push_str("</ul></div>");
+    out.push_str("</ul>");
+    out.push_str(&ca_key_types_html());
+    out.push_str("</div>");
     out
 }
 
@@ -464,12 +506,13 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
 <main class="wrap" id="main">
   <div class="eyebrow">PQ LAB v1</div>
   <h1>Test post-quantum TLS from your client</h1>
-  <p class="lede">Public endpoints for the profile's client-side checks: K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication). Mutual TLS (A5) is v2. Front door: <strong>{hostname}</strong>. Port 80 is closed by design — use <code>https://</code>.</p>
+  <p class="lede">Public endpoints for the profile's client-side checks: K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication). Mutual TLS (A5) is the next milestone after lab-v0.2.0. Front door: <strong>{hostname}</strong>. Port 80 is closed by design — use <code>https://</code>.</p>
 
   <section class="card result" aria-live="polite">
     <h2 style="margin-top:0">Your handshake</h2>
     <div id="handshake-result">Checking this browser's TLS handshake…</div>
     <p class="muted">This result is your own browser's handshake. The JSON returned by <code>/hello.json</code> (and <code>/</code> on the other hosts) always describes the caller's own handshake, not your application's.</p>
+    <p class="muted">Timelines: <a href="https://fakiolinho.github.io/pq-doctor/guides/nist-timelines/" target="_blank" rel="noopener">NIST timelines</a> · NIST catalog <span id="nist-catalog-version">0.1.0</span>.</p>
   </section>
 
   <h2 id="checks">What each check means</h2>
@@ -485,7 +528,7 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
 
   <h2 id="limits">Limits, privacy and protocol</h2>
   <ul>
-    <li><strong>Rate limit:</strong> {rate_limit} connections per {window} s per IPv4 address or IPv6 /64 prefix. One measured full pq-doctor profile run costs {profile_run} connections (8 hosts × checks × 3 repeats), so this allows at least three runs per minute. When exceeded, JSON responses return <code>429</code> with <code>code: "rate_limited"</code> and a <code>Retry-After</code> header with the seconds until the {window} s window resets. <code>/healthz</code> and loopback are exempt.</li>
+    <li><strong>Rate limit:</strong> {rate_limit} connections per {window} s per IPv4 address or IPv6 /64 prefix. One measured full pq-doctor profile run costs {profile_run} connections, so this allows at least three runs per minute. When exceeded, JSON responses return <code>429</code> with <code>code: "rate_limited"</code> and a <code>Retry-After</code> header with the seconds until the {window} s window resets. <code>/healthz</code> and loopback are exempt.</li>
     <li>Per-source concurrent connections are capped at {per_source}; global cap {max_conn}; 2 s handshake timeout; {total_timeout} s total connection time.</li>
     <li><strong>Protocol:</strong> TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); <code>ALPN</code> selects <code>http/1.1</code> when offered; every response uses <code>Connection: close</code>. Unknown or missing SNI receives a fatal <code>handshake_failure</code> alert; there is no default certificate.</li>
     <li><strong>Privacy:</strong> nothing per visitor is stored — no IP addresses, no ClientHello contents, no user agents. Only aggregate counters are flushed hourly to one file. See <a href="/privacy.txt">/privacy.txt</a> and <a href="/.well-known/security.txt">security.txt</a>.</li>
@@ -571,8 +614,8 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
 pub fn llms_txt() -> String {
     let mut out = String::new();
     out.push_str("# PQ LAB v1\n\n");
-    out.push_str("Public endpoints for testing post-quantum TLS handshakes, owned by HelloWorld PC and part of the Post-Quantum Index. Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication); mutual TLS (A5) is v2. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design.\n\n");
-    out.push_str("## The eight hostnames and the checks they answer\n\n");
+    out.push_str("Public endpoints for testing post-quantum TLS handshakes, owned by HelloWorld PC and part of the Post-Quantum Index. Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication); mutual TLS (A5) is the next milestone after lab-v0.2.0. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design.\n\n");
+    out.push_str("## The nine hostnames and the checks they answer\n\n");
     for h in &shared::shared().hostnames {
         out.push_str(&format!(
             "- `{}` ({}, certificate {}): checks {}. {}\n",
@@ -597,10 +640,11 @@ pub fn llms_txt() -> String {
     out.push_str("- `negotiated` — `tls_version` (1.3), `group`, `cipher_suite`, `hello_retry_request`, `server_signature_algorithm`.\n");
     out.push_str("- `client_hello` — `supported_groups`, `key_share_groups`, `signature_algorithms`, `signature_algorithms_cert` (or null), `supported_versions`, `cipher_suites`, `alpn`; read from the first TLS record. Code points are written `Name (0xhex)`.\n");
     out.push_str("- `pq_only_offer` — true when the caller's `supported_groups` contained at least one group and every group was PQ/hybrid; false for a mixed offer.\n");
-    out.push_str("- `checks` — pass, fail, not_applicable or not_triggered, plus `check_notes` with a one-line reason when a check is not_triggered (K3). K2 for clients means completing against a server that accepts only PQ groups; the server-side condition is accepting a ClientHello with only PQ groups. `pq_only_offer` shows whether the caller's own offer was PQ-only.\n");
+    out.push_str("- `classical` — NIST classical-tier view: `negotiated_group` (`identifier`, `status`, `changes_on`, `classical_component`), `server_signature` (`identifier`, `status`, `changes_on`), `client_fallback` (first classical group in `supported_groups` with its tier, or null), `client_signature_offers` (each offered scheme with `status`, `changes_on` and the sign-timeline note), `nist_catalog` (`dataset_version`, `sha256`), and `as_of` (today UTC). Unknown code points report `unknown_identifier`, never a status.\n");
+    out.push_str(&format!("- `checks` — pass, fail, not_applicable or not_triggered, plus `check_notes` with a one-line reason when a check is not_triggered (K3). K2: {}\n", shared::K2_SENTENCE));
     out.push_str("- `chain` — `kind` (public, mldsa44, mldsa65, mldsa87, mixed) and SHA-256 fingerprints of the served chain, leaf first.\n");
     out.push_str("\n## Test roots\n\n");
-    out.push_str("Roots and SHA-256 fingerprints: https://lab.postquantumindex.org/roots/ ; individual PEM files: /roots/mldsa44.pem, /roots/mldsa65.pem, /roots/mldsa87.pem, /roots/classical.pem. The SHA-256 is over the DER-encoded certificate, not the PEM text; reproduce one with `openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r` (the first hex token is the fingerprint). Critical nameConstraints permit only names under lab.postquantumindex.org. Never add a test root to a system trust store.\n\n");
+    out.push_str("Roots and SHA-256 fingerprints: https://lab.postquantumindex.org/roots/ ; individual PEM files: /roots/mldsa44.pem, /roots/mldsa65.pem, /roots/mldsa87.pem, /roots/classical.pem. `/roots/` also publishes the key type of every root and intermediate: classical root/intermediate EC P-384 (secp384r1), mldsa44 root/intermediate ML-DSA-44, mldsa65 root/intermediate ML-DSA-65, mldsa87 root/intermediate ML-DSA-87; the public leaf is EC P-384 and the mixed leaf is ML-DSA-65 under the classical test CA. The SHA-256 is over the DER-encoded certificate, not the PEM text; reproduce one with `openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r` (the first hex token is the fingerprint). Critical nameConstraints permit only names under lab.postquantumindex.org. Never add a test root to a system trust store.\n\n");
     out.push_str(&format!(
         "## Rate limit and limits\n\n{} connections per {} s per IPv4 address or IPv6 /64 prefix (one measured full pq-doctor profile run is {} connections; three runs fit per minute). A 429 response has `code: \"rate_limited\"` and a `Retry-After` header with seconds until the window resets. `/healthz` and loopback are exempt. Per-source concurrent connections are capped at {}, {} s handshake timeout, {} s total connection time, {} global connections. HTTP/1.1 only; `Connection: close`.\n\n",
         RATE_LIMIT, RATE_WINDOW_SECS, PROFILE_RUN_CONNECTIONS, MAX_CONCURRENT_PER_SOURCE,

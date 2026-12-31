@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use utoipa::ToSchema;
 
 use crate::shared::{self, Host};
@@ -54,6 +55,46 @@ pub struct ChainJson {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ClassicalGroupTier {
+    pub identifier: String,
+    pub status: String,
+    pub changes_on: Option<String>,
+    #[schema(value_type = Option<Object>)]
+    pub classical_component: Option<Value>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ClassicalSignatureTier {
+    pub identifier: String,
+    pub status: String,
+    pub changes_on: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ClientSignatureOffer {
+    pub identifier: String,
+    pub status: String,
+    pub changes_on: Option<String>,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct NistCatalogRef {
+    pub dataset_version: String,
+    pub sha256: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ClassicalJson {
+    pub negotiated_group: ClassicalGroupTier,
+    pub server_signature: ClassicalSignatureTier,
+    pub client_fallback: Option<ClassicalGroupTier>,
+    pub client_signature_offers: Vec<ClientSignatureOffer>,
+    pub nist_catalog: NistCatalogRef,
+    pub as_of: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct HandshakeJson {
     pub service: String,
     pub version: String,
@@ -65,6 +106,7 @@ pub struct HandshakeJson {
     /// True when supported_groups contained at least one group and every
     /// non-GREASE group was post-quantum or hybrid.
     pub pq_only_offer: bool,
+    pub classical: ClassicalJson,
     pub checks: BTreeMap<String, CheckStatus>,
     /// One-line reason for any check reported as not_triggered.
     pub check_notes: BTreeMap<String, String>,
@@ -94,6 +136,7 @@ pub fn pq_only_offer(groups: &[String]) -> bool {
 /// ClientHello offered only PQ groups. The server-side K2 condition stays
 /// "accepts a ClientHello with only PQ groups".
 pub fn evaluate_checks(
+    host_id: &str,
     check_ids: &[String],
     groups: &[String],
     shares: &[String],
@@ -148,12 +191,166 @@ pub fn evaluate_checks(
                     CheckStatus::Fail
                 }
             }
+            "C4" => {
+                if host_id == "classical" {
+                    if matches!(negotiated_name, "secp384r1" | "secp521r1") {
+                        CheckStatus::Pass
+                    } else {
+                        CheckStatus::Fail
+                    }
+                } else {
+                    CheckStatus::Pass
+                }
+            }
             "A2" | "A6" | "A3" => CheckStatus::Pass,
             _ => CheckStatus::NotApplicable,
         };
         checks.insert(id.clone(), status);
     }
     (checks, check_notes)
+}
+
+fn tier_string(tier: &Value, key: &str) -> Option<String> {
+    tier.get(key).and_then(Value::as_str).map(str::to_string)
+}
+
+fn group_tier(identifier: &str, as_of: &str) -> ClassicalGroupTier {
+    let tier = pq_doctor::nist::tier(
+        "tls_named_groups",
+        identifier,
+        Some("ke-initiate"),
+        as_of,
+        &Map::new(),
+    );
+    ClassicalGroupTier {
+        identifier: identifier.to_string(),
+        status: tier_string(&tier, "status").unwrap_or_else(|| "unknown_identifier".into()),
+        changes_on: tier_string(&tier, "changes_on"),
+        classical_component: tier.get("classical_component").cloned(),
+    }
+}
+
+fn signature_params(
+    identifier: &str,
+    leaf_key_bits: u32,
+    leaf_key_curve: Option<&str>,
+) -> Map<String, Value> {
+    let mut params = Map::new();
+    if identifier.starts_with("rsa_") {
+        params.insert("modulus_bits".into(), Value::from(leaf_key_bits));
+    } else if identifier.starts_with("ecdsa_") {
+        if let Some(curve) = leaf_key_curve {
+            params.insert("curve".into(), Value::from(curve));
+        }
+    }
+    params
+}
+
+fn signature_tier(identifier: &str, as_of: &str, params: &Map<String, Value>) -> Value {
+    pq_doctor::nist::tier(
+        "tls_signature_schemes",
+        identifier,
+        Some("sign"),
+        as_of,
+        params,
+    )
+}
+
+fn disallowed_date(identifier: &str, as_of: &str) -> Option<String> {
+    let mut date = as_of.to_string();
+    for _ in 0..8 {
+        let tier = signature_tier(identifier, &date, &Map::new());
+        let status = tier_string(&tier, "status").unwrap_or_default();
+        if status == "disallowed" {
+            return Some(date);
+        }
+        if matches!(
+            status.as_str(),
+            "unknown_identifier" | "not_in_nist_catalog" | "not_determined"
+        ) {
+            return None;
+        }
+        let next = tier_string(&tier, "changes_on")?;
+        if next <= date {
+            return None;
+        }
+        date = next;
+    }
+    None
+}
+
+fn classical_json(
+    client_groups: &[u16],
+    client_sig_algs: &[u16],
+    negotiated_group: Option<u16>,
+    server_sig_name: &str,
+    leaf_key_bits: u32,
+    leaf_key_curve: Option<&str>,
+    as_of: &str,
+) -> ClassicalJson {
+    use pq_doctor::parser::{group_name, is_grease, signature_scheme_name};
+
+    let negotiated_identifier = negotiated_group
+        .map(group_name)
+        .unwrap_or_else(|| "unknown".to_string());
+    let negotiated_group = group_tier(&negotiated_identifier, as_of);
+
+    let server_params = signature_params(server_sig_name, leaf_key_bits, leaf_key_curve);
+    let server_tier = signature_tier(server_sig_name, as_of, &server_params);
+    let server_signature = ClassicalSignatureTier {
+        identifier: server_sig_name.to_string(),
+        status: tier_string(&server_tier, "status").unwrap_or_else(|| "unknown_identifier".into()),
+        changes_on: tier_string(&server_tier, "changes_on"),
+    };
+
+    let fallback_identifier = client_groups
+        .iter()
+        .map(|code| group_name(*code))
+        .find(|name| !shared::is_pq_group(name));
+    let client_fallback = fallback_identifier.map(|id| group_tier(&id, as_of));
+
+    let client_signature_offers = client_sig_algs
+        .iter()
+        .filter(|code| !is_grease(**code))
+        .map(|code| {
+            let identifier = signature_scheme_name(*code);
+            let tier = signature_tier(&identifier, as_of, &Map::new());
+            let status =
+                tier_string(&tier, "status").unwrap_or_else(|| "unknown_identifier".into());
+            let changes_on = tier_string(&tier, "changes_on");
+            let note = disallowed_date(&identifier, as_of)
+                .map(|date| format!("a peer could not newly sign with this from {date}"));
+            ClientSignatureOffer {
+                identifier,
+                status,
+                changes_on,
+                note,
+            }
+        })
+        .collect();
+
+    let metadata = pq_doctor::nist::catalog_metadata();
+    let nist_catalog = NistCatalogRef {
+        dataset_version: metadata
+            .get("dataset_version")
+            .and_then(Value::as_str)
+            .unwrap_or("0.1.0")
+            .to_string(),
+        sha256: metadata
+            .get("sha256")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+    };
+
+    ClassicalJson {
+        negotiated_group,
+        server_signature,
+        client_fallback,
+        client_signature_offers,
+        nist_catalog,
+        as_of: as_of.to_string(),
+    }
 }
 
 pub fn build_handshake(
@@ -208,7 +405,18 @@ pub fn build_handshake(
     let mldsa_offered = ch.sig_algs.iter().any(|s| matches!(s, 0x0904..=0x0906));
     let negotiated_name = group_name(group_code);
     let pq_only_offer = pq_only_offer(&groups);
+    let as_of = pq_doctor::nist::current_as_of();
+    let classical = classical_json(
+        &ch.groups,
+        &ch.sig_algs,
+        wire.group,
+        &tls.sigalg_name,
+        tls.leaf_key_bits,
+        tls.leaf_key_curve.as_deref(),
+        &as_of,
+    );
     let (checks, check_notes) = evaluate_checks(
+        &host.id,
         &host.checks,
         &groups,
         &ch.shares.iter().map(|g| group_name(*g)).collect::<Vec<_>>(),
@@ -226,6 +434,7 @@ pub fn build_handshake(
         negotiated,
         client_hello,
         pq_only_offer,
+        classical,
         checks,
         check_notes,
         chain: ChainJson {
@@ -269,7 +478,19 @@ pub struct RootEntry {
     pub file: String,
     /// SHA-256 of DER, lowercase hex.
     pub sha256: String,
+    /// Public key type of this root certificate.
+    pub key_type: String,
     pub pem: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct CaKeyType {
+    /// root, intermediate or leaf.
+    pub role: String,
+    pub name: String,
+    pub key_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chain: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -278,6 +499,8 @@ pub struct RootsJson {
     pub sha256_over: String,
     /// One-line command that reproduces a root fingerprint.
     pub reproduce: String,
+    /// Key type of every root, intermediate and leaf in lab/testca.
+    pub key_types: Vec<CaKeyType>,
     pub roots: Vec<RootEntry>,
 }
 
@@ -342,9 +565,17 @@ mod tests {
         let checks = vec!["K2".to_string()];
         let shares_pq = labels(&["X25519MLKEM768"]);
         let shares_mixed = labels(&["X25519"]);
-        let (pq_checks, _) =
-            evaluate_checks(&checks, &pq_only, &shares_pq, true, false, "X25519MLKEM768");
+        let (pq_checks, _) = evaluate_checks(
+            "pq-only",
+            &checks,
+            &pq_only,
+            &shares_pq,
+            true,
+            false,
+            "X25519MLKEM768",
+        );
         let (mixed_checks, _) = evaluate_checks(
+            "pq-only",
             &checks,
             &mixed,
             &shares_mixed,
@@ -354,5 +585,96 @@ mod tests {
         );
         assert_eq!(pq_checks["K2"], CheckStatus::Pass);
         assert_eq!(mixed_checks["K2"], CheckStatus::Pass);
+    }
+
+    #[test]
+    fn classical_tiers_use_pq_doctor_and_unknown_identifiers() {
+        let as_of = "2027-01-01";
+        let classical = classical_json(
+            &[0x11ec, 0x001d],
+            &[0x0503, 0x0403, 0x0905, 0x1234],
+            Some(0x11ec),
+            "ecdsa_secp384r1_sha384",
+            384,
+            Some("P-384"),
+            as_of,
+        );
+        assert_eq!(classical.negotiated_group.identifier, "X25519MLKEM768");
+        assert_eq!(classical.negotiated_group.status, "acceptable");
+        assert!(classical.negotiated_group.classical_component.is_some());
+        assert_eq!(
+            classical.server_signature.identifier,
+            "ecdsa_secp384r1_sha384"
+        );
+        assert_eq!(classical.server_signature.status, "acceptable");
+        assert_eq!(
+            classical.server_signature.changes_on.as_deref(),
+            Some("2029-01-01")
+        );
+        let fallback = classical.client_fallback.as_ref().unwrap();
+        assert_eq!(fallback.identifier, "X25519");
+        assert_eq!(fallback.status, "not_in_nist_catalog");
+        let offers = &classical.client_signature_offers;
+        let p384 = offers
+            .iter()
+            .find(|o| o.identifier == "ecdsa_secp384r1_sha384")
+            .unwrap();
+        assert_eq!(p384.status, "acceptable");
+        assert_eq!(p384.changes_on.as_deref(), Some("2029-01-01"));
+        assert!(p384
+            .note
+            .as_deref()
+            .unwrap()
+            .contains("a peer could not newly sign with this from 2033-01-01"));
+        let p256 = offers
+            .iter()
+            .find(|o| o.identifier == "ecdsa_secp256r1_sha256")
+            .unwrap();
+        assert_eq!(p256.status, "deprecated");
+        assert_eq!(p256.changes_on.as_deref(), Some("2028-01-01"));
+        assert!(p256.note.as_deref().unwrap().contains("from 2028-01-01"));
+        let unknown = offers.iter().find(|o| o.identifier == "0x1234").unwrap();
+        assert_eq!(unknown.status, "unknown_identifier");
+        assert_eq!(classical.nist_catalog.dataset_version, "0.1.0");
+        assert!(!classical.nist_catalog.sha256.is_empty());
+        assert_eq!(classical.as_of, as_of);
+
+        let unknown_group = classical_json(
+            &[0x1234],
+            &[],
+            Some(0x1234),
+            "ecdsa_secp384r1_sha384",
+            384,
+            Some("P-384"),
+            as_of,
+        );
+        assert_eq!(unknown_group.negotiated_group.status, "unknown_identifier");
+        assert_eq!(
+            unknown_group.client_fallback.as_ref().unwrap().status,
+            "unknown_identifier"
+        );
+    }
+
+    #[test]
+    fn k2_sentence_is_identical_in_checks_yaml_landing_llms_and_openapi() {
+        let sentence = crate::shared::K2_SENTENCE;
+        let checks = include_str!("../../index/profile/checks.yaml");
+        assert!(
+            checks.contains(sentence),
+            "checks.yaml lacks the K2 sentence"
+        );
+        let guide = crate::shared::CHECK_GUIDES
+            .iter()
+            .find(|g| g.id == "K2")
+            .unwrap();
+        assert_eq!(guide.meaning, sentence);
+        assert!(
+            crate::http::llms_txt().contains(sentence),
+            "llms.txt lacks the K2 sentence"
+        );
+        assert!(
+            crate::openapi::openapi_json().contains(sentence),
+            "OpenAPI lacks the K2 sentence"
+        );
     }
 }

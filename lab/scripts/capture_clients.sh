@@ -25,6 +25,7 @@ HOSTS=(
   "base lab.postquantumindex.org public.pem X25519MLKEM768"
   "hello hello.lab.postquantumindex.org public.pem X25519MLKEM768"
   "pq-only pq-only.lab.postquantumindex.org public.pem X25519MLKEM768"
+  "p384-only p384-only.lab.postquantumindex.org public.pem X25519MLKEM768"
   "classical classical.lab.postquantumindex.org public.pem X25519"
   "mldsa44 mldsa44.lab.postquantumindex.org mldsa44.pem X25519MLKEM768"
   "mldsa65 mldsa65.lab.postquantumindex.org mldsa65.pem X25519MLKEM768"
@@ -51,6 +52,7 @@ docker run --rm --add-host host.docker.internal:host-gateway \
 base lab.postquantumindex.org public.pem X25519MLKEM768
 hello hello.lab.postquantumindex.org public.pem X25519MLKEM768
 pq-only pq-only.lab.postquantumindex.org public.pem X25519MLKEM768
+p384-only p384-only.lab.postquantumindex.org public.pem X25519MLKEM768
 classical classical.lab.postquantumindex.org public.pem X25519
 mldsa44 mldsa44.lab.postquantumindex.org mldsa44.pem X25519MLKEM768
 mldsa65 mldsa65.lab.postquantumindex.org mldsa65.pem X25519MLKEM768
@@ -88,6 +90,7 @@ docker run --rm --add-host host.docker.internal:host-gateway \
 base lab.postquantumindex.org public.pem X25519MLKEM768
 hello hello.lab.postquantumindex.org public.pem X25519MLKEM768
 pq-only pq-only.lab.postquantumindex.org public.pem X25519MLKEM768
+p384-only p384-only.lab.postquantumindex.org public.pem X25519MLKEM768
 classical classical.lab.postquantumindex.org public.pem X25519
 mldsa44 mldsa44.lab.postquantumindex.org mldsa44.pem X25519MLKEM768
 mldsa65 mldsa65.lab.postquantumindex.org mldsa65.pem X25519MLKEM768
@@ -109,6 +112,7 @@ docker run --rm --add-host host.docker.internal:host-gateway \
 base lab.postquantumindex.org public.pem X25519MLKEM768
 hello hello.lab.postquantumindex.org public.pem X25519MLKEM768
 pq-only pq-only.lab.postquantumindex.org public.pem X25519MLKEM768
+p384-only p384-only.lab.postquantumindex.org public.pem X25519MLKEM768
 classical classical.lab.postquantumindex.org public.pem X25519
 mldsa44 mldsa44.lab.postquantumindex.org mldsa44.pem X25519MLKEM768
 mldsa65 mldsa65.lab.postquantumindex.org mldsa65.pem X25519MLKEM768
