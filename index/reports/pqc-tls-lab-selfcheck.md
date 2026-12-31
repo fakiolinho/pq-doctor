@@ -77,7 +77,7 @@ The enumeration mode is covered by local TLS test cases in the repository:
 
 ## Evidence
 
-### Current run (pq-doctor 0.64.0)
+### Current run — 2026-12-29 · pq-doctor 0.64.0
 
 - [Self-check evidence transcript](/data/evidence/pqc-tls-lab-selfcheck.json)
 - [Official self-check summary](/data/evidence/pqc-tls-lab/selfcheck-v2/summary.md)
@@ -85,18 +85,18 @@ The enumeration mode is covered by local TLS test cases in the repository:
 - [Answers JSON](/data/evidence/pqc-tls-lab/answers-v2.json)
 - [Raw pq-doctor probe reports](/data/evidence/pqc-tls-lab/raw/)
 
-### Run 1 (88 correct, 56 abstained)
-
-Restored from commit `f4c7f060f8a808e84d9b0e13d1e0e6aa30990b6d`.
-
-- [Answers JSON](/data/evidence/pqc-tls-lab/selfcheck-run1/answers-v2.json)
-- [Official self-check summary](/data/evidence/pqc-tls-lab/selfcheck-run1/summary.md)
-- [Official self-check report JSON](/data/evidence/pqc-tls-lab/selfcheck-run1/report.json)
-
-### Run 2 (131 correct, 13 abstained)
+### Run 2 — 2026-12-28 · pq-doctor 0.62.1+local.2026-12-28 (131 correct, 13 abstained)
 
 Restored from commit `8b827e9c92131019b1eb408742b0f8a79ace8496`.
 
 - [Answers JSON](/data/evidence/pqc-tls-lab/selfcheck-run2/answers-v2.json)
 - [Official self-check summary](/data/evidence/pqc-tls-lab/selfcheck-run2/summary.md)
 - [Official self-check report JSON](/data/evidence/pqc-tls-lab/selfcheck-run2/report.json)
+
+### Run 1 — 2026-12-28 · pq-doctor 0.62.1 (88 correct, 56 abstained)
+
+Restored from commit `f4c7f060f8a808e84d9b0e13d1e0e6aa30990b6d`.
+
+- [Answers JSON](/data/evidence/pqc-tls-lab/selfcheck-run1/answers-v2.json)
+- [Official self-check summary](/data/evidence/pqc-tls-lab/selfcheck-run1/summary.md)
+- [Official self-check report JSON](/data/evidence/pqc-tls-lab/selfcheck-run1/report.json)

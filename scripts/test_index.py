@@ -3183,6 +3183,20 @@ class IndexTests(unittest.TestCase):
         css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
         self.assertIn(".lab-url-link {", css)
 
+    def test_selfcheck_evidence_is_latest_first_with_date_and_version(self):
+        import build_index_site
+
+        report = next(r for r in build_index_site.load_reports() if r["slug"] == "pqc-tls-lab-selfcheck")
+        body = report["body"]
+        current = body.index("### Current run")
+        run2 = body.index("### Run 2")
+        run1 = body.index("### Run 1")
+        self.assertLess(current, run2)
+        self.assertLess(run2, run1)
+        self.assertIn("### Current run — 2026-12-29 · pq-doctor 0.64.0", body)
+        self.assertIn("### Run 2 — 2026-12-28 · pq-doctor 0.62.1+local.2026-12-28 (131 correct, 13 abstained)", body)
+        self.assertIn("### Run 1 — 2026-12-28 · pq-doctor 0.62.1 (88 correct, 56 abstained)", body)
+
     def test_data_page_history_is_latest_first(self):
         import re
         import build_index_site
