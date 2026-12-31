@@ -1,0 +1,51 @@
+id: kubernetes-apiserver
+name: Kubernetes API server
+category: infrastructure
+homepage: https://kubernetes.io/
+versions_source: https://endoflife.date/api/kubernetes.json
+security_contact: https://kubernetes.io/security/
+wave: 5
+line_depth: 2
+summary: Kubernetes API server with a minimal single-node etcd, tested with HTTPS on 8443 and default Go TLS settings.
+check_command: pq-doctor probe https://your-kube-apiserver:8443
+version_command: kube-apiserver --version
+published: false
+added_at: '2026-12-31'
+artifact_label: The official Kubernetes {version} API server test image built by pq-doctor
+cause: The Kubernetes API server uses Go crypto/tls; the Go release used to build it decides default groups. Check yours with
+  `kube-apiserver --version` and `pq-doctor probe https://your-kube-apiserver:8443`.
+tls_stack_kind: Uses Go crypto/tls
+tls_library: Go crypto/tls
+tls_probe: strings /usr/local/bin/kube-apiserver 2>/dev/null | grep -m1 -oE 'go1\.[0-9]+(\.[0-9]+)?' || true
+cases:
+- version: '1.38'
+  platform: dockerfile:index/harness/server-tls/kubernetes-apiserver/Dockerfile
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: debian
+- version: '1.37'
+  platform: dockerfile:index/harness/server-tls/kubernetes-apiserver/Dockerfile.1.37
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: debian
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://endoflife.date/api/kubernetes.json
+  checked: '2026-12-31'
+  versions:
+    '1.38':
+      eol: '2028-02-28'
+      support: '2027-12-28'
+      lts: false
+    '1.37':
+      eol: '2027-10-28'
+      support: '2027-08-28'
+      lts: false

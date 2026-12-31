@@ -3,7 +3,7 @@
 Source workbook: `Post-Quantum Index the 100 products.xlsx` (sheet `The 100`).
 List status: **working**; not frozen while source verification is open.
 
-Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **28** of **38** (unpublished, no results yet).
+Counts: measured **54**, defined not measured **8**, new **38**. New-product definitions started: **30** of **38** (unpublished, no results yet).
 
 Evidence rule: measured rows are the existing 30 Dec 2026 snapshot rows (methodology v1, mapped to profile checks); defined mobile rows have no published result yet; new products have **no verdict** and are marked `not_tested` until measured with the v2 B1-B12 evidence and all eleven profile checks.
 
@@ -92,11 +92,11 @@ Rows whose workbook popularity evidence is marked `To verify`: **37**.
 | 79 | InfluxDB | Database | new | `influxdb` | defined | Go crypto/tls (v2); Rust in v3 | 0 | checked |
 | 80 | Eclipse Mosquitto | Messaging | new | `mosquitto` | defined | OpenSSL | 0 | checked |
 | 81 | Docker Registry (distribution) | Infrastructure | new | `docker-registry` | defined | Go crypto/tls | 0 | checked |
-| 82 | Kubernetes API server | Infrastructure | new | `kubernetes-apiserver` | not_defined | Go crypto/tls | 0 | checked |
+| 82 | Kubernetes API server | Infrastructure | new | `kubernetes-apiserver` | defined | Go crypto/tls | 0 | checked |
 | 83 | Keycloak | Infrastructure | new | `keycloak` | defined | JSSE (Quarkus) | 0 | checked |
 | 84 | Prometheus | Infrastructure | new | `prometheus` | defined | Go crypto/tls | 0 | checked |
 | 85 | Grafana | Infrastructure | new | `grafana` | defined | Go crypto/tls | 0 | open |
-| 86 | MinIO | Infrastructure | new | `minio` | not_defined | Go crypto/tls | 0 | open |
+| 86 | MinIO | Infrastructure | new | `minio` | defined | Go crypto/tls | 0 | open |
 | 87 | Apache ZooKeeper | Infrastructure | new | `zookeeper` | defined | JSSE with Netty | 0 | checked |
 | 88 | OpenLDAP | Infrastructure | new | `openldap` | defined | OpenSSL or GnuTLS, by distro | 0 | open |
 | 89 | Postfix | Mail | new | `postfix` | defined | OpenSSL | 0 | open |

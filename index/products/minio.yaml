@@ -1,0 +1,39 @@
+id: minio
+name: MinIO
+category: infrastructure
+homepage: https://min.io/
+versions_source: https://github.com/minio/minio/releases
+security_contact: https://github.com/minio/minio/security/policy
+wave: 5
+line_depth: 1
+summary: MinIO object storage server, tested from the Bitnami legacy image with HTTPS enabled on 8443 and default Go TLS settings.
+check_command: pq-doctor probe https://your-minio:8443
+version_command: minio --version 2>&1 | head -1
+published: false
+added_at: '2026-12-31'
+artifact_label: The Bitnami legacy MinIO {version} test image
+cause: MinIO uses Go crypto/tls; the Go release used to build the MinIO binary decides default groups. Check yours with `minio
+  --version` and `pq-doctor probe https://your-minio:8443`.
+tls_stack_kind: Uses Go crypto/tls
+tls_library: Go crypto/tls
+tls_probe: 'minio --version 2>&1 | sed -n ''s/.*Runtime: \(go[^ ]*\).*/\1/p'' | head -1'
+cases:
+- version: '2025-05-24'
+  platform: docker.io/bitnamilegacy/minio:latest
+  role: server
+  harness: server-tls
+  target: https://subject:8443
+  check: tls
+  config: default
+  variant: bitnami-legacy
+asserted: []
+usage:
+  source: none
+support_dates:
+  source: https://github.com/minio/minio/releases
+  checked: '2026-12-31'
+  versions:
+    '2025-05-24':
+      eol: null
+      support: null
+      lts: false
