@@ -321,6 +321,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
       - run: uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py
       - run: uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_index.py
+      - run: uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_nist_catalog.py
       - run: python3 -m unittest scripts/test_pq_bot.py
       - run: uvx --with-requirements docs/requirements.txt mkdocs build --strict
         env:

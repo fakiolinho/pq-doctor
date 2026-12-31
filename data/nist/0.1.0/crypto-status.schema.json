@@ -1,0 +1,993 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nist:csd:crypto-status:schema:0.2",
+  "title": "NIST cryptographic algorithm status catalog",
+  "description": "One record per algorithm, consolidated across NIST publications. A record's status rows say which uses and which parameter values (curve, modulus size, hash function, ...) each status applies to, and cite the publication text it comes from.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "dataset",
+    "status_terms",
+    "uses",
+    "functions",
+    "families",
+    "parameters",
+    "sources",
+    "records"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.3.0"
+    },
+    "dataset": {
+      "$ref": "#/$defs/dataset"
+    },
+    "status_terms": {
+      "$ref": "#/$defs/statusTerms"
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/labelled"
+      }
+    },
+    "functions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/function"
+      }
+    },
+    "families": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/labelled"
+      }
+    },
+    "parameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/parameter"
+      },
+      "description": "Parameters a status can depend on, with their values (named) or unit (measured)."
+    },
+    "component_roles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/labelled"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "labelled": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string"
+        },
+        "definition": {
+          "type": "string"
+        }
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "build_mode"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "build_mode": {
+          "enum": [
+            "published",
+            "prototype"
+          ]
+        }
+      }
+    },
+    "statusTerms": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "defined_in",
+        "terms"
+      ],
+      "properties": {
+        "defined_in": {
+          "$ref": "#/$defs/sourceRef"
+        },
+        "terms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "definition"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/statusTerm"
+              },
+              "label": {
+                "type": "string"
+              },
+              "definition": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "description": "Why the term or its definition differs from the source named in defined_in (e.g., a working term the source does not use yet)."
+              },
+              "kind_of": {
+                "$ref": "#/$defs/statusTerm",
+                "description": "The broader status this one is a special case of. Legacy use is a kind of disallowed: disallowed for new protection, still allowed for processing information that is already protected."
+              }
+            }
+          }
+        }
+      }
+    },
+    "statusTerm": {
+      "enum": [
+        "acceptable",
+        "deprecated",
+        "legacy-use",
+        "disallowed"
+      ]
+    },
+    "function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "uses"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string"
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "Uses every record of the function must give a status for. Empty when each record covers only the contexts its document lists (all in `optional`)."
+        },
+        "optional": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "designation",
+        "title",
+        "kind",
+        "maturity"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "designation": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "publication",
+            "guidance",
+            "web-page"
+          ]
+        },
+        "maturity": {
+          "enum": [
+            "final",
+            "draft",
+            "withdrawn",
+            "living"
+          ]
+        },
+        "published": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "doi": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pdf_url": {
+          "type": "string"
+        },
+        "supersedes": {
+          "$ref": "#/$defs/id"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "locator": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "section": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "Stable anchor (LaTeX label or HTML fragment id) in the source."
+        },
+        "footnote": {
+          "type": "string"
+        },
+        "printed_page": {
+          "type": "string"
+        },
+        "pdf_page": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "sourceRef": {
+      "type": "object",
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        }
+      }
+    },
+    "citation": {
+      "description": "The text a status is taken from: which document, where in it, and its words.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "quote"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "quote": {
+          "type": "string",
+          "description": "The source's words, verbatim. Where they come from a table, the row's cells are joined with \" — \"."
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "legacy-provenance",
+            "conformance",
+            "usage-limit",
+            "recommendation",
+            "note"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        }
+      }
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/statusTerm"
+        },
+        "from": {
+          "$ref": "#/$defs/date",
+          "description": "First day, inclusive. Absent: no lower bound."
+        },
+        "until": {
+          "$ref": "#/$defs/date",
+          "description": "Last day, inclusive. Absent: no upper bound."
+        }
+      }
+    },
+    "statusEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uses",
+        "timeline",
+        "sources"
+      ],
+      "properties": {
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "parameters": {
+          "$ref": "#/$defs/parameterValues",
+          "description": "The parameter values this status applies to. Left out: all the record's values."
+        },
+        "timeline": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/phase"
+          },
+          "minItems": 1
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/citation"
+          },
+          "minItems": 1
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          }
+        }
+      }
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "gte": {
+          "type": "integer"
+        },
+        "gt": {
+          "type": "integer"
+        },
+        "lte": {
+          "type": "integer"
+        },
+        "lt": {
+          "type": "integer"
+        },
+        "multiple_of": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "strength": {
+      "oneOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
+          }
+        }
+      ]
+    },
+    "reference": {
+      "description": "Another document worth reading alongside the record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "identifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "oid": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^[0-2](\\.[0-9]+)+$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parameters": {
+                "$ref": "#/$defs/parameterValues",
+                "description": "The parameter values the identifier fixes."
+              },
+              "with": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "description": "Other records the identifier also names, such as the hash in ecdsa-with-SHA256."
+              }
+            }
+          }
+        },
+        "iana": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "registry",
+              "value"
+            ],
+            "properties": {
+              "registry": {
+                "enum": [
+                  "tls-cipher-suite",
+                  "tls-signature-scheme",
+                  "tls-supported-group",
+                  "jose-alg",
+                  "cose-alg",
+                  "ikev2-encr",
+                  "ikev2-prf",
+                  "ikev2-integ",
+                  "ikev2-ke",
+                  "ip-protocol",
+                  "dnssec-alg"
+                ]
+              },
+              "value": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parameters": {
+                "$ref": "#/$defs/parameterValues",
+                "description": "The parameter values the identifier fixes."
+              },
+              "with": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "description": "Other records the identifier also names, such as the hash in ecdsa-with-SHA256."
+              }
+            }
+          }
+        },
+        "nist": {
+          "type": "array",
+          "description": "Code points defined in NIST publications, such as the PIV Card algorithm identifiers of SP 800-78.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "registry",
+              "value"
+            ],
+            "properties": {
+              "registry": {
+                "enum": [
+                  "piv-algorithm-id"
+                ]
+              },
+              "value": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parameters": {
+                "$ref": "#/$defs/parameterValues",
+                "description": "The parameter values the identifier fixes."
+              },
+              "with": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              }
+            }
+          }
+        },
+        "cyclonedx": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "family",
+              "name"
+            ],
+            "properties": {
+              "family": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parameters": {
+                "$ref": "#/$defs/parameterValues",
+                "description": "The parameter values the identifier fixes."
+              },
+              "with": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "description": "Other records the identifier also names, such as the hash in ecdsa-with-SHA256."
+              }
+            }
+          }
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "family",
+        "function",
+        "quantum_vulnerable",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "Stable public identifier; never reused."
+        },
+        "name": {
+          "type": "string"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "family": {
+          "$ref": "#/$defs/id"
+        },
+        "function": {
+          "$ref": "#/$defs/id"
+        },
+        "quantum_vulnerable": {
+          "type": "boolean"
+        },
+        "security_strength": {
+          "$ref": "#/$defs/strength",
+          "description": "Classical security strength in bits (SP 800-57), when it is the same for every parameter value."
+        },
+        "security_category": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Post-quantum security category (IR 8547 Table 1), when it is the same for every parameter value."
+        },
+        "parameters": {
+          "$ref": "#/$defs/parameterDeclarations"
+        },
+        "names": {
+          "type": "array",
+          "description": "Names for particular parameter values, such as Ed25519 or ML-KEM-768.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "parameters": {
+                "$ref": "#/$defs/parameterValues"
+              }
+            }
+          }
+        },
+        "protocol_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "Ids of the protocol-version records this record can be used with."
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/component"
+          },
+          "description": "The algorithm records a protocol identifier is built from."
+        },
+        "status": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/statusEntry"
+          },
+          "minItems": 1
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          }
+        },
+        "specified_in": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "Source ids of the documents that specify the algorithm itself (e.g., FIPS 203 for ML-KEM). Where a status comes from is in that status's sources."
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "description": "Other documents worth reading, such as IR 8547 tables or FIPS 140-3 implementation guidance."
+        },
+        "identifiers": {
+          "$ref": "#/$defs/identifiers"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "component": {
+      "description": "One part of a protocol identifier, such as a TLS cipher suite's key exchange: any one of the listed records, at the given parameter values. The record's status must be no more permissive than the most permissive of them allows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "records"
+      ],
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/id"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        },
+        "parameters": {
+          "$ref": "#/$defs/parameterValues"
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "description": "The record's uses this part applies to (for a PIV RSA key, the signature for signing keys and key transport for key management keys). Left out: all of them."
+        },
+        "use": {
+          "$ref": "#/$defs/id",
+          "description": "The listed records' use to compare with, where it is not the record's own use or the listed records' new use: ke-recompute for a retired key management key, for example."
+        }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "named",
+            "measured"
+          ],
+          "description": "named: one of the listed values. measured: a size, given in statuses as a range."
+        },
+        "unit": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "strength_table": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "rows"
+          ],
+          "description": "Security strength by size (measured parameters), e.g. SP 800-57 Part 1 Table 2.",
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/id"
+            },
+            "locator": {
+              "$ref": "#/$defs/locator"
+            },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "from",
+                  "security_strength"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "integer"
+                  },
+                  "security_strength": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/parameterValueEntry"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "named"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "values"
+            ]
+          }
+        }
+      ]
+    },
+    "parameterValueEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "common_name": {
+          "type": "string",
+          "description": "The name people use for the value, if different (Ed25519 for edwards25519)."
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "security_strength": {
+          "type": "integer"
+        },
+        "security_category": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "oid": {
+          "type": "string",
+          "pattern": "^[0-2](\\.[0-9]+)+$"
+        },
+        "record": {
+          "$ref": "#/$defs/id",
+          "description": "The record for the value itself (the hash function's record, for example)."
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "openRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gte": {
+          "type": "integer"
+        },
+        "gt": {
+          "type": "integer"
+        },
+        "lte": {
+          "type": "integer"
+        },
+        "lt": {
+          "type": "integer"
+        },
+        "multiple_of": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "description": "A range; {} means any value."
+    },
+    "parameterDeclarations": {
+      "type": "object",
+      "description": "The parameters a record's statuses depend on: for a named parameter, the values the record covers; for a measured one, the range it covers ({} = any).",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          {
+            "$ref": "#/$defs/openRange"
+          }
+        ]
+      }
+    },
+    "parameterValues": {
+      "type": "object",
+      "description": "Values of declared parameters: one value or a list (named), or a range (measured). A parameter left out means any declared value.",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          {
+            "$ref": "#/$defs/range"
+          }
+        ]
+      }
+    }
+  }
+}
