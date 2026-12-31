@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# One-time (idempotent) provisioning for the PQ LAB Hetzner VM.
-# Run as root on Debian 13 by the owner (usually via lab/deploy/deploy.sh).
-# It does not create cloud resources, DNS records or payment methods.
+# One-time (idempotent) provisioning for the PQ LAB server.
+# Run as root on Debian 13 by the owner, with a staged bundle from a signed
+# lab-v<semver> release. The pull-deploy updater is installed separately with
+# lab/deploy/setup-updater.sh. It does not create cloud resources, DNS records
+# or payment methods.
 set -euo pipefail
 
-STAGE="${1:-/tmp/pq-lab-stage}"
+STAGE="${1:?usage: provision.sh <staged-bundle-dir>}"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "error: provision.sh must run as root" >&2
@@ -30,7 +32,7 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-  unattended-upgrades openssl ca-certificates python3 \
+  unattended-upgrades openssl ca-certificates python3 curl sudo \
   certbot python3-certbot-dns-cloudflare
 
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
@@ -62,8 +64,6 @@ install -m 0755 -o root -g root "$STAGE/self-probe.py" /usr/local/sbin/pq-lab-se
 install -m 0755 -o root -g root "$STAGE/self-probe.sh" /usr/local/sbin/pq-lab-self-probe.sh
 install -m 0755 -o root -g root "$STAGE/renew-leaves.sh" /usr/local/sbin/pq-lab-renew-leaves.sh
 install -m 0755 -o root -g root "$STAGE/issue-leaves.sh" /usr/local/lib/pq-lab/issue-leaves.sh
-install -m 0755 -o root -g root "$STAGE/pq-lab-deploy" /usr/local/sbin/pq-lab-deploy
-install -m 0755 -o root -g root "$STAGE/setup-deploy-user.sh" /usr/local/sbin/pq-lab-setup-deploy-user.sh
 install -m 0755 -o root -g root "$STAGE/certbot-deploy.sh" /usr/local/sbin/pq-lab-certbot-deploy.sh
 install -m 0755 -o root -g root "$STAGE/issue-public-cert.sh" /usr/local/sbin/pq-lab-issue-public-cert.sh
 

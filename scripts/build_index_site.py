@@ -5679,6 +5679,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
     )
     openssl = (
+        "# public hosts use the default trust store (no -CAfile)\n"
         "# hello: read back your ClientHello and the negotiated handshake\n"
         "printf 'GET /hello.json HTTP/1.1\\r\\nHost: hello.lab.postquantumindex.org\\r\\nConnection: close\\r\\n\\r\\n' | \\\n"
         "  openssl s_client -connect hello.lab.postquantumindex.org:443 \\\n"
@@ -5689,21 +5690,23 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "# K2: classical-only client against pq-only gets handshake_failure (alert 40)\n"
         "openssl s_client -connect pq-only.lab.postquantumindex.org:443 \\\n"
         "  -servername pq-only.lab.postquantumindex.org -tls1_3 -groups X25519\n\n"
-        "# A2/A6: all ML-DSA-65 chain from the test CA\n"
-        "openssl s_client -connect mldsa65.lab.postquantumindex.org:443 \\\n"
-        "  -servername mldsa65.lab.postquantumindex.org -tls1_3 \\\n"
-        "  -CAfile lab/testca/roots/mldsa65.pem -groups X25519MLKEM768"
+        "# A2/A6: all ML-DSA-65 chain from the test CA; download its root, then use the local file\n"
+        "curl -sS https://lab.postquantumindex.org/roots/mldsa65.pem -o mldsa65.pem\n"
+        "printf 'GET /hello.json HTTP/1.1\\r\\nHost: mldsa65.lab.postquantumindex.org\\r\\nConnection: close\\r\\n\\r\\n' | \\\n"
+        "  openssl s_client -connect mldsa65.lab.postquantumindex.org:443 \\\n"
+        "    -servername mldsa65.lab.postquantumindex.org -tls1_3 \\\n"
+        "    -CAfile mldsa65.pem -groups X25519MLKEM768 -quiet"
     )
     curl = (
-        "# public hostnames use a public CA certificate\n"
+        "# public hostnames use the default trust store (a public CA certificate)\n"
         "curl -sS --tlsv1.3 --tls-max 1.3 https://hello.lab.postquantumindex.org/hello.json | jq .\n\n"
-        "# ML-DSA host: trust that test root explicitly for this request only\n"
-        "curl -sS --tlsv1.3 --tls-max 1.3 \\\n"
-        "  --cacert lab/testca/roots/mldsa65.pem \\\n"
+        "# ML-DSA host: download that test root, then trust the local file for this request only\n"
+        "curl -sS https://lab.postquantumindex.org/roots/mldsa65.pem -o mldsa65.pem\n"
+        "curl -sS --tlsv1.3 --tls-max 1.3 --cacert mldsa65.pem \\\n"
         "  https://mldsa65.lab.postquantumindex.org/hello.json | jq .\n\n"
         "# mldsa87 only accepts SecP384r1MLKEM1024 and MLKEM1024\n"
-        "curl -sS --tlsv1.3 --tls-max 1.3 --curves SecP384r1MLKEM1024 \\\n"
-        "  --cacert lab/testca/roots/mldsa87.pem \\\n"
+        "curl -sS https://lab.postquantumindex.org/roots/mldsa87.pem -o mldsa87.pem\n"
+        "curl -sS --tlsv1.3 --tls-max 1.3 --curves SecP384r1MLKEM1024 --cacert mldsa87.pem \\\n"
         "  https://mldsa87.lab.postquantumindex.org/hello.json | jq .\n\n"
         "# front door docs, OpenAPI, roots and status\n"
         "curl -sS https://lab.postquantumindex.org/status | jq .\n"
@@ -5712,7 +5715,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
     go = (
         "package main\n\nimport (\n\t\"crypto/tls\"\n\t\"crypto/x509\"\n\t\"fmt\"\n\t\"io\"\n\t\"net\"\n\t\"os\"\n)\n\n"
         "func main() {\n"
-        "\troot, _ := os.ReadFile(\"lab/testca/roots/mldsa65.pem\")\n"
+        "\troot, _ := os.ReadFile(\"mldsa65.pem\")\n"
         "\tpool := x509.NewCertPool(); pool.AppendCertsFromPEM(root)\n"
         "\tconn, err := tls.DialWithDialer(&net.Dialer{}, \"tcp\", \"mldsa65.lab.postquantumindex.org:443\", &tls.Config{\n"
         "\t\tServerName: \"mldsa65.lab.postquantumindex.org\", RootCAs: pool, MinVersion: tls.VersionTLS13,\n"
@@ -5727,7 +5730,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "// Minimal JDK client: trust a test root, SNI, TLS 1.3, GET /hello.json\n"
         "CertificateFactory cf = CertificateFactory.getInstance(\"X.509\");\n"
         "KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType()); ks.load(null, null);\n"
-        "try (InputStream in = Files.newInputStream(Path.of(\"lab/testca/roots/mldsa65.pem\"))) {\n"
+        "try (InputStream in = Files.newInputStream(Path.of(\"mldsa65.pem\"))) {\n"
         "  int i = 0; for (Certificate c : cf.generateCertificates(in)) ks.setCertificateEntry(\"root\" + i++, c);\n"
         "}\n"
         "TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());\n"
@@ -5744,7 +5747,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "import ssl, socket\n\n"
         "ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)\n"
         "ctx.minimum_version = ssl.TLSVersion.TLSv1_3\n"
-        "ctx.load_verify_locations(cafile=\"lab/testca/roots/mldsa65.pem\")\n"
+        "ctx.load_verify_locations(cafile=\"mldsa65.pem\")\n"
         "with socket.create_connection((\"mldsa65.lab.postquantumindex.org\", 443), timeout=5) as raw:\n"
         "    with ctx.wrap_socket(raw, server_hostname=\"mldsa65.lab.postquantumindex.org\") as s:\n"
         "        s.sendall(b\"GET /hello.json HTTP/1.1\\r\\nHost: mldsa65.lab.postquantumindex.org\\r\\nConnection: close\\r\\n\\r\\n\")\n"
@@ -5761,7 +5764,7 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "const fs = require('fs');\n"
         "https.get({\n"
         "  host: 'mldsa65.lab.postquantumindex.org', servername: 'mldsa65.lab.postquantumindex.org',\n"
-        "  path: '/hello.json', minVersion: 'TLSv1.3', ca: fs.readFileSync('lab/testca/roots/mldsa65.pem')\n"
+        "  path: '/hello.json', minVersion: 'TLSv1.3', ca: fs.readFileSync('mldsa65.pem')\n"
         "}, (res) => { let b = ''; res.on('data', (c) => b += c); res.on('end', () => console.log(b)); });\n\n"
         "// Node uses its bundled OpenSSL. Node 24+ built with OpenSSL 3.5 completes the\n"
         "// ML-DSA hosts and can offer X25519MLKEM768; older Node fails pq-only/ML-DSA\n"
@@ -5778,9 +5781,13 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "<code>signature_algorithms</code>, <code>signature_algorithms_cert</code> (or null), "
         "<code>supported_versions</code>, <code>cipher_suites</code> and <code>alpn</code>, read from the "
         "first TLS record before OpenSSL sees it. Code points are given as <code>Name (0xhex)</code>.</li>"
+        "<li><code>pq_only_offer</code> — true when the caller's <code>supported_groups</code> contained "
+        "at least one group and every non-GREASE group was PQ or hybrid; false for a mixed offer.</li>"
         "<li><code>checks</code> — only the checks this endpoint can decide: K1/K3/A1 on hello and lab; "
         "K2/A1 on pq-only; A1 on classical; A1/A2/A6 on the ML-DSA hosts (A6 reports pass for the "
-        "parameter set that host serves); A1/A3 on mixed; K4 on mldsa87. Values are "
+        "parameter set that host serves); A1/A3 on mixed; K4 on mldsa87. K2 for clients means completing "
+        "against a server that accepts only post-quantum groups (any client that completes on pq-only "
+        "passes); the server-side condition is accepting a ClientHello with only PQ groups. Values are "
         "<code>pass</code>, <code>fail</code>, <code>not_applicable</code> or <code>not_triggered</code> "
         "(K3 is <code>not_triggered</code> with a one-line reason in <code>check_notes</code> when the "
         "client did not send a hybrid in supported_groups with only a classical key share). K4 exists "
@@ -5813,9 +5820,12 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         '<code>lab.postquantumindex.org</code> and its subdomains, so trusting a test root cannot be used to '
         'impersonate any other site. Root private keys stay offline with the owner, intermediates sign 30-day '
         'leaves on the server, and the dev CA is never the production CA.</p>'
-        '<p>Prefer trusting a root for one request or one process (for example '
-        '<code>--cacert lab/testca/roots/mldsa65.pem</code>) and remove it afterwards. Do not add a test root '
-        'to your system trust store for general browsing.</p>'
+        '<p>Prefer trusting a root for one request or one process: download it from '
+        '<code>https://lab.postquantumindex.org/roots/&lt;name&gt;.pem</code>, use the local file (for example '
+        '<code>--cacert mldsa65.pem</code>) and remove it afterwards. Every fingerprint is SHA-256 over the '
+        'DER-encoded certificate, not the PEM text; reproduce one with '
+        '<code>openssl x509 -in &lt;file&gt;.pem -outform DER | openssl dgst -sha256 -r</code>. Do not add a '
+        'test root to your system trust store for general browsing.</p>'
         '<h2>Copy-paste commands</h2>'
         '<h3>curl</h3>' + code_block(curl, language="bash")
         + '<h3>openssl s_client</h3>' + code_block(openssl, language="bash")

@@ -406,6 +406,8 @@ impl AppState {
 
     pub fn roots_json(&self) -> RootsJson {
         RootsJson {
+            sha256_over: "DER-encoded certificate (not the PEM text)".into(),
+            reproduce: "openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r".into(),
             roots: self.roots.read().unwrap().clone(),
         }
     }

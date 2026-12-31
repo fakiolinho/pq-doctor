@@ -303,20 +303,34 @@ pub fn commands_for(host: &Host) -> (String, String, String) {
     let h = &host.hostname;
     let group = groups_for(host);
     let root_name = root_name_for(host);
-    let curl = match root_name {
+    let root_file = root_name.map(|r| format!("{r}.pem"));
+    let download = root_file
+        .as_ref()
+        .map(|f| format!("curl -sS https://lab.postquantumindex.org/roots/{f} -o {f}"));
+    let curl = match &root_file {
         None => format!("curl -sS https://{h}/hello.json"),
-        Some(r) if host.id == "mldsa87" => format!(
-            "curl -sS --curves SecP384r1MLKEM1024 --cacert lab/testca/roots/{r}.pem https://{h}/hello.json"
-        ),
-        Some(r) => format!("curl -sS --cacert lab/testca/roots/{r}.pem https://{h}/hello.json"),
+        Some(f) => {
+            let use_line = if host.id == "mldsa87" {
+                format!("curl -sS --curves SecP384r1MLKEM1024 --cacert {f} https://{h}/hello.json")
+            } else {
+                format!("curl -sS --cacert {f} https://{h}/hello.json")
+            };
+            format!("{}\n{use_line}", download.clone().unwrap())
+        }
     };
-    let ca = match root_name {
-        None => "/etc/ssl/certs/ca-certificates.crt".to_string(),
-        Some(r) => format!("lab/testca/roots/{r}.pem"),
+    let s_client = if let Some(f) = &root_file {
+        format!(
+            "printf 'GET /hello.json HTTP/1.1\\r\\nHost: {h}\\r\\nConnection: close\\r\\n\\r\\n' | openssl s_client -connect {h}:443 -servername {h} -tls1_3 -groups {group} -CAfile {f} -quiet"
+        )
+    } else {
+        format!(
+            "printf 'GET /hello.json HTTP/1.1\\r\\nHost: {h}\\r\\nConnection: close\\r\\n\\r\\n' | openssl s_client -connect {h}:443 -servername {h} -tls1_3 -groups {group} -quiet"
+        )
     };
-    let openssl = format!(
-        "printf 'GET /hello.json HTTP/1.1\\r\\nHost: {h}\\r\\nConnection: close\\r\\n\\r\\n' | openssl s_client -connect {h}:443 -servername {h} -tls1_3 -groups {group} -CAfile {ca} -quiet"
-    );
+    let openssl = match &download {
+        Some(d) => format!("{d}\n{s_client}"),
+        None => s_client,
+    };
     let doctor = if host.id == "mldsa87" {
         format!("pq-doctor probe https://{h} --profile cnsa2 --json")
     } else {
@@ -393,6 +407,8 @@ fn roots_html(roots: &[RootEntry]) -> String {
     let mut out = String::from(
         "<div class=\"card\"><h2>Trust the test roots</h2>\
          <p>Download a root PEM directly below (the same roots are listed as JSON at <a href=\"/roots/\">/roots/</a>). \
+         Each SHA-256 is computed over the <strong>DER-encoded certificate</strong>, not the PEM text; reproduce one with \
+         <code>openssl x509 -in &lt;file&gt;.pem -outform DER | openssl dgst -sha256 -r</code>. \
          These roots can only sign names under <code>lab.postquantumindex.org</code> (critical nameConstraints); \
          they cannot impersonate any other site. <strong>Never add them to a system trust store</strong> — \
          trust a root only for one request or one process, and remove it afterwards.</p><ul>",
@@ -577,10 +593,11 @@ pub fn llms_txt() -> String {
     );
     out.push_str("- `negotiated` — `tls_version` (1.3), `group`, `cipher_suite`, `hello_retry_request`, `server_signature_algorithm`.\n");
     out.push_str("- `client_hello` — `supported_groups`, `key_share_groups`, `signature_algorithms`, `signature_algorithms_cert` (or null), `supported_versions`, `cipher_suites`, `alpn`; read from the first TLS record. Code points are written `Name (0xhex)`.\n");
-    out.push_str("- `checks` — pass, fail, not_applicable or not_triggered, plus `check_notes` with a one-line reason when a check is not_triggered (K3).\n");
+    out.push_str("- `pq_only_offer` — true when the caller's `supported_groups` contained at least one group and every group was PQ/hybrid; false for a mixed offer.\n");
+    out.push_str("- `checks` — pass, fail, not_applicable or not_triggered, plus `check_notes` with a one-line reason when a check is not_triggered (K3). K2 for clients means completing against a server that accepts only PQ groups; the server-side condition is accepting a ClientHello with only PQ groups. `pq_only_offer` shows whether the caller's own offer was PQ-only.\n");
     out.push_str("- `chain` — `kind` (public, mldsa44, mldsa65, mldsa87, mixed) and SHA-256 fingerprints of the served chain, leaf first.\n");
     out.push_str("\n## Test roots\n\n");
-    out.push_str("Roots and SHA-256 fingerprints: https://lab.postquantumindex.org/roots/ ; individual PEM files: /roots/mldsa44.pem, /roots/mldsa65.pem, /roots/mldsa87.pem, /roots/classical.pem. Critical nameConstraints permit only names under lab.postquantumindex.org. Never add a test root to a system trust store.\n\n");
+    out.push_str("Roots and SHA-256 fingerprints: https://lab.postquantumindex.org/roots/ ; individual PEM files: /roots/mldsa44.pem, /roots/mldsa65.pem, /roots/mldsa87.pem, /roots/classical.pem. The SHA-256 is over the DER-encoded certificate, not the PEM text; reproduce one with `openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r` (the first hex token is the fingerprint). Critical nameConstraints permit only names under lab.postquantumindex.org. Never add a test root to a system trust store.\n\n");
     out.push_str(&format!(
         "## Rate limit and limits\n\n{} connections per {} s per IPv4 address or IPv6 /64 prefix (one measured full pq-doctor profile run is {} connections; three runs fit per minute). A 429 response has `code: \"rate_limited\"` and a `Retry-After` header with seconds until the window resets. `/healthz` and loopback are exempt. Per-source concurrent connections are capped at {}, {} s handshake timeout, {} s total connection time, {} global connections. HTTP/1.1 only; `Connection: close`.\n\n",
         RATE_LIMIT, RATE_WINDOW_SECS, PROFILE_RUN_CONNECTIONS, MAX_CONCURRENT_PER_SOURCE,

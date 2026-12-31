@@ -259,6 +259,51 @@ def main() -> int:
 
         check("headers, errors, HEAD, CSP, metrics isolation", headers_and_errors)
 
+        def k2_client_shapes() -> None:
+            # PQ-only offer: completes on pq-only (K2 pass), pq_only_offer true.
+            st, _, body = openssl_request(
+                port, "pq-only.lab.postquantumindex.org", pub, "/hello.json",
+                groups="X25519MLKEM768",
+            )
+            assert st == 200, st
+            d = json.loads(body)
+            assert d["checks"].get("K2") == "pass", d["checks"]
+            assert d["pq_only_offer"] is True, d["pq_only_offer"]
+            # Mixed offer: also completes on pq-only (K2 pass), pq_only_offer false.
+            st, _, body = openssl_request(
+                port, "pq-only.lab.postquantumindex.org", pub, "/hello.json",
+                groups="X25519MLKEM768:X25519",
+            )
+            assert st == 200, st
+            d = json.loads(body)
+            assert d["checks"].get("K2") == "pass", d["checks"]
+            assert d["pq_only_offer"] is False, d["pq_only_offer"]
+            # Public hello also reports the offer shape.
+            st, _, body = openssl_request(
+                port, "hello.lab.postquantumindex.org", pub, "/hello.json",
+                groups="X25519MLKEM768",
+            )
+            assert json.loads(body)["pq_only_offer"] is True
+            st, _, body = openssl_request(
+                port, "hello.lab.postquantumindex.org", pub, "/hello.json",
+                groups="X25519MLKEM768:X25519",
+            )
+            assert json.loads(body)["pq_only_offer"] is False
+            # A classical-only offer is rejected by pq-only with handshake_failure.
+            req = b"GET /hello.json HTTP/1.1\r\nHost: pq-only.lab.postquantumindex.org\r\nConnection: close\r\n\r\n"
+            proc = subprocess.run(
+                [
+                    OPENSSL, "s_client", "-connect", f"127.0.0.1:{port}",
+                    "-servername", "pq-only.lab.postquantumindex.org",
+                    "-CAfile", str(pub), "-groups", "X25519", "-tls1_3",
+                ],
+                input=req, capture_output=True, timeout=15,
+            )
+            text = (proc.stdout + proc.stderr).decode("latin1", "replace")
+            assert "handshake failure" in text or "alert" in text, text[-400:]
+
+        check("K2 client shapes: PQ-only and mixed offers report pq_only_offer and K2", k2_client_shapes)
+
         def readyz_503() -> None:
             full = mldsa65_leaf / "fullchain.pem"
             key = mldsa65_leaf / "privkey.pem"

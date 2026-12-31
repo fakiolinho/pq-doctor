@@ -17,11 +17,32 @@ entry here, never silent.
   bucket map has a hard 4096-entry cap with oldest-first eviction; loopback
   and `/healthz` are exempt; per-source concurrency cap 32. `Retry-After` is
   stated on the landing page and in docs.
-- Deployment: only `lab-v<semver>` tagged artifacts deploy; `/version` reports
-  the tag; SSH uses the restricted `pq-lab-deploy` forced-command key.
+- Deployment is pull-based: only `lab-v<semver>` tags that are ancestors of
+  `main` build and sign (Ed25519) a Debian 13 artifact and `SHA256SUMS`, and
+  the Lab workflow publishes them to the `lab-releases` branch. On the server
+  an unprivileged timer verifies the signature/checksum and installs through
+  one root-owned helper, which restarts `pq-lab` and rolls back if `/readyz`
+  is not green within 60 s or `/version` does not match the tag and full
+  commit. CI needs no cloud token or SSH key; the owner installs the public
+  key and timer and can deploy by hand until then. `/version` reports the tag
+  and the full commit on `main`. `lab-v0.1.0` is never moved; `lab-v0.1.1` is
+  cut from `main`.
+- Copy-paste commands for ML-DSA and mixed hosts download the test root from
+  `/roots/<name>.pem` then use the local file; public hosts use the default
+  trust store (no `-CAfile`). Root fingerprints state they are SHA-256 over
+  the DER certificate, print a reproducible one-line command, and are tested
+  identical on the landing page, `/roots/`, direct downloads and the repo.
+- K2 has one meaning across checks.yaml, the landing page, `/llms.txt`,
+  OpenAPI and docs; `pq_only_offer` reports whether the caller's ClientHello
+  offered only PQ/hybrid groups (tested with PQ-only and mixed offers).
+- The 8.8p1 OpenSSH fixture banner no longer carries an invalid Ubuntu suffix.
 - K3 reports `not_triggered` with a one-line reason in `check_notes` when the
   client did not send a hybrid in supported_groups with a classical-only key
   share.
+- K2 is now stated as the client-side check "completes against a server that
+  accepts only post-quantum groups" (server side: "accepts a ClientHello with
+  only PQ groups"); `pq_only_offer` reports whether the caller's own
+  ClientHello was PQ-only.
 - Landing page: live "Your handshake" result, per-hostname copy-paste
   commands, root trust block with PEM downloads and name constraints, check
   explanations, Post-Quantum Index branding, port 80/HTTP2 notes. Added the

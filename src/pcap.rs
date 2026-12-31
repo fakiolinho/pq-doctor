@@ -3109,7 +3109,7 @@ mod tests {
         let frames = ssh_frames(
             "mlkem768x25519-sha256,curve25519-sha256,ext-info-c",
             "curve25519-sha256,diffie-hellman-group14-sha256",
-            "SSH-2.0-OpenSSH_8.8p1 Ubuntu-3ubuntu0.10",
+            "SSH-2.0-OpenSSH_8.8p1",
         );
         let a = scan_bytes(&pcap_le(&frames, 1)).unwrap();
         let c = one(&a);

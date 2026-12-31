@@ -11,7 +11,7 @@ checks:
     level: "1"
     title: Post-quantum only offer
     applies_to: both
-    pass_condition: "A hello offering only PQ groups completes. Servers: PQ-only ClientHello. Clients: reference server that accepts only PQ groups."
+    pass_condition: "Servers: accepts a ClientHello with only PQ groups. Clients: completes against a server that accepts only post-quantum groups; pq_only_offer reports whether the client's own ClientHello offered only PQ groups."
     required_evidence: "Stored PQ-only handshake result for the row (separate from the default handshake), with raw ClientHello/ServerHello and pcap."
     source_fields: ["pq_only_handshake", "raw_report"]
   - id: K3

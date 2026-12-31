@@ -19,16 +19,23 @@ connections.
   root-only in `/etc/pq-lab/cloudflare.ini` (0600). It is not in the repo or
   in CI.
 - **Control plane:** no accounts, no database, no admin HTTP interface.
-  Deployment is either the owner-run `lab/deploy/deploy.sh` with the owner's
-  SSH key, or the manual `Deploy Lab` GitHub workflow for a `lab-v<semver>`
-  tag. The workflow runs only on `main`, uses the protected `lab-production`
-  GitHub Environment, and reads its SSH key and pinned host key from
-  environment secrets; no secret is in the repository and the release
-  workflows hold no deploy key. The SSH key belongs to the restricted
-  `pq-lab-deploy` user (owner-created): `restrict` + a forced command runs
-  only `/usr/local/sbin/pq-lab-deploy` as root via a single sudoers rule; no
-  shell, pty, port/agent/X11 forwarding and no scp. Use required reviewers on
-  that environment.
+  Deployment is pull-based. On a `lab-v<semver>` tag from `main`, the `Lab`
+  workflow builds the binary, signs `SHA256SUMS` with an Ed25519 key (private
+  key only in the GitHub Actions repository secret `PQ_LAB_SIGNING_KEY`) and
+  publishes the binary, `SHA256SUMS`, `SHA256SUMS.sig`, `TAG` and `COMMIT` to
+  the public `lab-releases` branch. CI holds no cloud token or SSH key, and
+  there is no push deploy workflow. On the server, `pq-lab-updater.timer` runs
+  as the unprivileged `pq-lab-updater` user, verifies the signature against
+  the public key `/etc/pq-lab/release-signing.pub.pem` and the binary checksum,
+  and invokes the one root-owned helper `/usr/local/sbin/pq-lab-install`
+  through a single sudoers rule. That helper only accepts regular,
+  non-symlinked files staged under `/var/lib/pq-lab-updater/staging/<tag>`,
+  copies them to a root-only directory and re-verifies signature and checksum
+  itself. It installs, restarts, and rolls back if `/readyz` is not green
+  within 60 s or `/version` does not report the installed tag and commit.
+  The owner installs the timer, public key and signing secret; until then the
+  owner deploys by hand. The signing private key is never on the server or in
+  the repository.
 
 ## Test CA name constraints
 
@@ -38,7 +45,9 @@ extension permitting only `.lab.postquantumindex.org` (production roots) or
 local dev front door). A leaf for any other domain signed by a test
 intermediate is rejected by OpenSSL and Go. Trusting a test root therefore
 cannot be used to impersonate any other site. Test roots are served at
-`/roots/` with SHA-256 fingerprints and committed under `lab/testca/roots/`.
+`/roots/` with SHA-256 fingerprints over the DER-encoded certificate (not the
+PEM text) and committed under `lab/testca/roots/`; the landing page,
+`/roots/` and the repository values are tested to agree.
 Clients should trust a test root only for one request or process, not in
 their system store. The dev CA is generated separately and is never the
 production CA.

@@ -1,0 +1,13 @@
+[Unit]
+Description=PQ LAB pull-deploy updater
+After=network-online.target pq-lab.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pq-lab-updater
+Group=pq-lab-updater
+EnvironmentFile=/etc/pq-lab/updater.env
+ExecStart=/usr/bin/python3 /usr/local/lib/pq-lab/pq-lab-updater.py
+ProtectHome=yes
+PrivateTmp=yes

@@ -62,10 +62,98 @@ pub struct HandshakeJson {
     pub time: String,
     pub negotiated: Negotiated,
     pub client_hello: ClientHelloJson,
+    /// True when supported_groups contained at least one group and every
+    /// non-GREASE group was post-quantum or hybrid.
+    pub pq_only_offer: bool,
     pub checks: BTreeMap<String, CheckStatus>,
     /// One-line reason for any check reported as not_triggered.
     pub check_notes: BTreeMap<String, String>,
     pub chain: ChainJson,
+}
+
+/// Whether a ClientHello offered only post-quantum or hybrid groups.
+/// `groups` are named groups from the parsed ClientHello (GREASE is already
+/// omitted by the parser); tolerate an explicit GREASE label as well.
+pub fn pq_only_offer(groups: &[String]) -> bool {
+    let mut saw_group = false;
+    for g in groups {
+        if g == "GREASE" {
+            continue;
+        }
+        saw_group = true;
+        if !shared::is_pq_group(g) {
+            return false;
+        }
+    }
+    saw_group
+}
+
+/// K2 is the client-side check: completes against a server that accepts only
+/// post-quantum groups. On this pq-only endpoint any completed handshake is a
+/// client K2 pass; `pq_only_offer` separately records whether the client's own
+/// ClientHello offered only PQ groups. The server-side K2 condition stays
+/// "accepts a ClientHello with only PQ groups".
+pub fn evaluate_checks(
+    check_ids: &[String],
+    groups: &[String],
+    shares: &[String],
+    mldsa_offered: bool,
+    hrr: bool,
+    negotiated_name: &str,
+) -> (BTreeMap<String, CheckStatus>, BTreeMap<String, String>) {
+    let mut checks = BTreeMap::new();
+    let mut check_notes = BTreeMap::new();
+    for id in check_ids {
+        let status = match id.as_str() {
+            "A1" => {
+                if mldsa_offered {
+                    CheckStatus::Pass
+                } else {
+                    CheckStatus::Fail
+                }
+            }
+            "K1" => {
+                if shared::is_pq_group(negotiated_name) {
+                    CheckStatus::Pass
+                } else {
+                    CheckStatus::Fail
+                }
+            }
+            "K3" => {
+                let hybrid_offered = groups.iter().any(|g| shared::is_hybrid_group(g));
+                let hybrid_share = shares.iter().any(|g| shared::is_hybrid_group(g));
+                if hybrid_offered && !shares.is_empty() && !hybrid_share {
+                    if hrr && shared::is_hybrid_group(negotiated_name) {
+                        CheckStatus::Pass
+                    } else {
+                        CheckStatus::Fail
+                    }
+                } else {
+                    let reason = if !hybrid_offered {
+                        "client did not offer a hybrid group in supported_groups"
+                    } else if shares.is_empty() {
+                        "client sent no key_share entries"
+                    } else {
+                        "client sent a hybrid key share, so no HelloRetryRequest was needed"
+                    };
+                    check_notes.insert("K3".to_string(), reason.to_string());
+                    CheckStatus::NotTriggered
+                }
+            }
+            "K2" => CheckStatus::Pass,
+            "K4" => {
+                if matches!(negotiated_name, "MLKEM1024" | "SecP384r1MLKEM1024") {
+                    CheckStatus::Pass
+                } else {
+                    CheckStatus::Fail
+                }
+            }
+            "A2" | "A6" | "A3" => CheckStatus::Pass,
+            _ => CheckStatus::NotApplicable,
+        };
+        checks.insert(id.clone(), status);
+    }
+    (checks, check_notes)
 }
 
 pub fn build_handshake(
@@ -117,62 +205,17 @@ pub fn build_handshake(
     };
 
     let groups: Vec<String> = ch.groups.iter().map(|g| group_name(*g)).collect();
-    let shares: Vec<String> = ch.shares.iter().map(|g| group_name(*g)).collect();
     let mldsa_offered = ch.sig_algs.iter().any(|s| matches!(s, 0x0904..=0x0906));
     let negotiated_name = group_name(group_code);
-
-    let mut checks = BTreeMap::new();
-    let mut check_notes = BTreeMap::new();
-    for id in &host.checks {
-        let status = match id.as_str() {
-            "A1" => {
-                if mldsa_offered {
-                    CheckStatus::Pass
-                } else {
-                    CheckStatus::Fail
-                }
-            }
-            "K1" => {
-                if shared::is_pq_group(&negotiated_name) {
-                    CheckStatus::Pass
-                } else {
-                    CheckStatus::Fail
-                }
-            }
-            "K3" => {
-                let hybrid_offered = groups.iter().any(|g| shared::is_hybrid_group(g));
-                let hybrid_share = shares.iter().any(|g| shared::is_hybrid_group(g));
-                if hybrid_offered && !shares.is_empty() && !hybrid_share {
-                    if wire.hrr && shared::is_hybrid_group(&negotiated_name) {
-                        CheckStatus::Pass
-                    } else {
-                        CheckStatus::Fail
-                    }
-                } else {
-                    let reason = if !hybrid_offered {
-                        "client did not offer a hybrid group in supported_groups"
-                    } else if shares.is_empty() {
-                        "client sent no key_share entries"
-                    } else {
-                        "client sent a hybrid key share, so no HelloRetryRequest was needed"
-                    };
-                    check_notes.insert("K3".to_string(), reason.to_string());
-                    CheckStatus::NotTriggered
-                }
-            }
-            "K2" => CheckStatus::Pass,
-            "K4" => {
-                if matches!(negotiated_name.as_str(), "MLKEM1024" | "SecP384r1MLKEM1024") {
-                    CheckStatus::Pass
-                } else {
-                    CheckStatus::Fail
-                }
-            }
-            "A2" | "A6" | "A3" => CheckStatus::Pass,
-            _ => CheckStatus::NotApplicable,
-        };
-        checks.insert(id.clone(), status);
-    }
+    let pq_only_offer = pq_only_offer(&groups);
+    let (checks, check_notes) = evaluate_checks(
+        &host.checks,
+        &groups,
+        &ch.shares.iter().map(|g| group_name(*g)).collect::<Vec<_>>(),
+        mldsa_offered,
+        wire.hrr,
+        &negotiated_name,
+    );
 
     HandshakeJson {
         service: SERVICE.to_string(),
@@ -182,6 +225,7 @@ pub fn build_handshake(
         time: Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string(),
         negotiated,
         client_hello,
+        pq_only_offer,
         checks,
         check_notes,
         chain: ChainJson {
@@ -230,6 +274,10 @@ pub struct RootEntry {
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct RootsJson {
+    /// SHA-256 is computed over the DER-encoded certificate, not the PEM text.
+    pub sha256_over: String,
+    /// One-line command that reproduces a root fingerprint.
+    pub reproduce: String,
     pub roots: Vec<RootEntry>,
 }
 
@@ -271,4 +319,40 @@ pub struct StatusJson {
 pub struct ErrorJson {
     pub code: String,
     pub message: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn labels(names: &[&str]) -> Vec<String> {
+        names.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn k2_client_shapes_report_pq_only_offer() {
+        let pq_only = labels(&["X25519MLKEM768"]);
+        let mixed = labels(&["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]);
+        assert!(pq_only_offer(&pq_only));
+        assert!(pq_only_offer(&labels(&["GREASE", "X25519MLKEM768"])));
+        assert!(!pq_only_offer(&mixed));
+        assert!(!pq_only_offer(&labels(&["0x1234"])));
+        assert!(!pq_only_offer(&[]));
+
+        let checks = vec!["K2".to_string()];
+        let shares_pq = labels(&["X25519MLKEM768"]);
+        let shares_mixed = labels(&["X25519"]);
+        let (pq_checks, _) =
+            evaluate_checks(&checks, &pq_only, &shares_pq, true, false, "X25519MLKEM768");
+        let (mixed_checks, _) = evaluate_checks(
+            &checks,
+            &mixed,
+            &shares_mixed,
+            true,
+            false,
+            "X25519MLKEM768",
+        );
+        assert_eq!(pq_checks["K2"], CheckStatus::Pass);
+        assert_eq!(mixed_checks["K2"], CheckStatus::Pass);
+    }
 }

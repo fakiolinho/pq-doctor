@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Root-owned pull-deploy helper. Accepts only a staged directory under
+# /var/lib/pq-lab-updater/staging/<tag> whose SHA256SUMS has a valid Ed25519
+# signature against the public key on the server and whose binary matches that
+# checksum. Installs, restarts pq-lab, and rolls back if /readyz is not green
+# within 60 s or /version does not report the installed tag and commit.
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "pq-lab-install must run as root (via sudo)" >&2
+  exit 1
+fi
+if [ "$#" -ne 3 ]; then
+  echo "usage: pq-lab-install <staged-dir> <lab-v-tag> <commit>" >&2
+  exit 2
+fi
+
+STAGE="$1"
+TAG="$2"
+COMMIT="$3"
+PUBKEY="/etc/pq-lab/release-signing.pub.pem"
+ALLOWED_ROOT="/var/lib/pq-lab-updater"
+HELPER_DIR="/var/lib/pq-lab-helper"
+BINARY_NAME="pq-lab-linux-x86_64"
+
+if ! [[ "$TAG" =~ ^lab-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "invalid tag: $TAG" >&2
+  exit 1
+fi
+if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "invalid commit: $COMMIT" >&2
+  exit 1
+fi
+if [ ! -f "$PUBKEY" ] || [ -L "$PUBKEY" ]; then
+  echo "missing public key: $PUBKEY" >&2
+  exit 1
+fi
+if [ "$(stat -c '%u' "$PUBKEY")" != "0" ]; then
+  echo "public key must be owned by root: $PUBKEY" >&2
+  exit 1
+fi
+if [ $(( $(stat -c '%a' "$PUBKEY") & 022 )) -ne 0 ]; then
+  echo "public key must not be group/world writable: $PUBKEY" >&2
+  exit 1
+fi
+
+if [ ! -d "$HELPER_DIR" ] || [ -L "$HELPER_DIR" ] || [ "$(stat -c '%u' "$HELPER_DIR")" != "0" ] \
+  || [ $(( $(stat -c '%a' "$HELPER_DIR") & 077 )) -ne 0 ]; then
+  echo "helper state directory must be root-owned mode 0700: $HELPER_DIR" >&2
+  exit 1
+fi
+
+REAL_STAGE="$(readlink -f "$STAGE")"
+case "$REAL_STAGE" in
+  "$ALLOWED_ROOT"/staging/*) ;;
+  *) echo "refusing staged path outside $ALLOWED_ROOT/staging: $STAGE" >&2; exit 1 ;;
+esac
+if [ "$(dirname "$REAL_STAGE")" != "$ALLOWED_ROOT/staging" ] \
+  || [ "$(basename "$REAL_STAGE")" != "$TAG" ]; then
+  echo "refusing staged path outside $ALLOWED_ROOT/staging/$TAG: $STAGE" >&2
+  exit 1
+fi
+for f in "$BINARY_NAME" SHA256SUMS SHA256SUMS.sig TAG COMMIT; do
+  if [ ! -f "$REAL_STAGE/$f" ] || [ -L "$REAL_STAGE/$f" ]; then
+    echo "missing or symlinked staged file: $f" >&2
+    exit 1
+  fi
+done
+
+WORK="$(mktemp -d "$HELPER_DIR/release.XXXXXX")"
+BACKUP_DIR=""
+cleanup() {
+  rm -rf "$WORK"
+  if [ -n "$BACKUP_DIR" ]; then rm -rf "$BACKUP_DIR"; fi
+}
+trap cleanup EXIT
+
+# Copy into a root-only directory before verifying, so swaps by the
+# unprivileged updater cannot change what root verifies or installs.
+for f in "$BINARY_NAME" SHA256SUMS SHA256SUMS.sig TAG COMMIT; do
+  cp --no-dereference -- "$REAL_STAGE/$f" "$WORK/$f"
+  if [ ! -f "$WORK/$f" ] || [ -L "$WORK/$f" ]; then
+    echo "staged file is not a regular file: $f" >&2
+    exit 1
+  fi
+done
+if [ "$(cat "$WORK/TAG")" != "$TAG" ]; then
+  echo "TAG file does not match $TAG" >&2
+  exit 1
+fi
+if [ "$(cat "$WORK/COMMIT")" != "$COMMIT" ]; then
+  echo "COMMIT file does not match $COMMIT" >&2
+  exit 1
+fi
+
+if ! openssl pkeyutl -verify -rawin -pubin -inkey "$PUBKEY" \
+  -sigfile "$WORK/SHA256SUMS.sig" -in "$WORK/SHA256SUMS" >/dev/null 2>&1; then
+  echo "SHA256SUMS signature verification failed" >&2
+  exit 1
+fi
+EXPECTED="$(awk -v f="$BINARY_NAME" 'NF == 2 { n = $2; sub(/^\*/, "", n); if (n == f) print tolower($1) }' "$WORK/SHA256SUMS")"
+if [ -z "$EXPECTED" ] || [ "$(printf '%s\n' "$EXPECTED" | wc -l)" -ne 1 ]; then
+  echo "SHA256SUMS must list $BINARY_NAME exactly once" >&2
+  exit 1
+fi
+ACTUAL="$(sha256sum "$WORK/$BINARY_NAME" | awk '{print $1}')"
+if [ "$ACTUAL" != "$EXPECTED" ]; then
+  echo "SHA256SUMS check failed for $BINARY_NAME" >&2
+  exit 1
+fi
+
+BASE_DOMAIN="$(sed -n 's/^base_domain[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' /etc/pq-lab/config.toml | head -1)"
+if [ -z "$BASE_DOMAIN" ]; then
+  echo "base_domain missing from /etc/pq-lab/config.toml" >&2
+  exit 1
+fi
+
+BACKUP_DIR="$(mktemp -d "$HELPER_DIR/rollback.XXXXXX")"
+HAD_PREV=0
+if [ -f /usr/local/bin/pq-lab ]; then
+  cp -a /usr/local/bin/pq-lab "$BACKUP_DIR/pq-lab"
+  cp -a /usr/local/bin/pq-lab.tag "$BACKUP_DIR/pq-lab.tag" 2>/dev/null || true
+  cp -a /usr/local/bin/pq-lab.commit "$BACKUP_DIR/pq-lab.commit" 2>/dev/null || true
+  HAD_PREV=1
+fi
+
+rollback() {
+  echo "pq-lab $TAG failed health checks; rolling back" >&2
+  if [ "$HAD_PREV" -eq 1 ]; then
+    install -m 0755 -o root -g root "$BACKUP_DIR/pq-lab" /usr/local/bin/pq-lab
+    if [ -f "$BACKUP_DIR/pq-lab.tag" ]; then
+      cp -a "$BACKUP_DIR/pq-lab.tag" /usr/local/bin/pq-lab.tag
+    else
+      rm -f /usr/local/bin/pq-lab.tag
+    fi
+    if [ -f "$BACKUP_DIR/pq-lab.commit" ]; then
+      cp -a "$BACKUP_DIR/pq-lab.commit" /usr/local/bin/pq-lab.commit
+    else
+      rm -f /usr/local/bin/pq-lab.commit
+    fi
+    systemctl restart pq-lab.service || true
+  else
+    systemctl stop pq-lab.service || true
+    rm -f /usr/local/bin/pq-lab /usr/local/bin/pq-lab.tag /usr/local/bin/pq-lab.commit
+  fi
+  exit 1
+}
+
+install -m 0755 -o root -g root "$WORK/$BINARY_NAME" /usr/local/bin/pq-lab.new
+mv -f /usr/local/bin/pq-lab.new /usr/local/bin/pq-lab
+printf '%s\n' "$TAG" >/usr/local/bin/pq-lab.tag
+printf '%s\n' "$COMMIT" >/usr/local/bin/pq-lab.commit
+chmod 0644 /usr/local/bin/pq-lab.tag /usr/local/bin/pq-lab.commit
+if ! systemctl restart pq-lab.service; then
+  rollback
+fi
+
+DEADLINE=$(( $(date +%s) + 60 ))
+while [ "$(date +%s)" -le "$DEADLINE" ]; do
+  if curl -fsS --max-time 5 --resolve "$BASE_DOMAIN:443:127.0.0.1" \
+      "https://$BASE_DOMAIN/readyz" 2>/dev/null \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ready") is True' 2>/dev/null \
+     && curl -fsS --max-time 5 --resolve "$BASE_DOMAIN:443:127.0.0.1" \
+      "https://$BASE_DOMAIN/version" 2>/dev/null \
+      | TAG="$TAG" COMMIT="$COMMIT" python3 -c 'import json,os,sys; d=json.load(sys.stdin); assert d.get("tag")==os.environ["TAG"] and d.get("commit")==os.environ["COMMIT"]' 2>/dev/null; then
+    echo "installed pq-lab $TAG ($COMMIT); /readyz ready and /version matches"
+    exit 0
+  fi
+  sleep 2
+done
+rollback

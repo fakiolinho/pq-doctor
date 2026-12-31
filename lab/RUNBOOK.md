@@ -77,114 +77,124 @@ and intermediate has a critical nameConstraints extension permitting only
 `.lab.postquantumindex.org` (production CA). The owner's machine's dev CA
 created by `lab/testca/dev-ca.sh` is separate and is never the production CA.
 
-## 5. First deploy
+## 5. First deploy and updates
 
-### Owner-created deploy user (forced command only)
+There is no push/SSH deploy workflow and CI needs no cloud token or SSH key.
+On a `lab-v<semver>` tag the `Lab` workflow builds the Debian 13 binary,
+`SHA256SUMS` and an Ed25519 signature (`SHA256SUMS.sig`), and publishes them
+to the public `lab-releases` branch (not a GitHub Release, crate, image or
+DOI). The server pulls and verifies release artifacts itself.
 
-The deploy key must not be root and must not open a shell. The owner creates
-the user and installs the key; this repository does not create accounts or
-keys. Run this once on the server as root (for example through the Hetzner
-Cloud Console) with your deploy public key and the two files from
-`lab/deploy/`:
+### Owner steps once: signing key and pull-deploy timer
 
-```sh
-# on the server, as root (copy lab/deploy/pq-lab-deploy and
-# lab/deploy/setup-deploy-user.sh there first, e.g. to /root/)
-install -m 755 /root/pq-lab-deploy /usr/local/sbin/pq-lab-deploy
-install -m 755 /root/setup-deploy-user.sh /root/setup-deploy-user.sh
-/root/setup-deploy-user.sh /root/deploy_key.pub
-```
+The repository does not create keys, accounts or timers; the owner does these
+steps on their own machine and on the server.
 
-`setup-deploy-user.sh` creates the `pq-lab-deploy` system user, installs the
-receiver `/usr/local/sbin/pq-lab-deploy`, installs the public key in
-`/var/lib/pq-lab-deploy/.ssh/authorized_keys` with
-`restrict,command="/usr/bin/sudo -n /usr/local/sbin/pq-lab-deploy"` (no shell,
-no pty, no port/agent/X11 forwarding), and adds one sudoers rule allowing
-only that root-owned receiver. The deploy user's shell entry is `/bin/sh`
-because sshd needs a shell to launch the forced command; the forced command
-replaces any client command, so the key can only run the receiver.
+1. On the owner's machine generate an Ed25519 release signing keypair:
 
-### GitHub Action: Deploy Lab (tagged builds only)
+   ```sh
+   openssl genpkey -algorithm Ed25519 -out pq-lab-release-signing.key
+   openssl pkey -in pq-lab-release-signing.key -pubout -out pq-lab-release-signing.pub.pem
+   ```
 
-The `Deploy Lab` workflow (`.github/workflows/lab-deploy.yml`, manual
-`workflow_dispatch` on `main`) deploys **only a `lab-v<semver>` tag**. It
-checks out the tag, finds the successful `Lab` workflow run for that exact
-commit whose `pq-lab-linux-x86_64` artifact carries a matching `TAG` file,
-verifies `SHA256SUMS`, streams one bundle to `lab/deploy/deploy.sh` over the
-forced-command SSH key, and verifies `/healthz`, `/readyz` and that
-`/version` reports the requested tag. A main-branch build without a tag is
-never deployed.
+   Keep the private key offline and outside the repository and server. Add its
+   full PEM contents (including newlines) as the GitHub repository secret
+   `PQ_LAB_SIGNING_KEY` (Settings → Secrets and variables → Actions → New
+   repository secret). No environment, cloud token, SSH key, server IP or
+   firewall ID is needed. The public key is installed on the server below.
 
-Configure it once in GitHub:
+2. Cut a release tag from a commit on `main` that matches `lab/Cargo.toml`
+   (see **Releasing** below). Wait for the `Lab` workflow to pass; it signs
+   `SHA256SUMS` with `PQ_LAB_SIGNING_KEY` and pushes the binary, checksums,
+   signature, `TAG` and `COMMIT` to the `lab-releases` branch.
 
-1. **Settings → Environments → New environment** `lab-production`.
-   Require reviewers (recommended) and restrict deployment branches to
-   `main`.
-2. Add environment **variables**:
-   - `PQ_LAB_HOST` — server IPv4 or hostname;
-   - `PQ_LAB_SSH_USER` — optional, default `pq-lab-deploy` (do not use root).
-3. Add environment **secrets**:
-   - `PQ_LAB_SSH_PRIVATE_KEY` — the private key matching the public key
-     installed for `pq-lab-deploy` (whole file, including newlines; repository
-     secret `PQ_LAB_SSH_KEY` is accepted as a fallback);
-   - `PQ_LAB_KNOWN_HOSTS` — the pinned host key, from
-     `ssh-keyscan -t ed25519 <host>` (verify the fingerprint out of band).
-4. Optional but recommended for GitHub-hosted runners whose IPv4 changes:
-   add repository secret `HCLOUD_TOKEN` (Hetzner Cloud API token). The
-   workflow then adds only the runner's current IPv4 `/32` to the existing
-   tcp/22 firewall rule via `lab/deploy/ci_hcloud_firewall.py`, deploys, and
-   restores the exact original rule list in an `always()` step. It never
-   replaces the allowlist with GitHub's published CIDRs. Set the firewall ID
-   in repository variable `HCLOUD_FIREWALL_ID` (default `12547155`).
-5. Push a tag `lab-v<semver>` matching `lab/Cargo.toml`. The `Lab` workflow
-   builds the tagged artifact (`TAG` file included). Wait for `Lab` to pass.
-6. Run **Actions → Deploy Lab → Run workflow** with `tag = lab-v0.1.0` (or
-   `gh workflow run lab-deploy.yml -f tag=lab-v0.1.0 -f verify=false` for the
-   first bootstrap, because the service cannot be ready until the certificates
-   and leaves below exist). After those steps, run it again with `verify=true`.
-7. No secret is stored in the repository; the SSH key exists only as a
-   protected GitHub environment secret. The manual path
-   (`lab/deploy/deploy.sh pq-lab-deploy@...`) uses the same forced command.
+3. Install the pull-deploy timer and the public key on the server as root
+   (after the first deploy in **First-deploy bootstrap** has a healthy
+   service). Copy the repository's `lab/deploy/` directory to the server
+   (preserving its path, for example `/tmp/pq-lab/lab/deploy/`) and copy
+   `pq-lab-release-signing.pub.pem` there. Run, setting the releases URL
+   yourself — it has **no default** and the script fails if it is unset:
 
-### What deploy.sh does (both paths)
+   ```sh
+   export PQ_LAB_RELEASES_URL=https://raw.githubusercontent.com/<owner>/<repo>/lab-releases
+   sudo /tmp/pq-lab/lab/deploy/setup-updater.sh /tmp/pq-lab-release-signing.pub.pem
+   ```
 
-`deploy.sh` verifies the checksum locally, packs the binary,
-`hostnames.json`, public roots, config example, systemd units and scripts into
-one tar bundle, and streams it over one SSH connection to the forced command
-`/usr/local/sbin/pq-lab-deploy`. That root receiver verifies `SHA256SUMS` on
-the server and runs `provision.sh`. `provision.sh`:
-- fails if OpenSSL is below 3.5;
-- installs unattended-upgrades (`20auto-upgrades`), openssl, certbot and
-  the Cloudflare DNS plugin;
-- creates the dedicated `pq-lab` system user and `/etc/pq-lab`,
-  `/var/lib/pq-lab`;
-- installs systemd units with `NoNewPrivileges`, `ProtectSystem=strict`,
-  `PrivateTmp`, `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` and
-  `Restart=always`;
-- installs the self-probe and leaf-renewal timers.
+   `setup-updater.sh` creates the unprivileged `pq-lab-updater` user, installs
+   the public key as `/etc/pq-lab/release-signing.pub.pem`, installs the
+   unprivileged updater and the single root-owned helper
+   `/usr/local/sbin/pq-lab-install`, adds one sudoers rule for that helper,
+   and enables `pq-lab-updater.timer` (every 15 minutes). Check with
+   `systemctl status pq-lab-updater.timer` and
+   `systemctl list-timers pq-lab-updater.timer`.
 
-Manual fallback from the repository root (same forced-command key):
+4. Until the owner installs the timer and public key, the owner deploys by
+   hand: download the signed release files for the tag from `lab-releases`,
+   verify the signature and checksum locally with the public key, and install
+   the binary with the manual bundle steps below (or run
+   `systemctl start pq-lab-updater.service` once the timer is installed).
+   No repository workflow or agent does this for the owner.
+
+### What the pull updater and helper do
+
+`pq-lab-updater.timer` runs `pq-lab-updater.service` as the unprivileged
+`pq-lab-updater` user. It reads `PQ_LAB_RELEASES_URL`, `PQ_LAB_PUBLIC_KEY` and
+`PQ_LAB_STATE_DIR` from `/etc/pq-lab/updater.env` (all required, no
+defaults), fetches `index.json`, chooses the newest `lab-v<semver>` newer than
+the installed tag, downloads the staged files, verifies `SHA256SUMS.sig` with
+the public key and the binary's SHA-256 against `SHA256SUMS`, then asks the
+root-owned helper via `sudo -n /usr/local/sbin/pq-lab-install` to install.
+
+`pq-lab-install` accepts only a staged directory under
+`/var/lib/pq-lab-updater/staging/<tag>` with regular, non-symlinked files. It
+copies them into a root-only directory, re-verifies the Ed25519 signature and
+checksum itself, installs the binary, restarts `pq-lab.service`, and waits up
+to 60 s for `/readyz` to report `ready: true` and `/version` to report the
+installed tag and full commit. If either check stays red, it restores the
+previous binary, tag and commit and restarts the old service. The helper never
+accepts a path or file outside that staging area, and the signing private key
+is never on the server.
+
+### Manual bundle for the first deploy (owner, before the timer exists)
+
+The first deploy still needs the configuration, public roots, systemd units,
+certificates and test leaves. On the owner's machine, from a checkout of the
+release commit and with the verified `pq-lab-linux-x86_64` binary:
 
 ```sh
-lab/deploy/deploy.sh pq-lab-deploy@<server-ip> <path>/pq-lab-linux-x86_64 <path>/SHA256SUMS
+STAGE="$(mktemp -d)"
+install -m 0755 pq-lab-linux-x86_64 "$STAGE/pq-lab"
+cp lab/hostnames.json lab/config.example.toml "$STAGE/"
+mkdir -p "$STAGE/roots" && cp lab/testca/roots/*.pem "$STAGE/roots/"
+cp lab/deploy/provision.sh lab/deploy/certbot-deploy.sh \
+   lab/deploy/issue-public-cert.sh "$STAGE/"
+cp lab/testca/issue-leaves.sh "$STAGE/"
+cp lab/scripts/self-probe.py lab/scripts/self-probe.sh \
+   lab/scripts/renew-leaves.sh "$STAGE/"
+cp lab/deploy/pq-lab.service lab/deploy/pq-lab-selfprobe.service \
+   lab/deploy/pq-lab-selfprobe.timer lab/deploy/pq-lab-leaves.service \
+   lab/deploy/pq-lab-leaves.timer "$STAGE/"
+tar -czf pq-lab-bundle.tgz -C "$STAGE" .
 ```
+
+Transfer the bundle to the server through the owner's normal server access
+(provider console or the owner's own SSH session; no shared deploy key or CI
+secret is used), unpack it into a staging directory, and run
+`provision.sh` with that directory as its argument. `provision.sh` fails if
+OpenSSL is below 3.5, creates the `pq-lab` user and `/etc/pq-lab`, installs
+the binary/roots/units/scripts and the self-probe and leaf-renewal timers.
 
 ### First-deploy bootstrap
 
-1. Run `Deploy Lab` for a `lab-v<semver>` tag with `verify=false` (or the
-   manual command above) to provision the server and install the
-   binary/config/roots/units.
-2. Copy only the intermediate bundle to the server:
+1. Provision the server with a tagged binary using the manual bundle above
+   (or the pull updater once the owner has installed it).
+2. Copy only the intermediate bundle from the offline CA output to
+   `/etc/pq-lab/testca/` through the owner's normal server access, then on the
+   server set its ownership and permissions to `root:pq-lab`, directory `750`
+   and files `640`.
+3. On the server issue the public certificate and the first test leaves:
 
    ```sh
-   scp lab/testca/.ca/server/intermediates/* root@<server>:/etc/pq-lab/testca/
-   ssh root@<server> 'chown -R root:pq-lab /etc/pq-lab/testca && chmod 750 /etc/pq-lab/testca && chmod 640 /etc/pq-lab/testca/*'
-   ```
-
-3. On the server, issue the public certificate and the first test leaves:
-
-   ```sh
-   ssh root@<server>
    /usr/local/sbin/pq-lab-issue-public-cert.sh    # certbot DNS-01, base + wildcard
    PQ_LAB_GROUP=pq-lab /usr/local/lib/pq-lab/issue-leaves.sh /etc/pq-lab/testca /etc/pq-lab/leaves
    ```
@@ -194,7 +204,7 @@ lab/deploy/deploy.sh pq-lab-deploy@<server-ip> <path>/pq-lab-linux-x86_64 <path>
    (root:pq-lab, 0644/0640). `/etc/pq-lab/config.toml` was installed from
    `config.example.toml` with the paths for these files, the leaves, roots
    and `/var/lib/pq-lab/{status,counters}.json`.
-4. Start and enable the service and timers:
+4. Start and enable the service and timers on the server:
 
    ```sh
    systemctl enable --now pq-lab.service
@@ -202,19 +212,38 @@ lab/deploy/deploy.sh pq-lab-deploy@<server-ip> <path>/pq-lab-linux-x86_64 <path>
    systemctl status pq-lab --no-pager
    ```
 
-5. Verify from outside:
+5. Install the pull-deploy timer and public key as described above (owner
+   step). Until then, deploy updates by hand.
+6. Verify from outside:
 
    ```sh
    curl -sS https://lab.postquantumindex.org/healthz
    curl -sS https://lab.postquantumindex.org/readyz | jq .
    curl -sS https://lab.postquantumindex.org/status | jq .
    curl -sS https://lab.postquantumindex.org/roots/ | jq '.roots[].name'
+   curl -sS https://lab.postquantumindex.org/version | jq .
    ```
 
-   `/readyz` must be `{"ready":true,...}`. Run the `Public endpoints`
-   workflow by hand once (`gh workflow run endpoints.yml`) to check the
-   external pq-doctor probes and that `/status` shows the self-probe result
-   after five minutes.
+   `/readyz` must be `{"ready":true,...}` and `/version` must report the
+   expected `tag` and the full 40-character `commit` that exists on `main`
+   (`git merge-base --is-ancestor <commit> origin/main`). Run the
+   `Public endpoints` workflow by hand once (`gh workflow run endpoints.yml`)
+   to check the external pq-doctor probes and that `/status` shows the
+   self-probe result after five minutes.
+
+### Releasing a new tag
+
+1. Bump `lab/Cargo.toml` (`version`) and `Cargo.lock` on `main`.
+2. Commit on `main`, push, and create **one new** tag `lab-v<semver>` pointing
+   at that commit on `main`. Never move or recreate an existing tag. In
+   particular `lab-v0.1.0` stays at `e63cedf1`; it is not an ancestor of
+   `main` and must not be reused. `lab-v0.1.1` is cut from a commit on `main`.
+3. The `Lab` workflow guard checks that the tag matches `lab/Cargo.toml` and
+   that the tagged commit is an ancestor of `main`; it fails otherwise. The
+   release job signs `SHA256SUMS`, publishes the artifact to `lab-releases`,
+   and embeds the full tagged commit in `/version`.
+4. The server timer pulls the newer tag within 15 minutes. Until the owner
+   installs the timer, the owner deploys the signed artifact by hand.
 
 ## 6. Certificate renewal
 

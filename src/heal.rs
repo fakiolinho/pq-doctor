@@ -3659,7 +3659,7 @@ mod tests {
             &f(
                 "ssh h:22",
                 Status::NotPq,
-                "SSH-2.0-OpenSSH_8.8p1 Ubuntu: offers only classical kex",
+                "SSH-2.0-OpenSSH_8.8p1: offers only classical kex",
             ),
             &Os::Remote,
         )

@@ -54,6 +54,10 @@ only a classical key share. Check IDs and pass conditions are defined in
 and `/llms.txt` state which host and client behaviour triggers each check.
 K1/K2/K3/K4 are not all answered by every host: K4 exists only on `mldsa87`,
 and K3 needs the classical-only key-share behaviour on `hello`/`lab`.
+For clients K2 means "completes against a server that accepts only
+post-quantum groups" (any completing client on `pq-only`); `pq_only_offer` in
+the JSON records whether the client's own ClientHello offered only PQ groups.
+For servers K2 remains "accepts a ClientHello with only PQ groups".
 
 ## HTTP surface
 
@@ -86,12 +90,17 @@ a JSON list of checks.
 (`tls_version`, `group`, `cipher_suite`, `hello_retry_request`,
 `server_signature_algorithm`), `client_hello` (`supported_groups`,
 `key_share_groups`, `signature_algorithms`, `signature_algorithms_cert`,
-`supported_versions`, `cipher_suites`, `alpn`), `checks`, `chain` (`kind`,
-`fingerprints`). Code points are given as `Name (0xhex)`. The ClientHello is
-read from the first TLS record before the TLS library sees it (2 s limit,
+`supported_versions`, `cipher_suites`, `alpn`), `pq_only_offer`, `checks`,
+`check_notes`, `chain` (`kind`, `fingerprints`). Code points are given as
+`Name (0xhex)`. `pq_only_offer` is true when the caller's `supported_groups`
+contained at least one group and every group was PQ or hybrid; it is false for
+a mixed offer (for example `X25519MLKEM768` plus `X25519`). K2 is the client
+check "completes against a server that accepts only post-quantum groups" and
+the server check "accepts a ClientHello with only PQ groups". The ClientHello
+is read from the first TLS record before the TLS library sees it (2 s limit,
 16 KB cap) using pq-doctor's parser through the library dependency. A first
 record that is not a TLS handshake is closed without a reply. Unit tests for
-the parser and record handling are in `src/parser.rs` and `lab/src/tls.rs`.
+the parser and record handling are in `lab/src/tls.rs`.
 
 ## Running locally with the dev CA
 
@@ -185,26 +194,33 @@ means a test root cannot be used to impersonate any other site.
 `lab` is a workspace member of the pq-doctor repository with `publish =
 false`. It is not published to crates.io, has no Docker image, and creates no
 GitHub Release or Zenodo DOI. Service versions are `lab-v<semver>` tags only;
-the `Lab` workflow builds one Linux binary and `SHA256SUMS` artifact. Data
-packages use `data-v<semver>` tags; those only run the dataset draft workflow
-(never a pq-doctor release or publication). pq-doctor keeps `v<semver>` tags
-for its Release workflow and software DOI. `lab/scripts/check_tag_guards.py`
-fails CI if a workflow gains a tag trigger that could match `lab-v` or
-`data-v` outside the allowed namespaces.
+a tag must point at a commit on `main` and match `lab/Cargo.toml`. The `Lab`
+workflow checks that ancestry, builds one Debian 13 Linux binary and
+`SHA256SUMS`, signs `SHA256SUMS` with the repository secret
+`PQ_LAB_SIGNING_KEY` (Ed25519), and publishes the binary, `SHA256SUMS`,
+`SHA256SUMS.sig`, `TAG` and `COMMIT` to the `lab-releases` branch. `/version`
+reports the full commit, which must exist on `main`. Never move or recreate an
+existing tag: `lab-v0.1.0` stays at `e63cedf1` (not an ancestor of `main`) and
+`lab-v0.1.1` is cut from `main`. Data packages use `data-v<semver>` tags;
+those only run the dataset draft workflow (never a pq-doctor release or
+publication). pq-doctor keeps `v<semver>` tags for its Release workflow and
+software DOI. `lab/scripts/check_tag_guards.py` fails CI if a workflow gains a
+tag trigger that could match `lab-v` or `data-v` outside the allowed
+namespaces.
 
 ## Deploying
 
-See [`lab/RUNBOOK.md`](RUNBOOK.md) for creating the Hetzner VM, DNS, first
-deploy, certificates, renewal, rotating intermediates and what to do when
-`/readyz` is red. Deployment runs through the manual GitHub workflow `Deploy Lab`
-(`.github/workflows/lab-deploy.yml`) for a `lab-v<semver>` tag. It takes the
-`Lab` artifact built from that tag, verifies `TAG` and `SHA256SUMS`, uses the
-protected `lab-production` GitHub Environment SSH secrets as the restricted
-`pq-lab-deploy` user (forced command `/usr/local/sbin/pq-lab-deploy`, no
-shell, no forwarding) and streams one bundle to `lab/deploy/deploy.sh`; the
-script can also be run directly by the owner with the same key. The owner
-creates the deploy user and installs its key; no account or key is created by
-this repository. `lab/deploy/setup-deploy-user.sh` records the exact setup.
-Scripts and systemd units are in [`lab/deploy/`](deploy/). No cloud accounts,
-DNS records or payment methods are created by this repository; the owner runs
-those steps.
+See [`lab/RUNBOOK.md`](RUNBOOK.md) for creating the server, DNS, first deploy,
+certificates, renewal, rotating intermediates and what to do when `/readyz` is
+red. Deployment is pull-based: the `Lab` workflow signs and publishes release
+artifacts on a `lab-v<semver>` tag, and on the server an unprivileged systemd
+timer (`pq-lab-updater`) checks for a newer tag, verifies the signature and
+checksum with the on-server public key, and installs through one root-owned
+helper (`pq-lab-install`), which restarts the service and rolls back if
+`/readyz` is not green within 60 s or `/version` does not match. CI needs no
+cloud token or SSH key. The owner creates the signing keypair, adds the
+private half as the `PQ_LAB_SIGNING_KEY` GitHub secret, installs the public
+half and timer with `lab/deploy/setup-updater.sh`, and deploys by hand until
+then; no account or key is created by this repository. Scripts and systemd
+units are in [`lab/deploy/`](deploy/). No cloud accounts, DNS records or
+payment methods are created by this repository; the owner runs those steps.

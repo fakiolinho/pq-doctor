@@ -87,8 +87,8 @@ pub const CHECK_GUIDES: &[CheckGuide] = &[
     },
     CheckGuide {
         id: "K2",
-        meaning: "A hello offering only post-quantum groups completes.",
-        where_triggered: "pq-only: a client offers only ML-KEM/hybrid groups and completes; a classical-only client gets handshake_failure.",
+        meaning: "Client: completes against a server that accepts only post-quantum groups. Server: accepts a ClientHello with only post-quantum groups.",
+        where_triggered: "pq-only: the server accepts only PQ/hybrid groups; any client that completes is a client K2 pass, and pq_only_offer reports whether its own ClientHello offered only PQ groups. A classical-only client gets handshake_failure.",
     },
     CheckGuide {
         id: "K3",

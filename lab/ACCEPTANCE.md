@@ -117,8 +117,8 @@ X25519 was listed first (server preference enforced).
   address refuses to start.
 - **Limits and timeouts** (`lab/scripts/hygiene_test.py`): an idle TCP
   connection closes within the 2 s handshake timeout; an idle post-handshake
-  connection closes within the 5 s cap; 60 connections per minute per source
-  are allowed and the 61st gets 429 with `Retry-After` and rate-limit headers.
+  connection closes within the 5 s cap; 360 connections per minute per source
+  are allowed and the next gets 429 with `Retry-After` and rate-limit headers.
   The same script verifies headers, HSTS base-only without
   `includeSubDomains`, CSP, HEAD without body, 405/404 JSON errors, config
   refusal on unknown key/missing cert, and `/docs` own-files-only.
@@ -151,10 +151,35 @@ generated-file check, contract test, hygiene test, tag guard) was executed in
 a fresh `debian:13` container with system OpenSSL 3.5.10 and ended with
 `ALL_DEBIAN_13_OK`.
 
-## Owner steps still required (not done here)
+## Pull-deploy follow-up (after lab-v0.1.0)
 
-Creating the Hetzner VM, DNS A/AAAA records (DNS-only), the scoped DNS API
-token, configuring the protected GitHub Environment `lab-production` (for the
-manual `Deploy Lab` workflow), copying intermediates, issuing the public
-certificate, deploying and pushing a `lab-v0.1.0` tag are owner steps
-described in `lab/RUNBOOK.md`.
+The push/SSH/Hetzner-firewall deploy workflow (`lab-deploy.yml`),
+`ci_hcloud_firewall.py` and its helper scripts were removed. CI needs no
+cloud token or SSH key. On a `lab-v<semver>` tag that is an ancestor of
+`main`, the `Lab` workflow builds the Debian 13 binary and `SHA256SUMS`,
+signs `SHA256SUMS` with Ed25519 (`PQ_LAB_SIGNING_KEY`) and publishes the
+artifact to the `lab-releases` branch. On the server the unprivileged
+`pq-lab-updater.timer` verifies the signature with
+`/etc/pq-lab/release-signing.pub.pem` and checksum, then calls the one
+root-owned helper `/usr/local/sbin/pq-lab-install`, which accepts only staged
+files, restarts `pq-lab`, and rolls back if `/readyz` is not green within
+60 s or `/version` does not report the installed tag and full commit.
+
+Owner steps still required (not run here): generating the signing keypair,
+adding the private half as the GitHub secret `PQ_LAB_SIGNING_KEY`, installing
+`lab/deploy/setup-updater.sh` with the public key and setting
+`PQ_LAB_RELEASES_URL` (no default; fails if unset), copying intermediates,
+issuing the public certificate, deploying `lab-v0.1.1` (cut from a commit on
+`main`) by hand until the timer is installed, and never moving
+`lab-v0.1.0` (it points at `e63cedf1`, not an ancestor of `main`). All steps
+are in `lab/RUNBOOK.md`.
+
+Local checks added for these remarks: `lab/scripts/check_deploy_hygiene.py`
+(no old SSH/cloud/IP leftovers; signing, ancestry, updater/helper, rollback),
+`lab/scripts/test_page_commands.py` (extracts the 24 command blocks from the
+rendered landing page and runs them in clean directories against a local
+instance; ML-DSA/mixed download their root first, public hosts use the
+default trust store), `lab/scripts/test_roots.py` (page, `/roots/`,
+`/roots/<file>` and repository fingerprints and PEM agree, DER one-line
+command reproduces them), K2 `pq_only_offer` integration tests for PQ-only
+and mixed offers, and the 8.8p1 banner fixture fix.
