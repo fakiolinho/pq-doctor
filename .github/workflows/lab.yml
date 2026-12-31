@@ -105,6 +105,7 @@ jobs:
       - name: Build release binary
         env:
           PQ_LAB_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          PQ_LAB_COMMIT: ${{ github.sha }}
         run: |
           cargo build --release -p pq-lab --locked
           mkdir -p dist
