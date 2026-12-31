@@ -976,6 +976,67 @@
         "tags": []
       }
     },
+    "/assets/hammer-control.svg": {
+      "get": {
+        "operationId": "op_hammer_control_svg",
+        "responses": {
+          "200": {
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "SVG image"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "not_found",
+                  "message": "not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorJson"
+                }
+              }
+            },
+            "description": "Base hostname only: the other seven hostnames return 404"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "method_not_allowed",
+                  "message": "method not allowed; GET and HEAD are supported"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorJson"
+                }
+              }
+            },
+            "description": "Method not allowed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "rate limit exceeded"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorJson"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Embedded sponsor mark used by the landing page and docs (base hostname only)",
+        "tags": []
+      }
+    },
     "/assets/landing.css": {
       "get": {
         "operationId": "op_landing_css",
@@ -1095,6 +1156,67 @@
           }
         },
         "summary": "Embedded landing page script that renders the caller's own handshake (base hostname only)",
+        "tags": []
+      }
+    },
+    "/assets/mark.svg": {
+      "get": {
+        "operationId": "op_mark_svg",
+        "responses": {
+          "200": {
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "SVG image"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "not_found",
+                  "message": "not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorJson"
+                }
+              }
+            },
+            "description": "Base hostname only: the other seven hostnames return 404"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "method_not_allowed",
+                  "message": "method not allowed; GET and HEAD are supported"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorJson"
+                }
+              }
+            },
+            "description": "Method not allowed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "rate limit exceeded"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorJson"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Embedded Post-Quantum Index mark used by the landing page and docs (base hostname only)",
         "tags": []
       }
     },

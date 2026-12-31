@@ -13,6 +13,8 @@ const REDOC_INIT_JS: &str = include_str!("../assets/redoc-init.js");
 const DOCS_HTML: &str = include_str!("../assets/docs.html");
 const LANDING_CSS: &str = include_str!("../assets/landing.css");
 const LANDING_JS: &str = include_str!("../assets/landing.js");
+const MARK_SVG: &str = include_str!("../assets/mark.svg");
+const HAMMER_CONTROL_SVG: &str = include_str!("../assets/hammer-control.svg");
 const CHANGELOG: &str = include_str!("../CHANGELOG.md");
 const POSTMAN_JSON: &str = include_str!("../postman.json");
 
@@ -245,6 +247,12 @@ pub fn route(
             "/assets/landing.js" => {
                 return Response::new(200, "application/javascript; charset=utf-8", LANDING_JS);
             }
+            "/assets/mark.svg" => {
+                return Response::new(200, "image/svg+xml; charset=utf-8", MARK_SVG);
+            }
+            "/assets/hammer-control.svg" => {
+                return Response::new(200, "image/svg+xml; charset=utf-8", HAMMER_CONTROL_SVG);
+            }
             _ => {}
         }
         if let Some(file) = path.strip_prefix("/roots/") {
@@ -336,7 +344,7 @@ pub fn hostname_table_html() -> String {
 }
 
 fn host_commands_html() -> String {
-    let mut out = String::from("<h2>Hostnames and copy-paste commands</h2>");
+    let mut out = String::from("<h2 id=\"commands\">Hostnames and copy-paste commands</h2>");
     for h in &shared::shared().hostnames {
         let (curl, openssl, doctor) = commands_for(h);
         out.push_str(&format!(
@@ -395,28 +403,38 @@ fn roots_html(roots: &[RootEntry]) -> String {
 
 pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
     format!(
-        r#"<!doctype html>
+        r##"<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PQ LAB — Post-Quantum Index</title>
+<meta name="description" content="Public endpoints for testing post-quantum TLS handshakes: K1–K4 key exchange, A1–A3/A6 authentication, ML-DSA and mixed certificate chains.">
+<meta name="theme-color" content="#030712">
+<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/landing.css">
 <script src="/assets/landing.js" defer></script>
 </head>
 <body>
-<header class="top"><div class="inner">
-  <div class="brand"><span class="mark" aria-hidden="true"></span><span>Post-Quantum Index <small>· PQ LAB v1</small></span></div>
-  <nav class="links">
-    <a href="https://postquantumindex.org/">Post-Quantum Index</a>
-    <a href="https://github.com/fakiolinho/pq-doctor">pq-doctor</a>
-    <a href="/docs">Docs</a>
-    <a href="/privacy.txt">Privacy</a>
-    <a href="/llms.txt">llms.txt</a>
-    <a href="/changelog">Changelog</a>
-  </nav>
-</div></header>
-<main class="wrap">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="top">
+  <div class="inner">
+    <a class="brand" href="/" aria-label="PQ LAB home">
+      <img class="brand-logo" src="/assets/mark.svg" alt="" width="34" height="34">
+      <span class="brand-text">Post-Quantum Index <small>· PQ LAB v1</small></span>
+    </a>
+    <nav class="links" aria-label="Primary">
+      <a href="https://postquantumindex.org/">Post-Quantum Index</a>
+      <a href="https://github.com/fakiolinho/pq-doctor">pq-doctor</a>
+      <a href="/docs">Docs</a>
+      <a href="#commands">Hostnames</a>
+      <a href="#sponsor" class="nav-sponsor">Sponsor</a>
+      <a href="/privacy.txt">Privacy</a>
+      <a href="/changelog">Changelog</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="main">
   <div class="eyebrow">PQ LAB v1</div>
   <h1>Test post-quantum TLS from your client</h1>
   <p class="lede">Public endpoints for the profile's client-side checks: K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication). Mutual TLS (A5) is v2. Front door: <strong>{hostname}</strong>. Port 80 is closed by design — use <code>https://</code>.</p>
@@ -427,18 +445,18 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
     <p class="muted">This result is your own browser's handshake. The JSON returned by <code>/hello.json</code> (and <code>/</code> on the other hosts) always describes the caller's own handshake, not your application's.</p>
   </section>
 
-  <h2>What each check means</h2>
+  <h2 id="checks">What each check means</h2>
   <p class="lede">K1–K4 are not all answered by every host, and K3 needs a specific client behaviour. The <a href="https://postquantumindex.org/profile/">profile page</a> defines the checks; dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401">10.5281/zenodo.25835401</a>.</p>
   {check_guides}
 
-  <h2>Hostname table</h2>
+  <h2 id="hosts">Hostname table</h2>
   {table}
 
   {host_commands}
 
   {roots}
 
-  <h2>Limits, privacy and protocol</h2>
+  <h2 id="limits">Limits, privacy and protocol</h2>
   <ul>
     <li><strong>Rate limit:</strong> {rate_limit} connections per {window} s per IPv4 address or IPv6 /64 prefix. One measured full pq-doctor profile run costs {profile_run} connections (8 hosts × checks × 3 repeats), so this allows at least three runs per minute. When exceeded, JSON responses return <code>429</code> with <code>code: "rate_limited"</code> and a <code>Retry-After</code> header with the seconds until the {window} s window resets. <code>/healthz</code> and loopback are exempt.</li>
     <li>Per-source concurrent connections are capped at {per_source}; global cap {max_conn}; 2 s handshake timeout; {total_timeout} s total connection time.</li>
@@ -447,14 +465,68 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
     <li>Every hostname serves <code>GET /</code> (handshake JSON; this page on the front door), <code>GET /hello.json</code>, <code>GET /healthz</code>, <code>GET /readyz</code> and <code>GET /version</code>. Base-only: <a href="/docs">/docs</a>, <a href="/openapi.json">/openapi.json</a>, <a href="/postman.json">/postman.json</a>, <a href="/status">/status</a>, <a href="/roots/">/roots/</a>, <a href="/llms.txt">/llms.txt</a>, <a href="/privacy.txt">/privacy.txt</a>, <a href="/changelog">/changelog</a>, <a href="/.well-known/security.txt">/.well-known/security.txt</a> and <a href="/robots.txt">/robots.txt</a>.</li>
   </ul>
 
-  <footer>
-    <p><strong>Post-Quantum Index</strong> · <a href="https://postquantumindex.org/">postquantumindex.org</a> · <a href="https://github.com/fakiolinho/pq-doctor">pq-doctor</a> · <a href="/privacy.txt">Privacy</a> · <a href="/changelog">Changelog</a></p>
-    <p>How to test your client, trust the test roots and read the JSON fields: <a href="https://postquantumindex.org/test-your-client/">Test your client</a> on the index site.</p>
-  </footer>
+  <aside class="sponsor" id="sponsor" aria-label="Sponsor">
+    <div class="sponsor-label">Sponsor</div>
+    <div class="sponsor-card">
+      <img class="sponsor-logo" src="/assets/hammer-control.svg" alt="" width="48" height="48">
+      <div class="sponsor-copy">
+        <h2>Hammer Control</h2>
+        <p>Check your own fleet: scan your own hosts and CI for post-quantum readiness. Hammer Control is a HelloWorld product and funds the Post-Quantum Index.</p>
+      </div>
+      <a class="sponsor-link" href="https://hammercontrol.com/?utm_source=pq-index&amp;utm_medium=lab-sponsor" target="_blank" rel="noopener">Visit Hammer Control <span aria-hidden="true">↗</span></a>
+    </div>
+  </aside>
 </main>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="/">
+          <img class="brand-logo" src="/assets/mark.svg" alt="" width="34" height="34">
+          <span class="brand-text">Post-Quantum Index <small>· PQ LAB v1</small></span>
+        </a>
+        <p>Public test endpoints for post-quantum TLS handshakes, owned by HelloWorld PC and part of the Post-Quantum Index.</p>
+      </div>
+      <div>
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="https://postquantumindex.org/">Post-Quantum Index</a></li>
+          <li><a href="https://postquantumindex.org/profile/">Profile checks</a></li>
+          <li><a href="https://postquantumindex.org/test-your-client/">Test your client</a></li>
+          <li><a href="https://github.com/fakiolinho/pq-doctor">pq-doctor on GitHub</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Lab</h2>
+        <ul>
+          <li><a href="/docs">API docs</a></li>
+          <li><a href="/openapi.json">OpenAPI 3.1</a></li>
+          <li><a href="/roots/">Test roots</a></li>
+          <li><a href="/status">Status</a></li>
+          <li><a href="/privacy.txt">Privacy</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Sponsor</h2>
+        <ul>
+          <li><a href="https://hammercontrol.com/?utm_source=pq-index&amp;utm_medium=lab-footer" target="_blank" rel="noopener">Hammer Control</a></li>
+          <li><a href="https://hammercontrol.com/?utm_source=pq-index&amp;utm_medium=lab-footer" target="_blank" rel="noopener">Check your fleet ↗</a></li>
+          <li><a href="https://helloworldpc.com/" target="_blank" rel="noopener">HelloWorld PC</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Built and maintained by <a href="https://helloworldpc.com/" target="_blank" rel="noopener">HelloWorld PC</a>.</span>
+      <span>Code MIT · Post-Quantum Index data <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></span>
+      <span>Post-Quantum Index · pq-doctor</span>
+    </div>
+  </div>
+</footer>
 </body>
 </html>
-"#,
+"##,
         hostname = esc(&base.hostname),
         check_guides = check_guides_html(),
         table = hostname_table_html(),
