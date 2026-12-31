@@ -23,9 +23,9 @@
   --code-inline-bg: #f3f4f6;
   --code-border: rgba(3, 7, 18, 0.12);
   --code-copy-border: rgba(3, 7, 18, 0.16);
-  --code-copy-bg: rgba(3, 7, 18, 0.05);
+  --code-copy-bg: #ffffff;
   --code-copy-fg: #1f2937;
-  --code-copy-hover: rgba(3, 7, 18, 0.1);
+  --code-copy-hover: #f1f5f9;
   --code-copied-fg: #047857;
   --code-copied-bg: #ecfdf5;
   --code-copied-border: rgba(4, 120, 87, 0.25);
@@ -77,9 +77,9 @@ html[data-theme="dark"] {
   --code-inline-bg: rgba(255, 255, 255, 0.08);
   --code-border: rgba(255, 255, 255, 0.15);
   --code-copy-border: rgba(255, 255, 255, 0.16);
-  --code-copy-bg: rgba(255, 255, 255, 0.06);
+  --code-copy-bg: #1e293b;
   --code-copy-fg: #e2e8f0;
-  --code-copy-hover: rgba(255, 255, 255, 0.13);
+  --code-copy-hover: #334155;
   --code-copied-fg: #6ee7b7;
   --code-copied-bg: rgba(16, 185, 129, 0.16);
   --code-copied-border: rgba(52, 211, 153, 0.35);
@@ -465,13 +465,13 @@ td strong, td code { color: var(--fg); }
 
 code { background: var(--code-inline-bg); color: var(--fg); border-radius: 0.35rem; padding: 0.1em 0.35em; font-size: 0.82em; }
 .code-block { position: relative; margin: 0.75rem 0 1.25rem; border: 1px solid var(--code-border); border-radius: 0.75rem; background: var(--code-bg); overflow: hidden; }
-.code-block pre { margin: 0; padding: 1rem 3.25rem 1rem 1rem; overflow-x: auto; color: var(--code-fg); font-size: 0.82rem; line-height: 1.55; }
-.code-block.wrap pre { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 4.75rem; }
+.code-block pre { margin: 0; padding: 0.85rem 1rem; overflow-x: auto; color: var(--code-fg); font-size: 0.82rem; line-height: 1.55; }
+.code-block.wrap pre { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 1rem; }
 .code-block code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
-.copy-btn { position: absolute; top: 0.65rem; right: 0.65rem; border: 1px solid var(--code-copy-border); border-radius: 9999px; background: var(--code-copy-bg); color: var(--code-copy-fg); font: inherit; font-size: 0.68rem; font-weight: 500; padding: 0.2rem 0.55rem; cursor: pointer; z-index: 2; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease; }
+.copy-btn { display: block; position: static; margin: 0.5rem 0.55rem 0.15rem auto; border: 1px solid var(--code-copy-border); border-radius: 9999px; background: var(--code-copy-bg); color: var(--code-copy-fg); font: inherit; font-size: 0.68rem; font-weight: 500; padding: 0.2rem 0.55rem; cursor: pointer; z-index: 2; box-shadow: 0 1px 2px rgba(3, 7, 18, 0.08); transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease; }
 .copy-btn:hover { background: var(--code-copy-hover); }
 .copy-btn.copied { border-color: color-mix(in srgb, var(--ok-fg) 35%, transparent); background: var(--ok-bg); color: var(--ok-fg); }
-.terminal .copy-btn { top: 2.5rem; right: 0.65rem; }
+.terminal .copy-btn { position: absolute; top: 0.35rem; right: 0.65rem; margin: 0; }
 .evidence-card:target { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
 /* Pygments token colours, driven by the light/dark theme variables above. */
 .code-block .c, .code-block .ch, .code-block .cm, .code-block .c1, .code-block .cs, .code-block .cp, .code-block .cpf, .code-block .cpp,
@@ -615,7 +615,7 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .citation-details[open] > summary::before { transform: rotate(-135deg); }
 .terminal { position: relative; border: 1px solid var(--code-border); border-radius: 0.65rem; overflow: hidden; background: var(--code-bg); margin: 0.65rem 0 1rem; }
 .terminal-bar { padding: 0.35rem 4.2rem 0.35rem 0.7rem; border-bottom: 1px solid var(--code-border); color: var(--fg-muted); font-family: var(--font-mono); font-size: 0.68rem; }
-.terminal pre { margin: 0; padding: 0.8rem 4.25rem 0.8rem 0.9rem; color: var(--code-fg); font-size: 0.76rem; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+.terminal pre { margin: 0; padding: 0.8rem 0.9rem; color: var(--code-fg); font-size: 0.76rem; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
 .terminal pre code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
 .evidence-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem 1rem; margin: 0.75rem 0; }
 .evidence-facts div { min-width: 0; }
@@ -679,7 +679,7 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .raw-json > summary { color: var(--fg-muted); font-size: 0.78rem; font-weight: 500; }
 .raw-json > summary:hover { color: var(--accent-strong); }
 .raw-json .code-block { margin: 0.65rem 0 0; }
-.raw-json .code-block pre { padding: 0.85rem 3rem 0.85rem 0.85rem; font-size: 0.72rem; line-height: 1.5; max-height: 24rem; }
+.raw-json .code-block pre { padding: 0.65rem 0.85rem; font-size: 0.72rem; line-height: 1.5; max-height: 24rem; }
 
 .version-boundary-tag { display: inline-block; border: 1px solid var(--border); border-radius: 9999px; padding: 0.05rem 0.4rem; color: var(--fg-muted); font-family: var(--font-ui); font-size: 0.62rem; font-weight: 500; }
 .table-wrap tbody tr { position: relative; }

@@ -3155,6 +3155,13 @@ class IndexTests(unittest.TestCase):
         lab_css = (ROOT / "lab" / "assets" / "landing.css").read_text(encoding="utf-8")
         self.assertIn(".table-wrap table.stack-mobile tbody tr td", lab_css)
 
+    def test_copy_buttons_are_solid_and_do_not_overlay_code(self):
+        css = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn("--code-copy-bg: #ffffff;", css)
+        self.assertIn("--code-copy-bg: #1e293b;", css)
+        self.assertIn(".copy-btn { display: block; position: static;", css)
+        self.assertIn(".terminal .copy-btn { position: absolute; top: 0.35rem;", css)
+
     def test_sidebar_scroll_position_persists_across_navigation(self):
         js = (ROOT / "index" / "site" / "app.js").read_text(encoding="utf-8")
         self.assertIn('var SIDEBAR_SCROLL_KEY = "pq-index-sidebar-scroll";', js)
