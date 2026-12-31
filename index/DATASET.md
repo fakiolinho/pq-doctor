@@ -18,6 +18,9 @@ this page describes the deposited data files and their limits.
 - `DATASET.md`, `CITATION.cff` and `LICENSE-DATA`: this description, citation metadata and the CC BY 4.0 license.
 - `SHA256SUMS`: SHA-256 checksums for every other file in the bundle.
 
+The bundle is uncompressed (`ZIP_STORED`) with fixed timestamps, modes and
+sorted entry order, so that anyone can rebuild it byte for byte.
+
 ## What a case is
 
 A case is one measurement of one product, version line, role, configuration

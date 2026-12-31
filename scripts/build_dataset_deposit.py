@@ -115,10 +115,10 @@ def write_bundle(out_dir: Path = ROOT / "dist") -> tuple[Path, Path, str]:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     zip_path = out_dir / f"postquantumindex-data-{version}.zip"
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED) as archive:
         for name in sorted(files):
             info = zipfile.ZipInfo(name, date_time=FIXED_ZIP_TIME)
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED
             info.create_system = 3
             info.external_attr = FIXED_ZIP_MODE << 16
             archive.writestr(info, files[name])
@@ -152,6 +152,11 @@ def write_bundle(out_dir: Path = ROOT / "dist") -> tuple[Path, Path, str]:
                 "resource_type": "software",
             },
             {
+                "relation": "isCompiledBy",
+                "identifier": "10.5281/zenodo.25815052",
+                "resource_type": "software",
+            },
+            {
                 "relation": "isDocumentedBy",
                 "identifier": "https://postquantumindex.org/methodology/",
             },
@@ -167,7 +172,11 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
     zip_path, metadata_path, digest = write_bundle(args.out_dir)
-    print(f"wrote {zip_path} sha256={digest}")
+    with zipfile.ZipFile(zip_path) as archive:
+        sums_digest = hashlib.sha256(archive.read("SHA256SUMS")).hexdigest()
+    print(f"wrote {zip_path}")
+    print(f"zip_sha256={digest}")
+    print(f"sha256sums_sha256={sums_digest}")
     print(f"wrote {metadata_path}")
     return 0
 

@@ -2073,7 +2073,10 @@ class IndexTests(unittest.TestCase):
             self.assertEqual(metadata["creators"][0]["orcid"], "0009-0007-8176-5388")
             related = {(item["relation"], item["identifier"]) for item in metadata["related_identifiers"]}
             self.assertIn(("isCompiledBy", "https://github.com/fakiolinho/pq-doctor"), related)
+            self.assertIn(("isCompiledBy", "10.5281/zenodo.25815052"), related)
             self.assertIn(("isDocumentedBy", "https://postquantumindex.org/methodology/"), related)
+            with zipfile.ZipFile(zip1) as archive:
+                self.assertTrue(all(info.compress_type == zipfile.ZIP_STORED for info in archive.infolist()))
             script = (ROOT / "scripts" / "build_dataset_deposit.py").read_text(encoding="utf-8")
             self.assertIn("zenodo-dataset-metadata.json", script)
             self.assertNotIn("urllib", script)
@@ -2237,6 +2240,34 @@ class IndexTests(unittest.TestCase):
         )
         self.assertEqual(guard.returncode, 0, guard.stdout + guard.stderr)
         self.assertIn("zenodo-dataset.yml only creates unpublished data-v* Zenodo drafts", guard.stdout)
+
+    def test_dataset_deposit_zip_is_stored_and_rebuilds_byte_for_byte(self):
+        import hashlib
+        import subprocess
+        import zipfile
+        import build_dataset_deposit as deposit
+
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            zip1, meta1, digest1 = deposit.write_bundle(tmp / "one")
+            zip2, meta2, digest2 = deposit.write_bundle(tmp / "two")
+            self.assertEqual(digest1, digest2)
+            self.assertEqual(hashlib.sha256(zip1.read_bytes()).hexdigest(), digest1)
+            self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
+            self.assertEqual(meta1.read_bytes(), meta2.read_bytes())
+            with zipfile.ZipFile(zip1) as archive:
+                self.assertTrue(all(info.compress_type == zipfile.ZIP_STORED for info in archive.infolist()))
+                sums_sha = hashlib.sha256(archive.read("SHA256SUMS")).hexdigest()
+            out = tmp / "cli"
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "build_dataset_deposit.py"), "--out-dir", str(out)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertIn(f"zip_sha256={digest1}", proc.stdout)
+            self.assertIn(f"sha256sums_sha256={sums_sha}", proc.stdout)
+            self.assertIn("uncompressed", (ROOT / "index" / "DATASET.md").read_text(encoding="utf-8"))
 
     def test_site_citations_on_home_product_report_and_data(self):
         import html as html_lib
