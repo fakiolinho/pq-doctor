@@ -1,0 +1,242 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.65.1",
+  "generated_at_unix": 1798718139,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "www.apple.com:443",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:www.apple.com-443",
+      "layer": "tls www.apple.com:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: 2 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "www.apple.com:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "www.apple.com",
+          "issuer": "Apple Public EV Server RSA CA 1 - G1",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "www.apple.com.cn",
+            "www.apple.com",
+            "images.apple.com"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "a12f732a8b050f18699ba4c445614f7508944c69",
+          "aki": "d3bdc13ca0cf35b934c5d4dbda100e4cde6afe58",
+          "policies": [
+            "2.23.140.1.1",
+            "2.16.840.1.114412.2.1"
+          ],
+          "crl_urls": [
+            "http://crl.apple.com/apevsrsa1g1.crl"
+          ],
+          "ocsp_urls": [
+            "http://ocsp.apple.com/ocsp03-apevsrsa1g101"
+          ],
+          "ca_issuer_urls": [
+            "http://certs.apple.com/apevsrsa1g1.der"
+          ],
+          "not_before_unix": 1794424103,
+          "not_after_unix": 1810230840,
+          "sha256": "35664ec6ea5bdb84a1ff8206c5288fc04b420712195c552320c139593266fec2",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "www.apple.com",
+            "issuer": "Apple Public EV Server RSA CA 1 - G1",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "www.apple.com.cn",
+              "www.apple.com",
+              "images.apple.com"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "a12f732a8b050f18699ba4c445614f7508944c69",
+            "aki": "d3bdc13ca0cf35b934c5d4dbda100e4cde6afe58",
+            "policies": [
+              "2.23.140.1.1",
+              "2.16.840.1.114412.2.1"
+            ],
+            "crl_urls": [
+              "http://crl.apple.com/apevsrsa1g1.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.apple.com/ocsp03-apevsrsa1g101"
+            ],
+            "ca_issuer_urls": [
+              "http://certs.apple.com/apevsrsa1g1.der"
+            ],
+            "not_before_unix": 1794424103,
+            "not_after_unix": 1810230840,
+            "sha256": "35664ec6ea5bdb84a1ff8206c5288fc04b420712195c552320c139593266fec2",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "Apple Public EV Server RSA CA 1 - G1",
+            "issuer": "DigiCert Global Root G2",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "d3bdc13ca0cf35b934c5d4dbda100e4cde6afe58",
+            "aki": "4e2254201895e6e36ee60ffafab912ed06178f39",
+            "policies": [
+              "2.16.840.1.114412.2.1",
+              "2.23.140.1.1"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertGlobalRootG2.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "not_before_unix": 1588164934,
+            "not_after_unix": 1902095999,
+            "sha256": "340ca5ba402d140b65a2c976e7ae8128a1505c29d190e0e034f59ccae7a92bc2",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.apple.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:www.apple.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:www.apple.com-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "www.apple.com",
+        "issuer": "Apple Public EV Server RSA CA 1 - G1",
+        "role": "leaf",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1810230840,
+        "id": "35664ec6ea5bdb84a1ff8206c5288fc04b420712195c552320c139593266fec2",
+        "rows": [
+          "tls:www.apple.com-443"
+        ]
+      },
+      {
+        "subject": "Apple Public EV Server RSA CA 1 - G1",
+        "issuer": "DigiCert Global Root G2",
+        "role": "root/cross-signed",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1902095999,
+        "id": "340ca5ba402d140b65a2c976e7ae8128a1505c29d190e0e034f59ccae7a92bc2",
+        "rows": [
+          "tls:www.apple.com-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "www.apple.com",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

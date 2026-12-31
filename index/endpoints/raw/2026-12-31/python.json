@@ -1,0 +1,247 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.65.1",
+  "generated_at_unix": 1798718186,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "www.python.org:443",
+  "hostname": "runnervmee2he",
+  "machine_id": "2672bea76f234bf0b65720989c867851364dddeb4a7d3d4d0138cd01089f7a5e",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:www.python.org-443",
+      "layer": "tls www.python.org:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: 2 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "www.python.org:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "www.python.org",
+          "issuer": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth",
+            "clientAuth"
+          ],
+          "sans": [
+            "www.python.org",
+            "*.python.org",
+            "python.org"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "a56af5adfeaddd0dd4460a2edec3fa46c05094e0",
+          "aki": "b0439e3070f6defd541e123a1de0f761cbfb20c7",
+          "policies": [
+            "2.23.140.1.2.1",
+            "1.3.6.1.4.1.4146.10.1.3"
+          ],
+          "crl_urls": [
+            "http://crl.globalsign.com/ca/gsatlasr3dvtlsca2025q4.crl"
+          ],
+          "ocsp_urls": [
+            "http://ocsp.globalsign.com/ca/gsatlasr3dvtlsca2025q4"
+          ],
+          "ca_issuer_urls": [
+            "http://secure.globalsign.com/cacert/gsatlasr3dvtlsca2025q4.crt"
+          ],
+          "not_before_unix": 1768309426,
+          "not_after_unix": 1802610225,
+          "sha256": "a162964cfe4209e308f700e88028757eb83d227b2bb35f67f186a6e70e1e201a",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "www.python.org",
+            "issuer": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "sans": [
+              "www.python.org",
+              "*.python.org",
+              "python.org"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "a56af5adfeaddd0dd4460a2edec3fa46c05094e0",
+            "aki": "b0439e3070f6defd541e123a1de0f761cbfb20c7",
+            "policies": [
+              "2.23.140.1.2.1",
+              "1.3.6.1.4.1.4146.10.1.3"
+            ],
+            "crl_urls": [
+              "http://crl.globalsign.com/ca/gsatlasr3dvtlsca2025q4.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.globalsign.com/ca/gsatlasr3dvtlsca2025q4"
+            ],
+            "ca_issuer_urls": [
+              "http://secure.globalsign.com/cacert/gsatlasr3dvtlsca2025q4.crt"
+            ],
+            "not_before_unix": 1768309426,
+            "not_after_unix": 1802610225,
+            "sha256": "a162964cfe4209e308f700e88028757eb83d227b2bb35f67f186a6e70e1e201a",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+            "issuer": "GlobalSign",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "b0439e3070f6defd541e123a1de0f761cbfb20c7",
+            "aki": "8ff04b7fa82e4524ae4d50fa639a8bdee2dd1bbc",
+            "policies": [
+              "2.23.140.1.2.1",
+              "1.3.6.1.4.1.4146.10.1.3"
+            ],
+            "crl_urls": [
+              "http://crl.globalsign.com/root-r3.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp2.globalsign.com/rootr3"
+            ],
+            "ca_issuer_urls": [
+              "http://secure.globalsign.com/cacert/root-r3.crt"
+            ],
+            "not_before_unix": 1752635195,
+            "not_after_unix": 1815696000,
+            "sha256": "f5165fc624453361e3a131c6ad90893a8de40158921a94e8a4b445398eedf6e0",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:www.python.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:www.python.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:www.python.org-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "www.python.org",
+        "issuer": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+        "role": "leaf",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1802610225,
+        "id": "a162964cfe4209e308f700e88028757eb83d227b2bb35f67f186a6e70e1e201a",
+        "rows": [
+          "tls:www.python.org-443"
+        ]
+      },
+      {
+        "subject": "GlobalSign Atlas R3 DV TLS CA 2025 Q4",
+        "issuer": "GlobalSign",
+        "role": "root/cross-signed",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1815696000,
+        "id": "f5165fc624453361e3a131c6ad90893a8de40158921a94e8a4b445398eedf6e0",
+        "rows": [
+          "tls:www.python.org-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "www.python.org",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}
