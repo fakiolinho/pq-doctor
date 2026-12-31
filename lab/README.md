@@ -173,9 +173,11 @@ means a test root cannot be used to impersonate any other site.
 false`. It is not published to crates.io, has no Docker image, and creates no
 GitHub Release or Zenodo DOI. Service versions are `lab-v<semver>` tags only;
 the `Lab` workflow builds one Linux binary and `SHA256SUMS` artifact. Data
-packages use `data-v<semver>` tags. pq-doctor keeps `v<semver>` tags for its
-Release workflow and DOI. `lab/scripts/check_tag_guards.py` fails CI if a
-workflow gains a tag trigger that could match `lab-v` or `data-v`.
+packages use `data-v<semver>` tags; those only run the dataset draft workflow
+(never a pq-doctor release or publication). pq-doctor keeps `v<semver>` tags
+for its Release workflow and software DOI. `lab/scripts/check_tag_guards.py`
+fails CI if a workflow gains a tag trigger that could match `lab-v` or
+`data-v` outside the allowed namespaces.
 
 ## Deploying
 

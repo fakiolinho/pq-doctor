@@ -23,7 +23,7 @@ DNS records and tags are owner steps and were not created.
 - Tag guard (`lab/scripts/check_tag_guards.py`):
 
   ```
-  tag guards OK: release.yml triggers only on v* (with a lab-v/data-v guard), lab.yml only builds a lab-v artifact; lab-v/data-v tags match no release, publish, Docker or DOI workflow
+  tag guards OK: release.yml triggers only on v* (with a lab-v/data-v guard), lab.yml only builds a lab-v artifact, zenodo-dataset.yml only creates unpublished data-v* Zenodo drafts; lab-v/data-v tags match no release or publish workflow
   ```
 
   `fnmatch("lab-v0.1.0", "v*")` is false, `fnmatch("data-v1.0.0", "v*")` is

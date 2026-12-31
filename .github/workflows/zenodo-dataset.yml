@@ -1,0 +1,141 @@
+# Build the deterministic dataset bundle on a data-v<semver> tag and create a
+# new unpublished draft version of the existing Zenodo dataset record.
+# The workflow never publishes the draft: the owner reviews and publishes it.
+name: Dataset Zenodo draft
+
+on:
+  push:
+    tags: ["data-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Data tag to deposit (for example data-v1.1.7)"
+        required: true
+        type: string
+      zenodo_environment:
+        description: "Zenodo environment; test on sandbox first"
+        required: true
+        type: choice
+        options:
+          - sandbox
+          - production
+        default: sandbox
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zenodo-dataset-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deposit:
+    name: Build bundle and create Zenodo draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Validate tag and build deposit bundle
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          ZENODO_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.zenodo_environment || 'production' }}
+        run: |
+          set -euo pipefail
+          version="${TAG#data-v}"
+          python3 - "$TAG" "$version" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          tag, version = sys.argv[1], sys.argv[2]
+          if not re.fullmatch(r"data-v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", tag):
+              raise SystemExit(f"::error::Dataset tags must be data-v<semver>; got {tag!r}")
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", version):
+              raise SystemExit(f"::error::Invalid dataset version {version!r}")
+          text = Path("index/CITATION.cff").read_text(encoding="utf-8")
+          match = re.search(r'^version:\s*["\']?([^"\'\n]+)', text, re.M)
+          if not match or match.group(1).strip() != version:
+              found = match.group(1).strip() if match else "missing"
+              raise SystemExit(f"::error::Tag version {version} does not match index/CITATION.cff ({found})")
+          PY
+          if [ "${REF_TYPE:-}" = "tag" ] && [ "${REF_NAME:-}" != "$TAG" ]; then
+            echo "::error::Checked-out tag ${REF_NAME:-} does not match requested tag $TAG"
+            exit 1
+          fi
+          if [ "${EVENT_NAME:-}" = "workflow_dispatch" ] && [ "$ZENODO_ENVIRONMENT" = "production" ] && [ "${REF_TYPE:-}" != "tag" ]; then
+            echo "::error::Production deposits must run on the data-v tag ref; use sandbox for branch-based tests"
+            exit 1
+          fi
+          uvx --with-requirements docs/requirements.txt python scripts/build_dataset_deposit.py --out-dir dist
+          test -f "dist/postquantumindex-data-${version}.zip"
+          test -f dist/zenodo-dataset-metadata.json
+      - name: Create unpublished Zenodo draft
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          ZENODO_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.zenodo_environment || 'production' }}
+          ZENODO_SANDBOX_TOKEN: ${{ secrets.ZENODO_SANDBOX_TOKEN }}
+          ZENODO_PRODUCTION_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+          ZENODO_SANDBOX_CONCEPT_DOI: ${{ vars.ZENODO_SANDBOX_CONCEPT_DOI }}
+          ZENODO_PRODUCTION_CONCEPT_DOI: ${{ vars.ZENODO_DATASET_CONCEPT_DOI }}
+        run: |
+          set -euo pipefail
+          version="${TAG#data-v}"
+          case "$ZENODO_ENVIRONMENT" in
+            sandbox)
+              api_base="https://sandbox.zenodo.org/api"
+              token="${ZENODO_SANDBOX_TOKEN:-}"
+              concept_doi="${ZENODO_SANDBOX_CONCEPT_DOI:-}"
+              setup_names="ZENODO_SANDBOX_TOKEN secret and ZENODO_SANDBOX_CONCEPT_DOI variable"
+              ;;
+            production)
+              api_base="https://zenodo.org/api"
+              token="${ZENODO_PRODUCTION_TOKEN:-}"
+              concept_doi="${ZENODO_PRODUCTION_CONCEPT_DOI:-}"
+              setup_names="ZENODO_TOKEN secret and ZENODO_DATASET_CONCEPT_DOI variable"
+              ;;
+            *)
+              echo "::error::Unknown Zenodo environment: $ZENODO_ENVIRONMENT"
+              exit 1
+              ;;
+          esac
+          if [ -z "$token" ] || [ -z "$concept_doi" ]; then
+            echo "::error::Missing $setup_names for the $ZENODO_ENVIRONMENT dataset draft"
+            exit 1
+          fi
+          publication_date="$(python3 -c 'import json; print(json.load(open("index/results/signed/snapshot.json"))["generated_at"][:10])')"
+          export ZENODO_TOKEN="$token"
+          uvx --with-requirements docs/requirements.txt python scripts/zenodo_dataset_deposit.py \
+            --bundle "dist/postquantumindex-data-${version}.zip" \
+            --metadata dist/zenodo-dataset-metadata.json \
+            --concept-doi "$concept_doi" \
+            --version "$version" \
+            --publication-date "$publication_date" \
+            --api-base "$api_base" \
+            --receipt dist/zenodo-deposit-receipt.json
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          receipt = json.loads(Path("dist/zenodo-deposit-receipt.json").read_text(encoding="utf-8"))
+          print("### Zenodo dataset draft created")
+          print()
+          print(f"- Environment: **{receipt['environment']}**")
+          print(f"- Concept DOI: `{receipt['concept_doi']}`")
+          print(f"- Draft deposition: `{receipt['draft_deposition_id']}`")
+          print(f"- Draft URL: {receipt['draft_url']}")
+          print(f"- Version: `{receipt['version']}`")
+          print(f"- Publication date: `{receipt['publication_date']}`")
+          print(f"- File: `{receipt['file']}` ({receipt['bytes']} bytes, sha256 `{receipt['sha256']}`)")
+          print()
+          print("The deposit is a **DRAFT**. The workflow did not publish it; the owner must review and publish it in Zenodo.")
+          PY

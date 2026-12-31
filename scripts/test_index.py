@@ -2079,6 +2079,165 @@ class IndexTests(unittest.TestCase):
             self.assertNotIn("urllib", script)
             self.assertNotIn("requests", script)
 
+    def test_zenodo_dataset_deposit_creates_unpublished_draft(self):
+        import hashlib
+        import zenodo_dataset_deposit as deposit
+
+        class FakeResponse:
+            def __init__(self, payload):
+                self.payload = b"" if payload is None else json.dumps(payload).encode("utf-8")
+
+            def read(self):
+                return self.payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            bundle = tmp / "postquantumindex-data-1.1.7.zip"
+            bundle.write_bytes(b"zip-bytes")
+            metadata_path = tmp / "zenodo-dataset-metadata.json"
+            metadata_path.write_text(
+                json.dumps({
+                    "upload_type": "dataset",
+                    "title": "Dataset",
+                    "version": "old",
+                    "publication_date": "1999-01-01",
+                }),
+                encoding="utf-8",
+            )
+            responses = [
+                FakeResponse({"id": 67890, "conceptrecid": "12345"}),
+                FakeResponse({"links": {"latest_draft": "https://sandbox.zenodo.org/api/deposit/depositions/777"}}),
+                FakeResponse({
+                    "id": 777,
+                    "submitted": False,
+                    "state": "inprogress",
+                    "files": [{"id": "old-file-id", "filename": "old.zip"}],
+                    "links": {"bucket": "https://sandbox.zenodo.org/api/files/uuid"},
+                }),
+                FakeResponse(None),
+                FakeResponse({"key": bundle.name, "size": len(b"zip-bytes")}),
+                FakeResponse({"id": 777, "submitted": False, "state": "inprogress"}),
+                FakeResponse({
+                    "id": 777,
+                    "submitted": False,
+                    "state": "inprogress",
+                    "files": [{"filename": bundle.name, "filesize": len(b"zip-bytes")}],
+                    "links": {
+                        "latest_draft_html": "https://sandbox.zenodo.org/deposit/777",
+                        "html": "https://sandbox.zenodo.org/deposit/777",
+                    },
+                    "metadata": {"version": "1.1.7", "publication_date": "2026-12-30"},
+                }),
+            ]
+            calls = []
+
+            def fake_urlopen(request, timeout=0):
+                headers = {k.lower(): v for k, v in request.header_items()}
+                calls.append((request.get_method(), request.full_url, headers, request.data))
+                return responses.pop(0)
+
+            with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                receipt = deposit.deposit_draft(
+                    bundle=bundle,
+                    metadata_path=metadata_path,
+                    concept_doi="10.5072/zenodo.12345",
+                    version="1.1.7",
+                    publication_date="2026-12-30",
+                    api_base=deposit.SANDBOX_API,
+                    token="secret-token-xyz",
+                    receipt_path=tmp / "receipt.json",
+                )
+            self.assertEqual(responses, [])
+            self.assertEqual(
+                [(method, url) for method, url, _, _ in calls],
+                [
+                    ("GET", "https://sandbox.zenodo.org/api/records/12345"),
+                    ("POST", "https://sandbox.zenodo.org/api/deposit/depositions/67890/actions/newversion"),
+                    ("GET", "https://sandbox.zenodo.org/api/deposit/depositions/777"),
+                    ("DELETE", "https://sandbox.zenodo.org/api/deposit/depositions/777/files/old-file-id"),
+                    ("PUT", "https://sandbox.zenodo.org/api/files/uuid/postquantumindex-data-1.1.7.zip"),
+                    ("PUT", "https://sandbox.zenodo.org/api/deposit/depositions/777"),
+                    ("GET", "https://sandbox.zenodo.org/api/deposit/depositions/777"),
+                ],
+            )
+            self.assertNotIn("authorization", calls[0][2])
+            for method, url, headers, _ in calls[1:]:
+                self.assertEqual(headers.get("authorization"), "Bearer secret-token-xyz", (method, url))
+            metadata_put = json.loads(calls[5][3].decode("utf-8"))["metadata"]
+            self.assertEqual(metadata_put["version"], "1.1.7")
+            self.assertEqual(metadata_put["publication_date"], "2026-12-30")
+            self.assertEqual(metadata_put["title"], "Dataset")
+            self.assertEqual(calls[4][3], b"zip-bytes")
+            self.assertEqual(calls[4][2].get("content-type"), "application/zip")
+            self.assertFalse(any("/actions/publish" in url for _, url, _, _ in calls))
+            self.assertEqual(receipt["status"], "draft_unpublished")
+            self.assertFalse(receipt["submitted"])
+            self.assertEqual(receipt["environment"], "sandbox")
+            self.assertEqual(receipt["previous_record_id"], 67890)
+            self.assertEqual(receipt["draft_deposition_id"], 777)
+            self.assertEqual(receipt["sha256"], hashlib.sha256(b"zip-bytes").hexdigest())
+            receipt_text = (tmp / "receipt.json").read_text(encoding="utf-8")
+            self.assertNotIn("secret-token-xyz", receipt_text)
+            self.assertIn('"status": "draft_unpublished"', receipt_text)
+
+    def test_zenodo_dataset_deposit_rejects_cross_environment_and_redacts_token(self):
+        import io
+        import urllib.error
+        import zenodo_dataset_deposit as deposit
+
+        with self.assertRaisesRegex(deposit.ZenodoError, "sandbox"):
+            deposit.validate_target(deposit.SANDBOX_API, "10.5281/zenodo.12345")
+        with self.assertRaisesRegex(deposit.ZenodoError, "zenodo.org"):
+            deposit.validate_target(deposit.PRODUCTION_API, "10.5072/zenodo.12345")
+        with self.assertRaisesRegex(deposit.ZenodoError, "api base"):
+            deposit.validate_target("https://example.invalid/api", "10.5281/zenodo.12345")
+        error = urllib.error.HTTPError(
+            "https://sandbox.zenodo.org/api/deposit/depositions/1/actions/newversion",
+            403,
+            "Forbidden",
+            {},
+            io.BytesIO(b'{"message":"token secret-token-xyz lacks scope"}'),
+        )
+        with mock.patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(deposit.ZenodoError) as raised:
+                deposit._request(
+                    "POST",
+                    "https://sandbox.zenodo.org/api/deposit/depositions/1/actions/newversion",
+                    token="secret-token-xyz",
+                    data=b"",
+                )
+        self.assertNotIn("secret-token-xyz", str(raised.exception))
+        self.assertIn("[redacted]", str(raised.exception))
+
+    def test_zenodo_dataset_workflow_is_sandbox_first_and_never_publishes(self):
+        workflow = (ROOT / ".github" / "workflows" / "zenodo-dataset.yml").read_text(encoding="utf-8")
+        self.assertIn('tags: ["data-v*"]', workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("default: sandbox", workflow)
+        self.assertIn("https://sandbox.zenodo.org/api", workflow)
+        self.assertIn("https://zenodo.org/api", workflow)
+        self.assertIn("secrets.ZENODO_SANDBOX_TOKEN", workflow)
+        self.assertIn("secrets.ZENODO_TOKEN", workflow)
+        self.assertIn("vars.ZENODO_SANDBOX_CONCEPT_DOI", workflow)
+        self.assertIn("vars.ZENODO_DATASET_CONCEPT_DOI", workflow)
+        self.assertIn("scripts/build_dataset_deposit.py", workflow)
+        self.assertIn("scripts/zenodo_dataset_deposit.py", workflow)
+        self.assertNotIn("/actions/publish", workflow)
+        self.assertNotIn("gh release create", workflow)
+        guard = subprocess.run(
+            [sys.executable, str(ROOT / "lab" / "scripts" / "check_tag_guards.py")],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(guard.returncode, 0, guard.stdout + guard.stderr)
+        self.assertIn("zenodo-dataset.yml only creates unpublished data-v* Zenodo drafts", guard.stdout)
+
     def test_site_citations_on_home_product_report_and_data(self):
         import html as html_lib
         import re

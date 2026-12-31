@@ -39,8 +39,9 @@ jobs:
       - id: v
         run: |
           # Tag namespace guard: only v<semver> cuts a pq-doctor release.
-          # lab-v<semver> and data-v<semver> tags never create a release, a
-          # crates.io/Docker publish or a Zenodo DOI.
+          # lab-v<semver> and data-v<semver> tags never create a software
+          # release, a crates.io/Docker publish or a software Zenodo DOI.
+          # data-v tags only create an unpublished dataset Zenodo draft.
           case "$GITHUB_REF_NAME" in
             v[0-9]*) ;;
             *)
