@@ -1947,11 +1947,15 @@ def variant_state(product: dict[str, Any], version: str, variant: str, results: 
             return "after_config"
         if all(r.get("verdict") == "unknown" for _, r in default):
             return "unknown"
+        if any(r.get("verdict") == "partial" for _, r in default):
+            return "partial"
         return "not_ready" if any(r.get("verdict") == "not_ready" for _, r in default) else "unknown"
     if any(r.get("verdict") == "ready" for _, r in named):
         return "after_config"
     if all(r.get("verdict") == "unknown" for _, r in named):
         return "unknown"
+    if any(r.get("verdict") == "partial" for _, r in named):
+        return "partial"
     return "not_ready" if any(r.get("verdict") == "not_ready" for _, r in named) else "unknown"
 
 

@@ -744,6 +744,7 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .cite-scopes legend { padding: 0; margin-bottom: 0.35rem; color: var(--fg-muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .cite-scope-options { display: flex; flex-direction: column; gap: 0.3rem; }
 .cite-scope-option { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; padding: 0.35rem 0.55rem; border: 1px solid var(--border-soft); border-radius: 0.55rem; cursor: pointer; font-size: 0.82rem; }
+.cite-scope-option[hidden] { display: none; }
 .cite-scope-option:hover { background: var(--surface-hover); }
 .cite-scope-option input { width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; }
 .cite-scope-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -765,6 +766,7 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .icon-action:hover, .icon-action:focus-visible { color: var(--fg); background: var(--surface-hover); border-color: var(--border-soft); }
 .icon-action.has-tooltip::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 4px); right: 0; white-space: nowrap; background: #111827; color: #fff; font-size: 0.68rem; font-weight: 500; padding: 0.25rem 0.45rem; border-radius: 0.35rem; opacity: 0; pointer-events: none; transform: translateY(2px); transition: opacity 120ms ease, transform 120ms ease; z-index: 60; }
 .icon-action.has-tooltip:hover::after, .icon-action.has-tooltip:focus-visible::after { opacity: 1; transform: translateY(0); }
+.cite-row-action { width: auto; padding: 0 0.55rem; gap: 0.3rem; font: inherit; font-size: 0.78rem; font-weight: 600; }
 .case-row.is-hash-highlight { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 640px) {
   .cite-dialog { position: fixed; inset: auto 0 0 0; width: 100%; max-width: 100%; margin: 0; }

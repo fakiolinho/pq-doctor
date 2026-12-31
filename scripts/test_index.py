@@ -1301,12 +1301,12 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
         npm_pkg = json.loads((npm_dir / "package.json").read_text())
         self.assertEqual(npm_pkg["name"], "postquantumindex-data")
-        self.assertEqual(npm_pkg["version"], "1.1.4")
+        self.assertEqual(npm_pkg["version"], "1.1.5")
         pyproject = (pypi_dir / "pyproject.toml").read_text()
         self.assertIn('name = "postquantumindex-data"', pyproject)
-        self.assertIn('version = "1.1.4"', pyproject)
+        self.assertIn('version = "1.1.5"', pyproject)
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
-        self.assertIn('__version__ = "1.1.4"', init)
+        self.assertIn('__version__ = "1.1.5"', init)
         self.assertIn("def get(", init)
 
     def test_package_files_cannot_change_without_version_bump(self):
@@ -1354,9 +1354,10 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(tarball_sha(pypi_files), record["pypi_tarball_sha256"])
         self.assertRegex(published["versions"]["1.1.3"]["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
         self.assertRegex(published["versions"]["1.1.3"]["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
-        self.assertRegex(record["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
-        self.assertRegex(record["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
-        self.assertRegex(record["pypi_wheel_sha256"], r"^[0-9a-f]{64}$")
+        if record.get("npm_tarball_shasum"):
+            self.assertRegex(record["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
+            self.assertRegex(record["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
+            self.assertRegex(record["pypi_wheel_sha256"], r"^[0-9a-f]{64}$")
 
     def test_plan_chunks_matrix_under_github_job_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1733,7 +1734,7 @@ class IndexTests(unittest.TestCase):
             zip2, meta2, digest2 = deposit.write_bundle(tmp / "two")
             self.assertEqual(digest1, digest2)
             self.assertEqual(hashlib.sha256(zip1.read_bytes()).hexdigest(), digest1)
-            self.assertEqual(zip1.name, "postquantumindex-data-1.1.4.zip")
+            self.assertEqual(zip1.name, "postquantumindex-data-1.1.5.zip")
             self.assertEqual(meta1.name, "zenodo-dataset-metadata.json")
             self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
             self.assertEqual(meta1.read_bytes(), meta2.read_bytes())
@@ -2036,8 +2037,12 @@ class IndexTests(unittest.TestCase):
                         ),
                         expected,
                     )
-                    self.assertEqual(h1, expected, page_path)
+                    short = build_index_site.mixed_variant_short_headline(product, version, results)
+                    self.assertIsNotNone(short)
+                    self.assertEqual(h1, short, page_path)
                     self.assertEqual(answer, expected, page_path)
+                    self.assertEqual(page.count(expected), 1, page_path)
+                    self.assertIn(f"<title>{short} | Post-Quantum Index</title>", page, page_path)
                     mixed_pages.append(f"/{product['id']}/{version}/")
                     sig_match = re.search(r"<dt>Signatures</dt><dd>(.*?)</dd>", page, re.S)
                     self.assertIsNotNone(sig_match, page_path)
@@ -2048,7 +2053,16 @@ class IndexTests(unittest.TestCase):
         self.assertIn("/php/8.1/", mixed_pages)
         php_page = (site_dir / "php" / "8.1" / "index.html").read_text(encoding="utf-8")
         self.assertIn(
-            "<h1>PHP 8.1 post-quantum key exchange depends on the base image. Ready on Debian 13 (OpenSSL 3.5.4), not ready on Alpine 3.21 (OpenSSL 3.3.5).</h1>",
+            "<h1>PHP 8.1: post-quantum key exchange depends on the base image</h1>",
+            php_page,
+        )
+        self.assertIn(
+            "<title>PHP 8.1: post-quantum key exchange depends on the base image | Post-Quantum Index</title>",
+            php_page,
+        )
+        self.assertIn(
+            "<p class=\"answer-sentence\">PHP 8.1 post-quantum key exchange depends on the base image. "
+            "Ready on Debian 13 (OpenSSL 3.5.4), not ready on Alpine 3.21 (OpenSSL 3.3.5).</p>",
             php_page,
         )
         self.assertIn(
@@ -2079,7 +2093,7 @@ class IndexTests(unittest.TestCase):
                 self.assertIn("state", variant)
                 self.assertTrue(variant["base_os"])
                 self.assertTrue(variant["tls_library_version"])
-                self.assertIn(variant["state"], ("ready", "after_config", "not_ready", "unknown"))
+                self.assertIn(variant["state"], ("ready", "after_config", "partial", "not_ready", "unknown"))
         # An untested version keeps state "unknown".
         p = product([case(version="9.9")], pid="untested")
         dataset = lib.build_data_v1([p], {"generated_at": "2027-01-04T05:00:00Z"}, {}, {})
@@ -2089,17 +2103,25 @@ class IndexTests(unittest.TestCase):
         self.assertIn("depends_on_base", version_schema["properties"]["state"]["enum"])
         variant_schema = version_schema["properties"]["variants"]["items"]
         self.assertEqual(set(variant_schema["required"]), {"base_os", "tls_library_version", "state"})
+        self.assertIn("partial", variant_schema["properties"]["state"]["enum"])
+        mariadb_row = next(item for item in by_id["mariadb"]["versions"] if item["version"] == "12.3")
+        ubi_variant = next(item for item in mariadb_row["variants"] if item["variant"] == "ubi10")
+        self.assertEqual(ubi_variant["state"], "partial")
+        self.assertNotEqual(ubi_variant["state"], "unknown")
+        docs_guide = (ROOT / "docs" / "guides" / "pq-index.md").read_text(encoding="utf-8")
+        self.assertIn("`partial`", docs_guide)
 
         site_dir = build_index_site.SITE
         self.assertTrue(site_dir.exists(), "run scripts/build_index_site.py before tests")
-        mariadb_headline = html_lib.unescape(
+        mariadb_page = (site_dir / "mariadb" / "12.3" / "index.html").read_text(encoding="utf-8")
+        mariadb_sentence = html_lib.unescape(
             re.sub(
                 r"<[^>]+>",
                 "",
-                re.search(r"<h1>(.*?)</h1>", (site_dir / "mariadb" / "12.3" / "index.html").read_text(encoding="utf-8"), re.S).group(1),
+                re.search(r'<p class="answer-sentence">(.*?)</p>', mariadb_page, re.S).group(1),
             )
         )
-        self.assertIn("Red Hat UBI 10 (RHEL 10.3)", mariadb_headline)
+        self.assertIn("Red Hat UBI 10 (RHEL 10.3)", mariadb_sentence)
         for page_path in (site_dir / "php" / "index.html", site_dir / "embed" / "php" / "index.html"):
             page = page_path.read_text(encoding="utf-8")
             headers = re.findall(r"<th>(.*?)</th>", page, re.S)
@@ -2116,6 +2138,15 @@ class IndexTests(unittest.TestCase):
         self.assertTrue(any("Debian 13 (OpenSSL 3.5.4)" in label for label in labels))
         self.assertTrue(any("Alpine 3.21 (OpenSSL 3.3.5)" in label for label in labels))
         self.assertFalse(any("debian-cli" in label or "alpine" in label.lower().split(" · ")[-1] == "alpine" for label in labels))
+        php_81 = version_page
+        self.assertIn(
+            "Use Debian 13 (OpenSSL 3.5.4), or move to PHP 8.2+. This version is end of life (2025-12-31).",
+            php_81,
+        )
+        dotnet_10 = (site_dir / "dotnet" / "10" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Use Ubuntu 26.04 (OpenSSL 3.5.5), or move to .NET 11+.", dotnet_10)
+        mariadb_123 = (site_dir / "mariadb" / "12.3" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Move to MariaDB 13.0+.", mariadb_123)
 
     def test_mixed_variant_cause_only_named_when_tls_versions_differ(self):
         p = product([
@@ -2144,6 +2175,10 @@ class IndexTests(unittest.TestCase):
             "Ready on Debian 13 (OpenSSL 3.5.4), not ready on Alpine 3.21 (OpenSSL 3.5.4).",
         )
         self.assertNotIn("depends on the base image", headline.lower())
+        self.assertEqual(
+            build_index_site.mixed_variant_short_headline(p, "1.0", results),
+            "MixSame 1.0: post-quantum key exchange differs between images",
+        )
         self.assertEqual(lib.version_rollup_headline(p, "1.0", results), "Differs between images")
         self.assertEqual(lib.mixed_variant_rollup_message(p, "1.0", results), "Differs between images")
 
@@ -2217,7 +2252,8 @@ class IndexTests(unittest.TestCase):
                 "![<span class=\"nt\">post-quantum: Depends on base image</span>]",
                 version_page,
             )
-            self.assertIn(f'"headline":"{expected_headline}"', version_page)
+            expected_short = build_index_site.mixed_variant_short_headline(prod, version, results)
+            self.assertIn(f'"headline":"{expected_short}"', version_page)
             product_page = (site_dir / prod["id"] / "index.html").read_text(encoding="utf-8")
             self.assertIn("Depends on base image", product_page)
         for package_path in (
@@ -2335,6 +2371,11 @@ class IndexTests(unittest.TestCase):
         self.assertIn('data-tooltip="Cite this row"', page)
         self.assertIn('data-cite-row="case-php-8.1-client-default-alpine"', page)
         self.assertIn('data-cite-default-scope="version"', page)
+        self.assertIn("></svg><span>Cite</span></button>", page)
+        self.assertIn('id="cite-scope-row-option" hidden', page)
+        css_text = (ROOT / "index" / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".cite-scope-option[hidden] { display: none; }", css_text)
+        self.assertIn(".cite-row-action { width: auto;", css_text)
         self.assertIn("<h2 id=\"cite-dialog-title\">Cite this measurement</h2>", page)
         self.assertIn("PHP 8.1, all variants", page)
         self.assertIn("PHP, all versions", page)

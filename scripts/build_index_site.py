@@ -1165,8 +1165,8 @@ def render_row_actions(product: dict[str, Any], case: dict[str, Any], *, has_res
         f'<td class="row-actions"><div class="row-actions-inner">'
         f'<button type="button" class="icon-action has-tooltip" data-tooltip="Copy link to this row" '
         f'title="Copy link to this row" aria-label="Copy link to this row" data-copy-row-link data-row-id="{esc(row_id)}">{link_icon}</button>'
-        f'<button type="button" class="icon-action has-tooltip" data-tooltip="Cite this row" '
-        f'title="Cite this row" aria-label="Cite this row" data-cite-open data-cite-row="{esc(row_id)}">{cite_icon}</button>'
+        f'<button type="button" class="icon-action cite-row-action has-tooltip" data-tooltip="Cite this row" '
+        f'title="Cite this row" aria-label="Cite this row" data-cite-open data-cite-row="{esc(row_id)}">{cite_icon}<span>Cite</span></button>'
         '</div></td>'
     )
 
@@ -2703,6 +2703,59 @@ def mixed_default_variant_headline(
     )
 
 
+def mixed_variant_short_headline(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> str | None:
+    if not lib.default_variants_disagree(product, version, results):
+        return None
+    cause = (
+        "depends on the base image"
+        if lib.mixed_variant_cause_is_tls(product, version, results)
+        else "differs between images"
+    )
+    return f"{product['name']} {version}: post-quantum key exchange {cause}"
+
+
+def mixed_make_ready_text(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+    eol_status: dict[str, Any],
+) -> str:
+    rows = lib.default_variant_results(product, version, results)
+    ready_displays = [
+        variant_display_with_tls(result, variant)
+        for variant, result in rows
+        if str(result.get("verdict") or "") == "ready"
+    ]
+    later_version = None
+    current_key = lib.version_sort_key(version)
+    for candidate in sorted(lib.product_versions(product), key=lib.version_sort_key):
+        if lib.version_sort_key(candidate) <= current_key:
+            continue
+        candidate_rows = lib.default_variant_results(product, candidate, results)
+        if candidate_rows and all(str(result.get("verdict") or "") == "ready" for _, result in candidate_rows):
+            later_version = candidate
+            break
+    pieces: list[str] = []
+    if ready_displays:
+        pieces.append(f"Use {' or '.join(ready_displays)}")
+    if later_version:
+        if ready_displays:
+            pieces.append(f"or move to {product['name']} {later_version}+")
+        else:
+            pieces.append(f"Move to {product['name']} {later_version}+")
+    if not pieces:
+        pieces.append("No measured base image is ready yet")
+    text = ", ".join(pieces) + "."
+    if eol_status.get("eol"):
+        date = str(eol_status.get("date") or "").strip()
+        text += f" This version is end of life{f' ({date})' if date else ''}."
+    return text
+
+
 def version_signature_summary_text(
     product: dict[str, Any],
     version: str,
@@ -3425,8 +3478,9 @@ def render_version(
     cases = lib.cases_for_version(product, version)
     exact = version_exact_labels(product, version, results)
     mixed_headline = mixed_default_variant_headline(product, version, results)
+    mixed_short = mixed_variant_short_headline(product, version, results)
     sentence = version_sentence(product, version, results)
-    headline_text = mixed_headline or f"Is {name} {version} post-quantum ready?"
+    headline_text = mixed_short or f"Is {name} {version} post-quantum ready?"
     version_results = [
         result for result in (results.get(lib.case_key(product, c)) for c in cases) if result
     ]
@@ -3530,7 +3584,7 @@ def render_version(
         + eol_badge_for(product, version, now)
         + "</div>",
         '<div class="page-title-row">'
-        f"<h1>{esc(headline_text if mixed_headline else f'Is {name} {latest_display} post-quantum ready?')}</h1>"
+        f"<h1>{esc(mixed_short if mixed_short else f'Is {name} {latest_display} post-quantum ready?')}</h1>"
         + cite_h1_button("version")
         + "</div>",
         f'<div class="answer-card"><p class="answer-sentence">{esc(sentence)}</p>'
@@ -3742,10 +3796,9 @@ def render_version(
             'A different signature scheme requires protocol or implementation support in the product; no configuration switch is claimed here.</div>'
         )
     elif mixed_headline:
-        cause_message = lib.mixed_variant_rollup_message(product, version, results)
         parts.append(
-            f'<div class="callout"><strong>{esc(cause_message)}.</strong> '
-            'See the measured rows above for which image is ready.</div>'
+            '<div class="callout"><strong>Make it ready from the measured rows:</strong> '
+            f'{esc(mixed_make_ready_text(product, version, results, eol_status))}</div>'
         )
     else:
         parts.append(render_make_ready(product, version, results))
@@ -3837,12 +3890,21 @@ def render_version(
         collapsible=True,
     ))
     description_text = (
-        f"{sentence} Scope: transaction signatures; the probe signs a test message with a throwaway key."
-        if signing_product
-        else f"{sentence} Scope: key exchange; presented signatures are measured separately."
+        f"{mixed_short}. Scope: transaction signatures; the probe signs a test message with a throwaway key."
+        if mixed_short and signing_product
+        else (
+            f"{mixed_short}. Scope: key exchange; presented signatures are measured separately."
+            if mixed_short
+            else (
+                f"{sentence} Scope: transaction signatures; the probe signs a test message with a throwaway key."
+                if signing_product
+                else f"{sentence} Scope: key exchange; presented signatures are measured separately."
+            )
+        )
     )
+    title_text = f"{mixed_short} | Post-Quantum Index" if mixed_short else headline_text
     return shell(
-        title=headline_text,
+        title=title_text,
         description=description_text,
         products=products,
         active=product["id"],
@@ -3864,7 +3926,7 @@ def render_version(
             "@type": "TechArticle",
             "@id": f"{site_base}{product['id']}/{version}/#article",
             "headline": headline_text,
-            "description": sentence,
+            "description": mixed_short if mixed_short else sentence,
             "dateModified": (last_tested.isoformat().replace("+00:00", "Z") if last_tested else ""),
             "inLanguage": "en",
             "author": {"@type": "Organization", "name": "HelloWorld PC", "url": "https://helloworldpc.com/"},
@@ -5123,7 +5185,7 @@ def embed_state_css() -> str:
         "th:first-child,td:first-child{text-align:left;font-family:ui-monospace,Menlo,monospace;font-size:12px}"
         ".cell{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;font-weight:800;text-decoration:none}"
         ".s-ready{background:#dcfce7;color:#166534}.s-config{background:#fef9c3;color:#854d0e}"
-        ".s-not_ready{background:#fee2e2;color:#991b1b}.s-unknown,.s-depends_on_base{background:#f3f4f6;color:#374151}"
+        ".s-not_ready{background:#fee2e2;color:#991b1b}.s-partial{background:#fef3c7;color:#92400e}.s-unknown,.s-depends_on_base{background:#f3f4f6;color:#374151}"
         ".meta{color:#6b7280;font-size:12px;margin:0 0 8px}"
         ".rollup{display:block;margin-top:2px;padding:1px 4px;border-radius:4px;font-size:10px;font-weight:600}"
         "</style>"
@@ -5131,9 +5193,9 @@ def embed_state_css() -> str:
 
 
 def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], base: str) -> str:
-    symbols = {"ready": "✓", "after_config": "◐", "not_ready": "✕", "unknown": "?", "depends_on_base": "~"}
+    symbols = {"ready": "✓", "after_config": "◐", "partial": "◑", "not_ready": "✕", "unknown": "?", "depends_on_base": "~"}
     labels = {"ready": "PQ ready by default", "after_config": "PQ ready after configuration",
-              "not_ready": "Not PQ ready", "unknown": "Unknown / untested",
+              "partial": "Partly PQ ready", "not_ready": "Not PQ ready", "unknown": "Unknown / untested",
               "depends_on_base": lib.HEADLINE_DEPENDS_ON_BASE_IMAGE}
     versions = data_product.get("versions") or []
     variants = []
@@ -5187,7 +5249,7 @@ def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], bas
         f'<span class="meta">{"usage-weighted share" if data_product.get("usage", {}).get("weighted") else "share of measured versions"}: {data_product.get("usage", {}).get("shares", {}).get("ready", 0)}% ready</span></p>'
         f'<table><thead><tr><th>Version</th>{header}</tr></thead><tbody>'
         + "".join(rows) + "</tbody></table>"
-        '<p class="meta">✓ ready · ◐ after configuration · ✕ not ready · ~ depends on base image · ? unknown · '
+        '<p class="meta">✓ ready · ◐ after configuration · ◑ partly ready · ✕ not ready · ~ depends on base image · ? unknown · '
         f'<a href="{esc(base)}" target="_blank" rel="noopener">Post-Quantum Index</a></p>'
         "</body></html>\n"
     )

@@ -23,7 +23,8 @@ The data is also available as `/data/v1/index.json`, on npm as
 
 Schema `postquantumindex.verdicts` version `1.1` adds the version state `depends_on_base` for measured
 versions whose default images disagree; each entry in `versions[].variants` carries `base_os`,
-`tls_library_version` and `state`. `unknown` is reserved for untested versions.
+`tls_library_version` and `state` (`ready`, `after_config`, `partial`, `not_ready` or `unknown`).
+`unknown` is reserved for untested versions.
 
 ```sh
 npm install postquantumindex-data
