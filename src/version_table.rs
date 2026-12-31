@@ -15,7 +15,6 @@ pub struct VersionRule {
     pub source_case_key: &'static str,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BaseImageMeasurement {
     pub product: &'static str,
@@ -672,6 +671,16 @@ pub const JAVA_ADVICE: &str = "JDK 25.0.5+ or 27+";
 pub const GO_ADVICE: &str = "Go 1.24+";
 pub const NODE_ADVICE: &str = "Node 22.20+ or 24+";
 pub const OPENSSL_ADVICE: &str = "OpenSSL 3.5+";
+pub const NODE_MIN_LINE: &str = "22";
+pub const NODE_MIN_LINE_NUM: u32 = 22;
+pub const NODE_RECOMMENDED_LINE: &str = "24";
+pub const NODE_RECOMMENDED_LINE_NUM: u32 = 24;
+pub const NODE_HIGH_ENGINE: &str = ">=24.0.0";
+pub const NODE_LOW_ENGINE: &str = ">=22.20.0";
+pub const NODE_RECOMMENDED_PIN: &str = ">=24";
+pub const NODE_NVMRC_PIN: &str = "24 (or 22.20)";
+pub const NODE_BLOCKED_RANGE: &str = "22.0 to 22.19";
+pub const GO_MIN_LINE: &str = "1.24";
 
 #[allow(dead_code)]
 pub fn for_case(key: &str) -> Option<&'static VersionRule> {

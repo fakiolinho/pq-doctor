@@ -830,22 +830,25 @@ fn node_line_is_ready(engine: &str) -> bool {
 }
 
 fn node_upgrade_advice(engine: Option<&str>) -> String {
-    let target = crate::version_table::NODE_ADVICE;
+    use crate::version_table::{
+        NODE_ADVICE as target, NODE_BLOCKED_RANGE, NODE_HIGH_ENGINE, NODE_LOW_ENGINE,
+        NODE_MIN_LINE_NUM, NODE_RECOMMENDED_LINE, NODE_RECOMMENDED_LINE_NUM, NODE_RECOMMENDED_PIN,
+    };
     match engine {
         None => format!(
-            "Upgrade and pin {target}: add \"engines\": {{\"node\": \">=24.0.0\"}} (or \">=22.20.0\") to package.json, or put 24 in .nvmrc."
+            "Upgrade and pin {target}: add \"engines\": {{\"node\": \"{NODE_HIGH_ENGINE}\"}} (or \"{NODE_LOW_ENGINE}\") to package.json, or put {NODE_RECOMMENDED_LINE} in .nvmrc."
         ),
         Some(v) if node_line_is_ready(v) => format!(
             "Node {v} targets a PQ-ready line; pin the exact patch and verify with `node -p process.versions.openssl`."
         ),
-        Some(v) if leading_version(v).is_some_and(|(maj, _)| maj == 22) => format!(
-            "Node {v} permits 22.0 to 22.19, which bundle OpenSSL without ML-KEM; pin >=22.20.0 or >=24."
+        Some(v) if leading_version(v).is_some_and(|(maj, _)| maj == NODE_MIN_LINE_NUM) => format!(
+            "Node {v} permits {NODE_BLOCKED_RANGE}, which bundle OpenSSL without ML-KEM; pin {NODE_LOW_ENGINE} or {NODE_RECOMMENDED_PIN}."
         ),
-        Some(v) if leading_version(v).is_some_and(|(maj, _)| maj == 23) => format!(
-            "Node 23 bundles OpenSSL without ML-KEM; move to 24 ({target})."
+        Some(v) if leading_version(v).is_some_and(|(maj, _)| maj > NODE_MIN_LINE_NUM && maj < NODE_RECOMMENDED_LINE_NUM) => format!(
+            "Node {v} bundles OpenSSL without ML-KEM; move to {NODE_RECOMMENDED_LINE} ({target})."
         ),
         Some(v) => format!(
-            "Node {v} is below a PQ-ready line; upgrade to {target} and pin >=24.0.0 or >=22.20.0."
+            "Node {v} is below a PQ-ready line; upgrade to {target} and pin {NODE_HIGH_ENGINE} or {NODE_LOW_ENGINE}."
         ),
     }
 }
@@ -4092,7 +4095,7 @@ fn node_pins_row(src: &Source) -> Option<Finding> {
         "Node/TypeScript code pins TLS below 1.3 or groups without ML-KEM, so those connections cannot negotiate hybrid ML-KEM.",
         vec![
             step("Remove the maxVersion / secureProtocol / ecdhCurve pin listed under the row, or include TLS 1.3 and X25519MLKEM768 explicitly."),
-            step("Upgrade the Node runtime to Node 24.x LTS (bundles OpenSSL 3.5+) or Node 22.20+ LTS."),
+            step(format!("Upgrade the Node runtime to {}.", crate::version_table::NODE_ADVICE)),
             step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
         ],
         "pq-doctor code . --fix",
@@ -4120,7 +4123,7 @@ fn go_pins_row(src: &Source) -> Option<Finding> {
         "Go code caps TLS below 1.3, pins classical curves or disables hybrid ML-KEM, so those connections cannot negotiate X25519MLKEM768.",
         vec![
             step("Remove the MaxVersion / CurvePreferences / tlsmlkem=0 / tlskyber=0 pin listed under the row, or include tls.VersionTLS13 and tls.X25519MLKEM768 explicitly."),
-            step("Build and deploy with Go 1.24+ (X25519MLKEM768 is enabled by default)."),
+            step(format!("Build and deploy with {} (X25519MLKEM768 is enabled by default).", crate::version_table::GO_ADVICE)),
             step("Re-run `pq-doctor code` and `pq-doctor scan` on the runtime."),
         ],
         "pq-doctor code . --fix",
@@ -4193,12 +4196,20 @@ fn node_runtime_row(node: &NodeInfo, src: &Source) -> Option<Finding> {
             "Pin the exact Node patch in package.json engines.node and .nvmrc; verify with `node -p process.versions.openssl`.",
         )),
         Some(_) => node_steps.push(step(format!(
-            "Upgrade to {}, and pin it: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20). For containers rebuild on node:24-alpine or node:24-bookworm-slim with a pinned digest.",
-            crate::version_table::NODE_ADVICE
+            "Upgrade to {}, and pin it: package.json engines.node {} (or {}) and .nvmrc {}. For containers rebuild on node:{}-alpine or node:{}-bookworm-slim with a pinned digest.",
+            crate::version_table::NODE_ADVICE,
+            crate::version_table::NODE_HIGH_ENGINE,
+            crate::version_table::NODE_LOW_ENGINE,
+            crate::version_table::NODE_NVMRC_PIN,
+            crate::version_table::NODE_RECOMMENDED_LINE,
+            crate::version_table::NODE_RECOMMENDED_LINE,
         ))),
         None => node_steps.push(step(format!(
-            "Pin {}: package.json engines.node >=24.0.0 (or >=22.20.0) and .nvmrc 24 (or 22.20).",
-            crate::version_table::NODE_ADVICE
+            "Pin {}: package.json engines.node {} (or {}) and .nvmrc {}.",
+            crate::version_table::NODE_ADVICE,
+            crate::version_table::NODE_HIGH_ENGINE,
+            crate::version_table::NODE_LOW_ENGINE,
+            crate::version_table::NODE_NVMRC_PIN,
         ))),
     }
     node_steps.push(step(
@@ -4241,17 +4252,19 @@ fn go_runtime_row(go: &GoInfo, src: &Source) -> Option<Finding> {
     } else {
         "TLS protocol/group pins were also found in code (see Go TLS configuration). "
     };
+    let go_advice = crate::version_table::GO_ADVICE;
+    let go_min = crate::version_table::GO_MIN_LINE;
     let detail = format!(
-        "{stack}; {http}. Go's crypto/tls decides outbound TLS; Go 1.24+ enables X25519MLKEM768 by default (set `go 1.24` in go.mod and build with Go 1.24+). {pins}run pq-doctor scan on the deployed runtime and probe the upstream endpoint."
+        "{stack}; {http}. Go's crypto/tls decides outbound TLS; {go_advice} enables X25519MLKEM768 by default (set `go {go_min}` in go.mod and build with {go_advice}). {pins}run pq-doctor scan on the deployed runtime and probe the upstream endpoint."
     );
     let fix = remedy(
         "Go's crypto/tls decides outbound TLS; source code cannot prove the deployed build's negotiated group.",
         vec![
             code(
-                "Check the Go toolchain used to build the deployed binary (Go 1.24+ enables X25519MLKEM768 by default):",
+                format!("Check the Go toolchain used to build the deployed binary ({go_advice} enables X25519MLKEM768 by default):"),
                 "go version",
             ),
-            step("Upgrade builds to Go 1.24+ (go.mod `go 1.24` or newer) and remove any MaxVersion / CurvePreferences / tlsmlkem=0 pin listed under the row."),
+            step(format!("Upgrade builds to {go_advice} (go.mod `go {go_min}` or newer) and remove any MaxVersion / CurvePreferences / tlsmlkem=0 pin listed under the row.")),
             step("Run `pq-doctor scan` on the deployed runtime and probe the upstream endpoint."),
         ],
         "pq-doctor scan   # Go outbound; pq-doctor probe <upstream>",
@@ -5551,7 +5564,10 @@ pub fn scan_with_index(root: &Path, index: Option<&crate::code_deploy::Index>) -
                     Some(source) => format!("Node: {v} ({source})"),
                     None => format!("Node: {v}"),
                 },
-                None => "Node: not declared (pin 24.x or 22.20+)".to_string(),
+                None => format!(
+                    "Node: not declared (pin {})",
+                    crate::version_table::NODE_ADVICE
+                ),
             });
         }
         if has_go {

@@ -660,6 +660,23 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(rules, [])
         self.assertEqual(len(base), 2)
 
+    def test_version_matrix_links_every_threshold_and_resolves_php_81(self):
+        import re
+
+        text = (ROOT / "docs" / "reference" / "version-matrix.md").read_text(encoding="utf-8")
+        lines = [line for line in text.splitlines() if line.startswith("| **")]
+        self.assertGreater(len(lines), 20)
+        for line in lines:
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            self.assertIn(len(cells), (3, 5), line)
+            # Languages table: Technology | decides | threshold | why | check.
+            # Library/platform tables: Technology | threshold | conditions.
+            threshold = cells[2] if len(cells) == 5 else cells[1]
+            self.assertRegex(threshold, r"\]\(https?://", line)
+        php_line = next(line for line in lines if line.startswith("| **PHP / Laravel**"))
+        self.assertIn("PHP 8.1 is not a version threshold", php_line)
+        self.assertIn("postquantumindex.org/php/8.1/", php_line)
+
     def test_workflow_versions_have_matching_tags(self):
         import subprocess, sys
         r = subprocess.run([sys.executable, str(lib.ROOT / "scripts/check_workflow_versions.py")], capture_output=True, text=True)

@@ -529,17 +529,20 @@ pub(crate) fn assess_image(image: &str, build_stage: bool) -> Assessment {
             }
         }
     } else if repo == "node" || name == "node" {
+        let target = crate::version_table::NODE_ADVICE;
         let note = match channel_version(&tag) {
-            Some((major, Some(minor))) if major >= 24 || (major == 22 && minor >= 20) => {
+            Some((major, Some(minor)))
+                if crate::version_table::evaluate_version("node", &format!("{major}.{minor}")).unwrap_or(false) =>
+            {
                 format!(
                     "Node {major}.{minor} bundles OpenSSL 3.5+ (ML-KEM capable); verify with pq-doctor image/scan ({image})"
                 )
             }
             Some((major, Some(minor))) => format!(
-                "Node {major}.{minor} may bundle OpenSSL before 3.5 (Node 22.20+ or 24+ needed for ML-KEM) ({image})"
+                "Node {major}.{minor} may bundle OpenSSL before 3.5 ({target} needed for ML-KEM) ({image})"
             ),
             _ => format!(
-                "Node image {image} bundles its own OpenSSL; exact patch decides (Node 22.20+ / 24+ have OpenSSL 3.5+); pin an exact version or digest ({image})"
+                "Node image {image} bundles its own OpenSSL; exact patch decides ({target} has OpenSSL 3.5+); pin an exact version or digest ({image})"
             ),
         };
         Assessment {

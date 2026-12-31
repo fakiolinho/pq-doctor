@@ -1426,19 +1426,24 @@ fn android_release(sdk: i64) -> String {
 }
 
 fn go_row(v: &str, file: &str) -> Finding {
-    let mm = ver(v);
     let layer = format!("Go {v} (in {})", file.rsplit('/').next().unwrap_or(file));
-    let f = if mm.as_slice() >= [1, 24].as_slice() {
+    let f = if crate::version_table::evaluate_version("go", v).unwrap_or(false) {
         Finding::new(
             layer,
             Status::Pq,
-            format!("built with go{v}: crypto/tls offers X25519MLKEM768 by default from Go 1.24"),
+            format!(
+                "built with go{v}: crypto/tls offers X25519MLKEM768 by default from {}",
+                crate::version_table::GO_ADVICE
+            ),
         )
     } else {
         Finding::new(
             layer,
             Status::NotPq,
-            format!("built with go{v}: no ML-KEM before Go 1.24"),
+            format!(
+                "built with go{v}: no ML-KEM before Go {}",
+                crate::version_table::GO_MIN_LINE
+            ),
         )
     };
     f.with_items(vec![Item {

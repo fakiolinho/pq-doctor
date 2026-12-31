@@ -724,7 +724,8 @@ fn go_clis(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
             }
             let (maj, min) = go_version(&bytes)?;
             let layer = format!("{name} (Go CLI)");
-            if mlkem_off && (maj, min) >= (1, 24) {
+            let go_ready = crate::version_table::evaluate_version("go", &format!("{maj}.{min}")).unwrap_or(false);
+            if mlkem_off && go_ready {
                 return Some(
                     Finding::new(
                         layer,
@@ -735,7 +736,7 @@ fn go_clis(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
                 );
             }
             if *name == "gh" {
-                if let Some(row) = gh_finding((maj, min) >= (1, 24), (maj, min), offline, timeout) {
+                if let Some(row) = gh_finding(go_ready, (maj, min), offline, timeout) {
                     return Some(row);
                 }
             }
@@ -747,7 +748,7 @@ fn go_clis(offline: bool, timeout: std::time::Duration) -> Vec<Finding> {
 /// The row for a Go binary from its toolchain version: crypto/tls offers
 /// X25519MLKEM768 by default from Go 1.24. Also `pq-doctor image`'s rows.
 pub fn go_finding(layer: String, (maj, min): (u32, u32)) -> Finding {
-    if (maj, min) >= (1, 24) {
+    if crate::version_table::evaluate_version("go", &format!("{maj}.{min}")).unwrap_or(false) {
         Finding::new(
             layer,
             Status::Pq,
@@ -757,7 +758,10 @@ pub fn go_finding(layer: String, (maj, min): (u32, u32)) -> Finding {
         Finding::new(
             layer,
             Status::NotPq,
-            format!("built with go{maj}.{min}: no ML-KEM before Go 1.24"),
+            format!(
+                "built with go{maj}.{min}: no ML-KEM before Go {}",
+                crate::version_table::GO_MIN_LINE
+            ),
         )
     }
     .with_check("go-cli")

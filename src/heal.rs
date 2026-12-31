@@ -267,9 +267,10 @@ impl Os {
             Os::Windows => step(
                 "Windows has no system OpenSSL: each program ships its own. Update the program to a release built with OpenSSL 3.5+ (Windows' own TLS, Schannel, has a row of its own).",
             ),
-            Os::Remote => step(
-                "Upgrade the server's TLS library: OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), Go 1.24+, JDK 25.0.5+ or 27+, or rustls with aws-lc-rs.",
-            ),
+            Os::Remote => step(format!(
+                "Upgrade the server's TLS library: OpenSSL 3.5+ (e.g. Ubuntu 26.04, Debian 13, RHEL 10), {}, JDK 25.0.5+ or 27+, or rustls with aws-lc-rs.",
+                crate::version_table::GO_ADVICE
+            )),
             other => step(format!(
                 "Upgrade {} to a release that ships OpenSSL 3.5 or newer. Check what it has with `openssl version`.",
                 match other {
@@ -391,8 +392,15 @@ fn mac_homebrew_tools() -> Step {
 
 fn node_lts_step() -> Step {
     code(
-        "Install a current Node.js LTS (22.20+ bundles OpenSSL 3.5; with nvm, or from nodejs.org or NodeSource) and make it the default:",
-        "nvm install 22 && nvm alias default 22",
+        format!(
+            "Install a current Node.js LTS ({} bundles OpenSSL 3.5; with nvm, or from nodejs.org or NodeSource) and make it the default:",
+            crate::version_table::NODE_ADVICE
+        ),
+        format!(
+            "nvm install {} && nvm alias default {}",
+            crate::version_table::NODE_MIN_LINE,
+            crate::version_table::NODE_MIN_LINE
+        ),
     )
 }
 
@@ -824,10 +832,10 @@ pub fn remedy(f: &Finding, os: &Os) -> Option<Remedy> {
         "go-cli" => {
             let tool = f.layer.split_whitespace().next().unwrap_or("the tool");
             Remedy {
-                summary: format!("{tool} was built with a Go release before 1.24, which has no ML-KEM."),
+                summary: format!("{tool} was built with a Go release before {}, which has no ML-KEM.", crate::version_table::GO_MIN_LINE),
                 steps: vec![
                     code("Update it (whichever way you installed it):", format!("brew upgrade {tool}   # or your package manager, or the latest release binary")),
-                    step("Any release built with Go 1.24 or newer offers X25519MLKEM768 by default."),
+                    step(format!("Any release built with {} offers X25519MLKEM768 by default.", crate::version_table::GO_ADVICE)),
                 ],
                 verify: Some("pq-doctor scan   # the Go CLI rows".into()),
             }
@@ -1296,7 +1304,7 @@ fn tls_remedy(f: &Finding, os: &Os, check: &str) -> Remedy {
             "ingress-nginx: set the groups in the controller ConfigMap (and use a controller image built on OpenSSL 3.5+):",
             format!("data:\n  ssl-ecdh-curve: \"{PQ_GROUPS}\""),
         ));
-        steps.push(step("Other controllers: Traefik is Go (PQ with Go 1.24+ builds). Envoy Gateway and Istio gateways: `ecdhCurves`. Cloud load balancers: pick a TLS policy with ML-KEM (e.g. AWS ELB PQ policies)."));
+        steps.push(step(format!("Other controllers: Traefik is Go (PQ with {} builds). Envoy Gateway and Istio gateways: `ecdhCurves`. Cloud load balancers: pick a TLS policy with ML-KEM (e.g. AWS ELB PQ policies).", crate::version_table::GO_ADVICE)));
     } else if check == "https-local" {
         let who = match os {
             Os::Mac => "sudo lsof -nP -iTCP:443 -sTCP:LISTEN",
@@ -1400,7 +1408,7 @@ fn pcap_remedy(f: &Finding, os: &Os) -> Remedy {
         } else {
             steps.push(step("The client side: the device offered only classical groups, so no server could have made this connection post-quantum. Update the device's OS and the app that made the connection. Chrome, Edge and other Chromium browsers 131+, Firefox 132+, and Apple's system networking (Safari and most iOS/macOS apps) from iOS/macOS 26 offer X25519MLKEM768; older OS versions and apps that bring their own TLS library often don't."));
             steps.push(step("Smart TVs, IoT devices, consoles and payment terminals: install the latest firmware, capture again, and if it still offers only classical groups, ask the vendor for their post-quantum TLS timeline."));
-            steps.push(step("If the client is your own software: upgrade its TLS stack (OpenSSL 3.5+, Go 1.24+, JDK 25.0.5+ or 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC) and remove pinned group lists."));
+            steps.push(step(format!("If the client is your own software: upgrade its TLS stack (OpenSSL 3.5+, {}, JDK 25.0.5+ or 27+, rustls with aws-lc-rs, or a current BoringSSL/AWS-LC) and remove pinned group lists.", crate::version_table::GO_ADVICE)));
         }
         verify.push("sudo tcpdump -i <interface> -w after.pcap 'tcp port 443 or tcp port 22 or udp port 443'\npq-doctor pcap after.pcap".into());
     }
@@ -1469,8 +1477,11 @@ fn app_remedy(f: &Finding) -> Remedy {
         )
     } else if l.starts_with("Go ") {
         (
-            "This Go code was built with a Go release before 1.24, which has no ML-KEM.".into(),
-            vec![code("Rebuild with Go 1.24 or newer:", "go install golang.org/x/mobile/cmd/gomobile@latest\ngomobile bind -target=android ./...   # with Go 1.24+ on PATH")],
+            format!("This Go code was built with a Go release before {}, which has no ML-KEM.", crate::version_table::GO_MIN_LINE),
+            vec![code(
+                format!("Rebuild with {}:", crate::version_table::GO_ADVICE),
+                format!("go install golang.org/x/mobile/cmd/gomobile@latest\ngomobile bind -target=android ./...   # with {} on PATH", crate::version_table::GO_ADVICE)
+            )],
         )
     } else if l.contains("system TLS") {
         (
@@ -1715,11 +1726,11 @@ fn services_remedy(f: &Finding, os: &Os) -> Remedy {
         let who = names.join(", ");
         match *kind {
             "go-godebug" => steps.push(code(
-                format!("{who}: a GODEBUG setting turns ML-KEM off. Remove `tlsmlkem=0` from the service's environment (systemd unit, container env), or, if it comes from the build (go.mod says `go 1.23` or older), raise the `go` line to 1.24+ or add `//go:debug tlsmlkem=1` to the main package, and rebuild:"),
+                format!("{who}: a GODEBUG setting turns ML-KEM off. Remove `tlsmlkem=0` from the service's environment (systemd unit, container env), or, if it comes from the build (go.mod says an older line), raise the `go` line to {} or add `//go:debug tlsmlkem=1` to the main package, and rebuild:", crate::version_table::GO_MIN_LINE),
                 "go version -m <binary> | grep -i godebug",
             )),
             "go" => steps.push(code(
-                format!("{who}: built with a Go release before 1.24, which has no ML-KEM. Upgrade to a release built with Go 1.24+ (or rebuild your own service with Go 1.24+), then restart it. Check a binary with:"),
+                format!("{who}: built with a Go release before {}, which has no ML-KEM. Upgrade to a release built with {} (or rebuild your own service with {}), then restart it. Check a binary with:", crate::version_table::GO_MIN_LINE, crate::version_table::GO_ADVICE, crate::version_table::GO_ADVICE),
                 "go version <binary>",
             )),
             "rustls-ring" => steps.push(code(
@@ -1968,6 +1979,35 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
         "tls-port 6380\nport 0\ntls-cert-file {etc}/redis/tls/redis.crt\ntls-key-file {etc}/redis/tls/redis.key\ntls-ca-cert-file {etc}/redis/tls/ca.crt\ntls-protocols \"TLSv1.3\"",
         etc = etc_dir(os)
     );
+    let kibana_how = format!(
+        "Kibana: in kibana.yml ({} makes it PQ by default):",
+        crate::version_table::NODE_ADVICE
+    );
+    let grafana_how = format!(
+        "Grafana: in grafana.ini ({} builds are PQ by default):",
+        crate::version_table::GO_ADVICE
+    );
+    let otlp_how = format!(
+        "OpenTelemetry Collector: add TLS to the OTLP receiver ({} builds are PQ by default):",
+        crate::version_table::GO_ADVICE
+    );
+    let etcd_how = format!(
+        "etcd: serve clients over TLS ({} builds are PQ by default):",
+        crate::version_table::GO_ADVICE
+    );
+    let consul_how = format!(
+        "Consul: turn on the HTTPS port (it's off by default) with TLS for the HTTPS interface ({} builds are PQ by default):",
+        crate::version_table::GO_ADVICE
+    );
+    let weaviate_how = format!(
+        "Weaviate: put a TLS reverse proxy with OpenSSL 3.5+ (or a {} proxy) in front of the REST port. For gRPC, Weaviate's own TLS (`GRPC_CERT_FILE`, `GRPC_KEY_FILE`) uses Go's defaults, which are PQ in {} builds.",
+        crate::version_table::GO_ADVICE,
+        crate::version_table::GO_ADVICE
+    );
+    let milvus_how = format!(
+        "Milvus: enable TLS in milvus.yaml ({} builds are PQ by default):",
+        crate::version_table::GO_ADVICE
+    );
     let (how, cfg) = match name {
         "redis" => (redis_how.as_str(), redis_cfg.as_str()),
         "mongodb" => (
@@ -1979,15 +2019,15 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "xpack.security.http.ssl.enabled: true\nxpack.security.http.ssl.keystore.path: certs/http.p12",
         ),
         "kibana" => (
-            "Kibana: in kibana.yml (Node 22.20+ makes it PQ by default):",
+            kibana_how.as_str(),
             "server.ssl.enabled: true\nserver.ssl.certificate: /etc/kibana/tls/kibana.crt\nserver.ssl.key: /etc/kibana/tls/kibana.key",
         ),
         "grafana" => (
-            "Grafana: in grafana.ini (Go 1.24+ builds are PQ by default):",
+            grafana_how.as_str(),
             "[server]\nprotocol = https\ncert_file = /etc/grafana/tls/grafana.crt\ncert_key = /etc/grafana/tls/grafana.key",
         ),
         "otlp" => (
-            "OpenTelemetry Collector: add TLS to the OTLP receiver (Go 1.24+ builds are PQ by default):",
+            otlp_how.as_str(),
             "receivers:\n  otlp:\n    protocols:\n      grpc:\n        tls:\n          cert_file: /etc/otel/tls/server.crt\n          key_file: /etc/otel/tls/server.key",
         ),
         "kafka" => (
@@ -2027,11 +2067,11 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "listener 8883\ncertfile /etc/mosquitto/tls/server.crt\nkeyfile /etc/mosquitto/tls/server.key\ntls_version tlsv1.3",
         ),
         "etcd" => (
-            "etcd: serve clients over TLS (Go 1.24+ builds are PQ by default):",
+            etcd_how.as_str(),
             "etcd --listen-client-urls https://0.0.0.0:2379 --advertise-client-urls https://etcd.example.com:2379 \\\n  --cert-file /etc/etcd/tls/server.crt --key-file /etc/etcd/tls/server.key",
         ),
         "consul" => (
-            "Consul: turn on the HTTPS port (it's off by default) with TLS for the HTTPS interface (Go 1.24+ builds are PQ by default):",
+            consul_how.as_str(),
             "ports { https = 8501 }\ntls {\n  https {\n    cert_file = \"/etc/consul.d/tls/server.pem\"\n    key_file  = \"/etc/consul.d/tls/server-key.pem\"\n  }\n}",
         ),
         "vault" => (
@@ -2046,12 +2086,9 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
             "Qdrant: put a TLS reverse proxy with OpenSSL 3.5+ in front. Its built-in TLS (`service.enable_tls`) uses rustls with the ring provider, which has no ML-KEM.",
             "",
         ),
-        "weaviate" => (
-            "Weaviate: put a TLS reverse proxy with OpenSSL 3.5+ (or a Go 1.24+ proxy) in front of the REST port. For gRPC, Weaviate's own TLS (`GRPC_CERT_FILE`, `GRPC_KEY_FILE`) uses Go's defaults, which are PQ in Go 1.24+ builds.",
-            "",
-        ),
+        "weaviate" => (weaviate_how.as_str(), ""),
         "milvus" => (
-            "Milvus: enable TLS in milvus.yaml (Go 1.24+ builds are PQ by default):",
+            milvus_how.as_str(),
             "common:\n  security:\n    tlsMode: 1\ntls:\n  serverPemPath: /milvus/tls/server.pem\n  serverKeyPath: /milvus/tls/server.key",
         ),
         "chroma" => (
@@ -2101,15 +2138,17 @@ fn maybe_tls_remedy(f: &Finding, os: &Os, name: &str) -> Remedy {
 /// For a service whose TLS works but is classical: what decides its key
 /// exchange. Only facts checked in each project's docs or source.
 fn service_stack(name: &str) -> Option<Step> {
-    let go = "It's written in Go: builds with Go 1.24+ offer X25519MLKEM768 by default when nothing sets the curve list. Upgrade to a release built with Go 1.24+ (`<binary> version` usually prints the Go version).";
+    let go = format!("It's written in Go: builds with {} offer X25519MLKEM768 by default when nothing sets the curve list. Upgrade to a release built with {} (`<binary> version` usually prints the Go version).", crate::version_table::GO_ADVICE, crate::version_table::GO_ADVICE);
     let jvm = "Its TLS is Java's (JSSE): run it on JDK 25.0.5+ or 27+ (X25519MLKEM768 on by default), and make sure `jdk.tls.namedGroups` doesn't override the list.";
     let otp = "Its TLS is Erlang/OTP `ssl`: OTP 28.3+ supports X25519MLKEM768 and OTP 29+ prefers it by default. Upgrade Erlang (and the product release that bundles it).";
-    let ring = "Its built-in TLS uses rustls with the ring crypto provider, which has no ML-KEM, so no setting makes it PQ. Terminate TLS in a reverse proxy that is (nginx on OpenSSL 3.5+, or a Go 1.24+ proxy).";
+    let ring = format!("Its built-in TLS uses rustls with the ring crypto provider, which has no ML-KEM, so no setting makes it PQ. Terminate TLS in a reverse proxy that is (nginx on OpenSSL 3.5+, or a {} proxy).", crate::version_table::GO_ADVICE);
+    let consul = format!("Consul is Go: {} builds offer X25519MLKEM768 by default. Upgrade Consul, and remove any explicit curve list from its TLS settings (Consul only sets curves when configured to).", crate::version_table::GO_ADVICE);
+    let weaviate = format!("Weaviate's gRPC TLS uses Go's defaults (PQ in {} builds). Its built-in REST TLS pins P-256, so put a PQ TLS proxy in front of the REST port.", crate::version_table::GO_ADVICE);
     Some(step(match name {
-        "etcd" | "milvus" => go,
-        "consul" => "Consul is Go: Go 1.24+ builds offer X25519MLKEM768 by default. Upgrade Consul, and remove any explicit curve list from its TLS settings (Consul only sets curves when configured to).",
+        "etcd" | "milvus" => go.as_str(),
+        "consul" => consul.as_str(),
         "vault" => "Vault 1.19.4+ and 1.20+ use the hybrid X25519MLKEM768 for TLS 1.3 when the client offers it. Upgrade Vault.",
-        "weaviate" => "Weaviate's gRPC TLS uses Go's defaults (PQ in Go 1.24+ builds). Its built-in REST TLS pins P-256, so put a PQ TLS proxy in front of the REST port.",
+        "weaviate" => weaviate.as_str(),
         "kafka" => "Kafka brokers use Java's TLS (JSSE) unless configured otherwise: run them on JDK 25.0.5+ or 27+ (X25519MLKEM768 on by default), keep `ssl.enabled.protocols` including TLSv1.3, and check that `jdk.tls.namedGroups` isn't set. librdkafka clients need OpenSSL 3.5+.",
         "cassandra" | "neo4j" | "elasticsearch" => jvm,
         "rabbitmq" => "RabbitMQ's TLS is Erlang/OTP `ssl`: OTP 28.3+ supports X25519MLKEM768 and OTP 29+ prefers it by default. Upgrade Erlang, and if `ssl_options.supported_groups` is set (RabbitMQ 4.3.7+), include x25519mlkem768.",
@@ -2118,7 +2157,7 @@ fn service_stack(name: &str) -> Option<Step> {
         "memcached" => "Memcached's TLS uses OpenSSL and sets no groups of its own: run a build linked to OpenSSL 3.5+.",
         "oracle" => "Oracle's TLS comes with the database release, not the OS. Check Oracle's documentation for your release for ML-KEM in TLS, and ask Oracle support for its timeline.",
         "clickhouse" => "ClickHouse's TLS setup (Poco) sets a single ECDH curve, prime256v1 unless `ecdhCurve` says otherwise, which replaces OpenSSL's group list: it stays classical even on OpenSSL 3.5. Terminate TLS in a PQ proxy for now.",
-        "qdrant" | "meilisearch" => ring,
+        "qdrant" | "meilisearch" => ring.as_str(),
         "typesense" => "Typesense's built-in TLS uses the OpenSSL it bundles (3.0 in recent releases, with no ML-KEM). Terminate TLS in a PQ proxy.",
         _ => return None,
     }))
@@ -2175,9 +2214,9 @@ fn nats_remedy(f: &Finding) -> Remedy {
     Remedy {
         summary: "NATS negotiates only classical key exchange.".into(),
         steps: vec![
-            step("nats-server sets its own curve list. Up to 2.11 it is X25519, P-256, P-384, P-521 only, so even a Go 1.24+ build stays classical. From 2.12 the list starts with X25519MLKEM768. Upgrade to nats-server 2.12+."),
+            step(format!("nats-server sets its own curve list. Up to 2.11 it is X25519, P-256, P-384, P-521 only, so even a {} build stays classical. From 2.12 the list starts with X25519MLKEM768. Upgrade to nats-server 2.12+.", crate::version_table::GO_ADVICE)),
             step("If the tls block sets `curve_preferences`, add X25519MLKEM768 or remove the line."),
-            step("Clients: Go clients built with Go 1.24+ offer it; other clients follow their runtime's TLS library."),
+            step(format!("Clients: Go clients built with {} offer it; other clients follow their runtime's TLS library.", crate::version_table::GO_ADVICE)),
         ],
         verify,
     }
@@ -2201,8 +2240,8 @@ fn cockroach_remedy(f: &Finding) -> Remedy {
     Remedy {
         summary: "CockroachDB negotiates only classical key exchange.".into(),
         steps: vec![
-            step("CockroachDB is Go and doesn't set a curve list, so Go's defaults apply: releases built with Go 1.24+ offer X25519MLKEM768. Upgrade CockroachDB (`cockroach version` shows the Go version it was built with)."),
-            step("Clients connect with PostgreSQL drivers: libpq-based ones need OpenSSL 3.5+, the pgx Go driver needs Go 1.24+, JDBC needs JDK 25.0.5+ or 27+."),
+            step(format!("CockroachDB is Go and doesn't set a curve list, so Go's defaults apply: releases built with {} offer X25519MLKEM768. Upgrade CockroachDB (`cockroach version` shows the Go version it was built with).", crate::version_table::GO_ADVICE)),
+            step(format!("Clients connect with PostgreSQL drivers: libpq-based ones need OpenSSL 3.5+, the pgx Go driver needs {}, JDBC needs JDK 25.0.5+ or 27+.", crate::version_table::GO_ADVICE)),
         ],
         verify,
     }
@@ -2832,8 +2871,12 @@ fn found_clause(f: &Finding) -> String {
     }
     if f.check == "code-node-runtime" {
         let stack = f.detail.split(';').next().unwrap_or("").trim();
-        if f.detail.contains("permits 22.0 to 22.19") {
-            return format!("{stack} permits 22.0 to 22.19, which bundle OpenSSL without ML-KEM");
+        let blocked = format!("permits {}", crate::version_table::NODE_BLOCKED_RANGE);
+        if f.detail.contains(&blocked) {
+            return format!(
+                "{stack} permits {}, which bundle OpenSSL without ML-KEM",
+                crate::version_table::NODE_BLOCKED_RANGE
+            );
         }
         if f.detail.contains("targets a PQ-ready line") {
             return format!("{stack} targets a PQ-ready line");
