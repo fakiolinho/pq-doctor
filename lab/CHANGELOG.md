@@ -28,7 +28,8 @@ entry here, never silent.
   Post-Quantum Index mark/favicon, sponsor links/card, full footer and
   responsive mobile layout; `/assets/mark.svg` and
   `/assets/hammer-control.svg` are served on the base hostname. The API docs
-  page carries the same branding, sponsor link and footer.
+  page carries the same branding, sponsor link and footer. Hostname command
+  blocks have Copy buttons and lightweight shell syntax highlighting.
 
 - First public endpoint set: `lab`, `hello`, `pq-only`, `classical`, `mldsa44`,
   `mldsa65`, `mldsa87` and `mixed` under `lab.postquantumindex.org`.

@@ -1,7 +1,5 @@
 (function () {
   "use strict";
-  var target = document.getElementById("handshake-result");
-  if (!target) return;
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -13,6 +11,92 @@
   function label(status) {
     return status === "pass" ? "pass" : status === "fail" ? "fail" : String(status || "unknown");
   }
+
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function highlightShell(text) {
+    var source = String(text || "");
+    var token = /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|(--?[A-Za-z0-9][A-Za-z0-9_-]*)|(https?:\/\/[^\s'"]+)|(\b(?:curl|printf|openssl|pq-doctor|s_client|probe)\b)|([|])|((?:\/|(?:[A-Za-z0-9._-]+\/)+)[A-Za-z0-9._-]+)|(\b\d+(?:\.\d+)?\b)/g;
+    var out = "";
+    var last = 0;
+    var match;
+    while ((match = token.exec(source)) !== null) {
+      out += escapeHtml(source.slice(last, match.index));
+      var value = match[0];
+      var cls;
+      if (match[1]) cls = "tok-string";
+      else if (match[2]) cls = "tok-flag";
+      else if (match[3]) cls = "tok-url";
+      else if (match[4]) cls = (value === "s_client" || value === "probe") ? "tok-sub" : "tok-cmd";
+      else if (match[5]) cls = "tok-op";
+      else if (match[6]) cls = "tok-path";
+      else cls = "tok-num";
+      out += '<span class="' + cls + '">' + escapeHtml(value) + "</span>";
+      last = token.lastIndex;
+    }
+    out += escapeHtml(source.slice(last));
+    return out;
+  }
+
+  function copyCommand(text, button) {
+    function done() {
+      if (button._copyTimer) window.clearTimeout(button._copyTimer);
+      button.textContent = "Copied";
+      button.classList.add("copied");
+      button._copyTimer = window.setTimeout(function () {
+        button.textContent = "Copy";
+        button.classList.remove("copied");
+      }, 1600);
+    }
+
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        if (document.execCommand("copy")) done();
+      } catch (e) {}
+      document.body.removeChild(area);
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function enhanceCommandBlocks() {
+    Array.prototype.forEach.call(document.querySelectorAll(".cmd-block"), function (block) {
+      var code = block.querySelector("pre code");
+      if (!code || code.getAttribute("data-highlighted") === "1") return;
+      var source = code.textContent || "";
+      code.innerHTML = highlightShell(source);
+      code.setAttribute("data-highlighted", "1");
+      var button = block.querySelector(".copy-btn");
+      if (button && button.getAttribute("data-bound") !== "1") {
+        button.setAttribute("data-bound", "1");
+        button.addEventListener("click", function () {
+          copyCommand(source, button);
+        });
+      }
+    });
+  }
+
+  enhanceCommandBlocks();
+
+  var target = document.getElementById("handshake-result");
+  if (!target) return;
 
   fetch("/hello.json", { cache: "no-store", headers: { Accept: "application/json" } })
     .then(function (res) {

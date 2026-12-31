@@ -170,6 +170,9 @@ def main() -> int:
             assert "Hammer Control" in base_text
             assert "https://hammercontrol.com/?utm_source=pq-index" in base_text
             assert "handshake-result" in base_text
+            assert 'class="copy-btn"' in base_text
+            assert 'class="language-shell"' in base_text
+            assert 'aria-label="Copy curl command"' in base_text
             st, h, svg = openssl_request(port, "lab.postquantumindex.org", pub, "/assets/mark.svg")
             assert st == 200 and svg.startswith(b"<svg") and "image/svg+xml" in h.get("content-type", "")
             st, h, svg = openssl_request(port, "lab.postquantumindex.org", pub, "/assets/hammer-control.svg")
@@ -179,6 +182,13 @@ def main() -> int:
             css_text = css_body.decode("utf-8")
             assert "@media (max-width: 720px)" in css_text
             assert ".sponsor-card" in css_text and ".footer-grid" in css_text
+            assert ".copy-btn" in css_text and ".tok-cmd" in css_text
+            st, h, js_body = openssl_request(port, "lab.postquantumindex.org", pub, "/assets/landing.js")
+            assert st == 200 and "javascript" in h.get("content-type", "")
+            js_text = js_body.decode("utf-8")
+            assert "function highlightShell" in js_text
+            assert "function copyCommand" in js_text
+            assert "navigator.clipboard" in js_text
             # readyz never leaks filesystem paths
             st, _, rbody = openssl_request(port, "hello.lab.postquantumindex.org", pub, "/readyz")
             assert st == 200

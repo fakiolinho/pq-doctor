@@ -106,6 +106,7 @@ h3 { margin: 1.4rem 0 .5rem; font-size: 1.05rem; line-height: 1.25; }
   border-color: #4c3f78;
   background: linear-gradient(135deg, rgba(149, 117, 205, .14), rgba(38, 198, 218, .06));
 }
+.card > h2:first-child { margin-top: 0; }
 .result-line { font-size: 1.1rem; margin: .35rem 0; }
 .pass { color: var(--ok); font-weight: 700; }
 .fail { color: var(--bad); font-weight: 700; }
@@ -139,6 +140,35 @@ pre {
 .host h3 { margin: 0 0 .2rem; }
 .host .meta { color: var(--muted); font-size: .88rem; margin-bottom: .4rem; }
 .cmd-label { font-size: .75rem; color: var(--accent2); text-transform: uppercase; letter-spacing: .08em; margin-top: .65rem; }
+.cmd-block { position: relative; }
+.cmd-block pre { padding-right: 4.8rem; }
+.copy-btn {
+  position: absolute;
+  top: .55rem;
+  right: .55rem;
+  z-index: 2;
+  min-height: 30px;
+  padding: .2rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--panel2);
+  color: var(--muted);
+  font: inherit;
+  font-size: .7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+.copy-btn:hover, .copy-btn:focus-visible { color: var(--text); border-color: var(--accent2); background: #16233b; }
+.copy-btn.copied { color: var(--ok); border-color: rgba(74, 222, 128, .45); background: rgba(22, 101, 52, .28); }
+.tok-cmd { color: #7dd3fc; font-weight: 600; }
+.tok-sub { color: #c4b5fd; }
+.tok-flag { color: #fcd34d; }
+.tok-url { color: #86efac; text-decoration: underline; text-decoration-color: rgba(134, 239, 172, .35); }
+.tok-string { color: #f9a8d4; }
+.tok-path { color: #93c5fd; }
+.tok-op { color: #94a3b8; }
+.tok-num { color: #fdba74; }
 ul.checks { padding-left: 1.2rem; }
 ul.checks li { margin: .45rem 0; }
 
@@ -218,6 +248,7 @@ ul.checks li { margin: .45rem 0; }
   .result-line { font-size: 1rem; }
   th, td { padding: .45rem .5rem; font-size: .82rem; }
   pre { font-size: .76rem; }
+  .cmd-block pre { padding-right: 4.2rem; }
   .host { padding: .78rem .82rem; }
   .sponsor-card { align-items: flex-start; flex-direction: column; gap: .7rem; padding: .9rem; }
   .sponsor-link { width: 100%; }

@@ -343,23 +343,31 @@ pub fn hostname_table_html() -> String {
     out
 }
 
+fn command_block_html(label: &str, command: &str) -> String {
+    format!(
+        "<div class=\"cmd-block\"><button class=\"copy-btn\" type=\"button\" aria-label=\"Copy {} command\">Copy</button><pre><code class=\"language-shell\">{}</code></pre></div>",
+        esc(label),
+        esc(command),
+    )
+}
+
 fn host_commands_html() -> String {
     let mut out = String::from("<h2 id=\"commands\">Hostnames and copy-paste commands</h2>");
     for h in &shared::shared().hostnames {
         let (curl, openssl, doctor) = commands_for(h);
         out.push_str(&format!(
             "<div class=\"host\"><h3><code>{}</code></h3><div class=\"meta\">{} Certificate: {} · groups: <code>{}</code> · checks: {}</div>\
-             <div class=\"cmd-label\">curl</div><pre><code>{}</code></pre>\
-             <div class=\"cmd-label\">openssl s_client</div><pre><code>{}</code></pre>\
-             <div class=\"cmd-label\">pq-doctor</div><pre><code>{}</code></pre></div>",
+             <div class=\"cmd-label\">curl</div>{}\
+             <div class=\"cmd-label\">openssl s_client</div>{}\
+             <div class=\"cmd-label\">pq-doctor</div>{}</div>",
             esc(&h.hostname),
             esc(&h.name),
             esc(&h.certificate),
             esc(&h.groups.join(", ")),
             esc(&h.checks.join(", ")),
-            esc(&curl),
-            esc(&openssl),
-            esc(&doctor),
+            command_block_html("curl", &curl),
+            command_block_html("openssl s_client", &openssl),
+            command_block_html("pq-doctor", &doctor),
         ));
     }
     out
