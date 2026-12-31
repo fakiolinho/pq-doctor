@@ -75,8 +75,11 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:
       - name: Check release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" >/dev/null \
+          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" >/dev/null \
             || { echo "release v${PQ_DOCTOR_VERSION} not found" >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -221,8 +224,11 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.ios) }}
     steps:
       - name: Check release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" >/dev/null \
+          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" >/dev/null \
             || { echo "release v${PQ_DOCTOR_VERSION} not found" >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -236,6 +242,8 @@ jobs:
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
           "$(brew --prefix openssl@3)/bin/openssl" version
       - name: Download released pq-doctor binary
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist
           case "$RUNNER_OS-$RUNNER_ARCH" in
@@ -244,7 +252,8 @@ jobs:
             Linux-X64) suffix="x86_64-unknown-linux-musl.tar.gz" ;;
             *) echo "unsupported runner $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
           esac
-          asset=$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" \
+          asset=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PQ_DOCTOR_VERSION}" \
             | python3 -c 'import json,sys; s=sys.argv[1]; print(next(a["name"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith(s)))' "$suffix")
           test -n "$asset"
           curl -fsSL -o "dist/$asset" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${PQ_DOCTOR_VERSION}/${asset}"

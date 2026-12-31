@@ -159,7 +159,95 @@
           "cases": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "profile_version": {
+                  "type": "string"
+                },
+                "checks": {
+                  "type": "object",
+                  "required": [
+                    "K1",
+                    "K2",
+                    "K3",
+                    "K4",
+                    "A1",
+                    "A2",
+                    "A3",
+                    "A4",
+                    "A5",
+                    "A6",
+                    "R1"
+                  ],
+                  "additionalProperties": {
+                    "type": "object",
+                    "required": [
+                      "result",
+                      "evidence",
+                      "peers",
+                      "repeats",
+                      "controls_passed"
+                    ],
+                    "properties": {
+                      "result": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "not_tested",
+                          "not_applicable",
+                          "could_not_test",
+                          "interop_gap"
+                        ]
+                      },
+                      "evidence": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "peers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "repeats": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "controls_passed": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "levels": {
+                  "type": "object",
+                  "required": [
+                    "1",
+                    "2"
+                  ],
+                  "properties": {
+                    "1": {
+                      "enum": [
+                        "pass",
+                        "fail",
+                        "incomplete"
+                      ]
+                    },
+                    "2": {
+                      "enum": [
+                        "pass",
+                        "fail",
+                        "incomplete"
+                      ]
+                    }
+                  }
+                }
+              }
             }
           },
           "line_depth": {
@@ -215,6 +303,9 @@
           }
         }
       }
+    },
+    "profile_version": {
+      "type": "string"
     }
   }
 }

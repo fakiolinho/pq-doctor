@@ -3457,6 +3457,118 @@ def upstream_callout(product: dict[str, Any]) -> str:
     )
 
 
+CHECK_LABELS = {
+    "pass": "Pass",
+    "fail": "Fail",
+    "not_tested": "Not tested",
+    "not_applicable": "Not applicable",
+    "could_not_test": "Could not test",
+    "interop_gap": "Interop gap",
+}
+
+
+def check_grid_html(result: dict[str, Any]) -> str:
+    checks = result.get("checks") if isinstance(result.get("checks"), dict) else {}
+    if not checks:
+        return ""
+    try:
+        import index_profile
+        checks_def = index_profile.load_checks()
+    except Exception:
+        checks_def = []
+    order = [str(item.get("id")) for item in checks_def] or ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"]
+    titles = {str(item.get("id")): str(item.get("title") or "") for item in checks_def}
+    chips = []
+    for cid in order:
+        payload = checks.get(cid) if isinstance(checks.get(cid), dict) else {}
+        value = str(payload.get("result") or "not_tested")
+        label = CHECK_LABELS.get(value, value.replace("_", " ").capitalize())
+        title = titles.get(cid, "")
+        chips.append(
+            f'<span class="check-chip check-{esc(value)}" data-check="{esc(cid)}" '
+            f'data-result="{esc(value)}" title="{esc(cid + ": " + title)}"><strong>{esc(cid)}</strong> {esc(label)}</span>'
+        )
+    return '<div class="check-grid" aria-label="Profile checks">' + "".join(chips) + "</div>"
+
+
+def level_summary_html(result: dict[str, Any]) -> str:
+    levels = result.get("levels") if isinstance(result.get("levels"), dict) else {}
+    if not levels:
+        return ""
+    parts = []
+    for level in ("1", "2"):
+        value = str(levels.get(level) or "incomplete")
+        parts.append(f'<span class="level-chip level-{esc(value)}" data-level="{level}">Level {level}: {esc(value)}</span>')
+    return '<div class="level-summary" aria-label="Profile level summary">' + "".join(parts) + "</div>"
+
+
+def render_profile_page(
+    checks: list[dict[str, Any]],
+    config: dict[str, Any],
+    site_base: str,
+    products: list[dict[str, Any]] | None = None,
+) -> str:
+    base = site_base if site_base.endswith("/") else site_base + "/"
+    rows = []
+    for item in checks:
+        rows.append(
+            f'<tr id="check-{esc(item["id"])}"><td><code>{esc(item["id"])}</code></td>'
+            f'<td>{esc(str(item.get("level") or ""))}</td>'
+            f'<td><strong>{esc(str(item.get("title") or ""))}</strong></td>'
+            f'<td>{esc(str(item.get("applies_to") or ""))}</td>'
+            f'<td>{esc(str(item.get("pass_condition") or ""))}</td>'
+            f'<td>{esc(str(item.get("required_evidence") or ""))}</td>'
+            f'<td><code>{esc(", ".join(str(x) for x in (item.get("source_fields") or [])))}</code></td></tr>'
+        )
+    snapshot_date, short_sha = citation_snapshot()
+    dataset_doi = normalize_doi(config.get("dataset_doi"))
+    profile_plain = (
+        f"Fakiolas, M. ({citation_year(snapshot_date)}). Post-Quantum Index: measurement profile 1.0. "
+        f"Snapshot {snapshot_date}, sha256 {short_sha}. {base}profile/"
+    )
+    profile_bib = (
+        "@misc{pqindex_profile_1_0,\n"
+        "  author = {Fakiolas, Marios},\n"
+        "  title = {Post-Quantum Index: measurement profile 1.0},\n"
+        f"  year = {{{citation_year(snapshot_date)}}},\n"
+        "  publisher = {HelloWorld PC},\n"
+        f"  url = {{{base}profile/}},\n"
+        f"  note = {{Snapshot {snapshot_date}, sha256 {short_sha}}}\n"
+        "}"
+    )
+    body = (
+        '<div class="eyebrow">Measurement profile 1.0</div>'
+        "<h1>Post-Quantum Index measurement profile</h1>"
+        '<p class="lede">The eleven fixed checks behind each measured row: four confidentiality checks, six authentication checks and one robustness check. '
+        'Each check is pass, fail or not tested only from stored evidence; there is no single combined rating.</p>'
+        '<div class="callout"><strong>How to read a row:</strong> a check without the required handshake evidence is shown as <em>Not tested</em>, never as a fail. '
+        'Level 1 covers K1–K4; level 2 covers A1–A6. A level passes only when every applicable check passes, fails if any applicable check fails, and is otherwise incomplete.</div>'
+        '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Level</th><th>Check</th><th>Applies to</th>'
+        '<th>Pass condition</th><th>Required evidence</th><th>Source fields</th></tr></thead><tbody>'
+        + "".join(rows)
+        + "</tbody></table></div>"
+        + render_cite_section(
+            plain_text=profile_plain,
+            bibtex=profile_bib,
+            cff_href="/data/CITATION.cff",
+            dataset_doi=dataset_doi,
+            software_doi=config.get("software_doi"),
+            copy_prefix="cite-profile",
+            include_software_link=True,
+        )
+    )
+    return shell(
+        title="Measurement profile | Post-Quantum Index",
+        description="The eleven fixed checks used by the Post-Quantum Index: pass conditions, required evidence and source fields.",
+        products=products or [],
+        active="profile",
+        breadcrumbs=[("Overview", "/"), ("Profile", None)],
+        body=body,
+        canonical=f"{base}profile/",
+        site_base=site_base,
+    )
+
+
 def render_version(
     product: dict[str, Any],
     version: str,
@@ -3765,8 +3877,12 @@ def render_version(
         )
         parts.append(
             f'<tr id="{esc(anchor)}" class="case-row" data-case-row="{esc(anchor)}"><td>{case_label}</td>'
-            f'<td><div class="status-stack">{status_pill(verdict)}{evidence}'
-            f'{case_cnsa_html}</div></td>'
+            f'<td><div class="status-stack">{status_pill(verdict)}'
+            + (level_summary_html(result) if result else "")
+            + evidence
+            + case_cnsa_html
+            + (check_grid_html(result) if result else "")
+            + '</div></td>'
             f'<td>{kex_markup}</td>'
             f'<td>{details}</td>'
             + render_row_actions(product, case, has_result=bool(result))
@@ -5776,6 +5892,14 @@ def main() -> int:
     write_file(SITE / "changelog.xml", rss)
     write_file(SITE / "methodology" / "index.html", render_methodology(products, base))
     write_file(SITE / "data" / "index.html", render_data(products, base, config, latest))
+    try:
+        import index_profile
+        write_file(
+            SITE / "profile" / "index.html",
+            render_profile_page(index_profile.load_checks(), config, base, products),
+        )
+    except Exception:
+        pass
     reports = load_reports()
     write_file(SITE / "reports" / "index.html", render_reports_index(products, reports, base))
     write_file(SITE / "endpoints" / "index.html", render_endpoints_page(products, base))
@@ -5947,7 +6071,7 @@ def main() -> int:
     write_file(SITE / "llms-full.txt", render_llms_full(products, results, reports, latest, base))
     latest_date = str(latest.get("generated_at") or now.isoformat())[:10]
     sitemap_entries: list[tuple[str, str]] = []
-    sitemap_paths = ["", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/"]
+    sitemap_paths = ["", "summary/", "reports/", "endpoints/", "notices/", "requests/", "developers/", "stack/", "about/", "changelog/", "methodology/", "data/", "deadlines/", "sectors/", "appliances/", "appliances/submit/", "profile/"]
     if any(lib.is_mobile_product(p) for p in products):
         sitemap_paths.append("guides/which-users-negotiate-pq/")
     for path in sitemap_paths:

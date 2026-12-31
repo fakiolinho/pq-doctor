@@ -20,4 +20,4 @@ import index from 'postquantumindex-data';
 console.log(index.get('nginx', '1.31'));
 ```
 
-Schema: `postquantumindex.verdicts` version `1.1`. License: CC BY 4.0.
+Schema: `postquantumindex.verdicts` version `1.2`. License: CC BY 4.0.

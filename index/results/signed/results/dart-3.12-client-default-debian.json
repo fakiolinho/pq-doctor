@@ -65,7 +65,168 @@
     "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
     "fips_key_exchange": "secp384r1",
     "stale": false,
-    "methodology_version": "1"
+    "methodology_version": "1",
+    "profile_version": "1.0",
+    "checks": {
+      "K1": {
+        "result": "fail",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "fail"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "K2": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "K3": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "K4": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A1": {
+        "result": "fail",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "fail"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A2": {
+        "result": "fail",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "fail"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A3": {
+        "result": "fail",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "fail"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A4": {
+        "result": "not_applicable",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "not_applicable"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A5": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A6": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "R1": {
+        "result": "pass",
+        "evidence": [
+          "index/results/raw/2026-12-30/dart-3.12-client-default-debian.json"
+        ],
+        "peers": [
+          {
+            "stack": "Dart SDK TLS stack 3.12.2",
+            "result": "pass"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      }
+    },
+    "levels": {
+      "1": "fail",
+      "2": "fail"
+    }
   },
   "raw_report": "raw/2026-12-30/dart-3.12-client-default-debian.json",
   "raw_sha256": "a158b99945a85e3298bf7025e19c4af638584e90a4da5968c7898eaddaadfc4d",
@@ -74,13 +235,13 @@
       "algorithm": "Ed25519",
       "public_key": "public-ed25519.pem",
       "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
-      "signature": "1WxNfsKYnKq69zfCCVVIoIFtth3ySV745uk5nL7eJDmzx3G03lTbEgc7rICspI1Oax0TfriNj6nos6rOg4ffCw=="
+      "signature": "KNptuTT15MjSVdmbBdyWchLTBzZ4cVsGeSQK0OCo4I1c9QWCHCgOkTPrKwKXBo91xtQjYHFAp8krpZmcpIgFDg=="
     },
     {
       "algorithm": "ML-DSA-65",
       "public_key": "public-mldsa65.pem",
       "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
-      "signature": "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"
+      "signature": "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"
     }
   ]
 }

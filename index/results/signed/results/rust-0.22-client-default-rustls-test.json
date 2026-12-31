@@ -73,7 +73,168 @@
     "fips_detail": "TLS negotiated secp384r1; FIPS 203 algorithm profile only; CMVP validation and an active FIPS provider are not verified [FIPS]",
     "fips_key_exchange": "secp384r1",
     "stale": false,
-    "methodology_version": "1"
+    "methodology_version": "1",
+    "profile_version": "1.0",
+    "checks": {
+      "K1": {
+        "result": "fail",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "fail"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "K2": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "K3": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "K4": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A1": {
+        "result": "fail",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "fail"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A2": {
+        "result": "fail",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "fail"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A3": {
+        "result": "fail",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "fail"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A4": {
+        "result": "not_applicable",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "not_applicable"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A5": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "A6": {
+        "result": "not_tested",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "not_tested"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      },
+      "R1": {
+        "result": "pass",
+        "evidence": [
+          "index/results/raw/2026-12-30/rust-0.22-client-default-rustls-test.json"
+        ],
+        "peers": [
+          {
+            "stack": "rustls 0.22 (ring)",
+            "result": "pass"
+          }
+        ],
+        "repeats": 1,
+        "controls_passed": null
+      }
+    },
+    "levels": {
+      "1": "fail",
+      "2": "fail"
+    }
   },
   "raw_report": "raw/2026-12-30/rust-0.22-client-default-rustls-test.json",
   "raw_sha256": "898443cbfcbb32c221dce573925821c220299a8533d7e019e77d5d0f41aa3303",
@@ -82,13 +243,13 @@
       "algorithm": "Ed25519",
       "public_key": "public-ed25519.pem",
       "public_key_sha256": "19a397baf9fed4d5b5c7bcaace8f874ec8d136b1f708daafdffee404288bb2a5",
-      "signature": "kkiqT16xPnoKW9hMM9U5xPtmEma903lrbnRiPEqcHgi+gkhzi5HT+bVt7UJTYO6eoD1yh7fDwI+SzoQ958XNDg=="
+      "signature": "VlOgGoWhgI+mNxehE0mhjQDNEO3kYOxQF3O+OtNgMlrgR+A1CAupGpHC4pq79zCthTcP559vSDfVD2NyD9fADA=="
     },
     {
       "algorithm": "ML-DSA-65",
       "public_key": "public-mldsa65.pem",
       "public_key_sha256": "63b4d8e79ab9cc5b5cee7e31fbba35de7dee8f77ee1a05c3323c646cc8a78f7d",
-      "signature": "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"
+      "signature": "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"
     }
   ]
 }

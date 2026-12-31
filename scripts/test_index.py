@@ -961,6 +961,78 @@ class IndexTests(unittest.TestCase):
         self.assertIn("floor-remark", page)
         self.assertIn("Readiness is not in version order here", page)
 
+    def test_profile_checks_mapping_and_rows(self):
+        ids = ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"]
+        checks = yaml.safe_load((ROOT / "index/profile/checks.yaml").read_text(encoding="utf-8"))["checks"]
+        self.assertEqual([c["id"] for c in checks], ids)
+        for check in checks:
+            for field in ("level", "title", "applies_to", "pass_condition", "required_evidence", "source_fields"):
+                self.assertTrue(check.get(field), check.get("id"))
+        mapping = (ROOT / "index/profile/MAPPING.md").read_text(encoding="utf-8")
+        for cid in ids:
+            self.assertIn(f"| {cid} |", mapping)
+        latest = lib.load_results()
+        for row in latest["results"]:
+            self.assertEqual(row.get("profile_version"), "1.0", row["key"])
+            self.assertEqual(set((row.get("checks") or {}).keys()), set(ids), row["key"])
+            self.assertEqual(set((row.get("levels") or {}).keys()), {"1", "2"}, row["key"])
+            for cid in ids:
+                payload = row["checks"][cid]
+                self.assertIn(payload["result"], ("pass", "fail", "not_tested", "not_applicable", "could_not_test", "interop_gap"))
+                self.assertIn("evidence", payload)
+                self.assertIn("peers", payload)
+                self.assertEqual(payload["repeats"], 1)
+                self.assertIsNone(payload["controls_passed"])
+            self.assertIn(row["levels"]["1"], ("pass", "fail", "incomplete"))
+            self.assertIn(row["levels"]["2"], ("pass", "fail", "incomplete"))
+        v1 = lib.current_data_v1()
+        self.assertEqual(v1["schema_version"], "1.2")
+        self.assertEqual(v1["profile_version"], "1.0")
+        for p in v1["products"]:
+            for case_row in p["cases"]:
+                self.assertEqual(set(case_row["checks"]), set(ids))
+                self.assertIn("levels", case_row)
+        gap = (ROOT / "index/results/evidence/gap-report-v2.md").read_text(encoding="utf-8")
+        self.assertIn("## Per-check coverage", gap)
+        self.assertIn("| K1 |", gap)
+        site = build_index_site.SITE
+        profile_page = (site / "profile" / "index.html").read_text(encoding="utf-8")
+        for check in checks:
+            self.assertIn(check["id"], profile_page)
+            self.assertIn(check["title"], profile_page)
+        self.assertIn('class="cite-this"', profile_page)
+        php_page = (site / "php" / "8.1" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('class="check-grid"', php_page)
+        for cid in ids:
+            self.assertIn(f'data-check="{cid}"', php_page)
+        self.assertIn("Not tested", php_page)
+        self.assertIn('class="level-summary"', php_page)
+
+    def test_paper_tables_rebuild_and_match_draft(self):
+        import paper_tables
+        payload = paper_tables.build_tables()
+        markdown = paper_tables.render_markdown(payload)
+        self.assertEqual(markdown, (ROOT / "index/paper/tables.md").read_text(encoding="utf-8"))
+        self.assertEqual(json.dumps(payload, indent=2) + "\n", (ROOT / "index/paper/tables.json").read_text(encoding="utf-8"))
+        self.assertEqual(payload["snapshot"]["date"], "2026-12-30")
+        self.assertEqual(payload["snapshot"]["sha256"], "39c0c9e76c828e30eeca87633c7683ba7d2c61c9f7589abf35412c5880a3b3d0")
+        baseline = {r["metric"]: r["value"] for r in payload["tables"]["cases_products_versions"]["rows"]}
+        self.assertEqual(baseline, {"cases": 296, "products": 57, "product_versions": 220, "transport_cases": 292})
+        k1 = {r["role"]: r for r in payload["tables"]["k1_by_role"]["rows"]}
+        self.assertEqual((k1["client"]["pass"], k1["client"]["fail"], k1["client"]["partial"]), (93, 33, 0))
+        self.assertEqual((k1["server"]["pass"], k1["server"]["fail"], k1["server"]["partial"]), (108, 57, 1))
+        splits = {r["scope"]: r for r in payload["tables"]["clients_a1_a2"]["rows"]}
+        self.assertEqual((splits["clients that pass K1"]["complete"], splits["clients that pass K1"]["offer_no_mldsa"], splits["clients that pass K1"]["interop_gap"]), (73, 18, 2))
+        self.assertEqual((splits["all clients"]["complete"], splits["all clients"]["offer_no_mldsa"], splits["all clients"]["interop_gap"]), (73, 51, 2))
+        a4 = {r["result"]: r["count"] for r in payload["tables"]["a4_servers"]["rows"]}
+        self.assertEqual((a4["pass"], a4["fail"], a4["partly"], a4["not measured"]), (91, 68, 6, 1))
+        groups = {r["group"]: r["count"] for r in payload["tables"]["negotiated_groups"]["rows"]}
+        self.assertEqual(groups["X25519MLKEM768"], 192)
+        libs = {r["library"]: r["count"] for r in payload["tables"]["tls_libraries"]["rows"]}
+        self.assertEqual(libs["OpenSSL"], 213)
+        self.assertEqual([r["product"] for r in payload["tables"]["nonmonotonic_lines"]["rows"]], ["java", "node"])
+        self.assertEqual([r["product"] for r in payload["tables"]["mixed_defaults_by_base_image"]["rows"]][:1], ["dotnet"])
+
     def test_product_support_dates_have_source_links(self):
         for p in lib.load_products():
             self.assertIn("support_dates", p, p["id"])
@@ -1014,7 +1086,7 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(shares["ready"], 25.0)
         self.assertEqual(shares["not_ready"], 75.0)
         dataset = lib.build_data_v1([p], {"generated_at": "2027-01-04T05:00:00Z"}, results, {"products": {"demo": entry}})
-        self.assertEqual(dataset["schema_version"], "1.1")
+        self.assertEqual(dataset["schema_version"], "1.2")
         self.assertEqual(dataset["products"][0]["versions"][0]["state"], "ready")
 
     def test_stale_threshold(self):
@@ -1378,12 +1450,12 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(json.loads((pypi_dir / "pq_index_data" / "data.json").read_text()), expected)
         npm_pkg = json.loads((npm_dir / "package.json").read_text())
         self.assertEqual(npm_pkg["name"], "postquantumindex-data")
-        self.assertEqual(npm_pkg["version"], "1.1.6")
+        self.assertEqual(npm_pkg["version"], "1.1.7")
         pyproject = (pypi_dir / "pyproject.toml").read_text()
         self.assertIn('name = "postquantumindex-data"', pyproject)
-        self.assertIn('version = "1.1.6"', pyproject)
+        self.assertIn('version = "1.1.7"', pyproject)
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
-        self.assertIn('__version__ = "1.1.6"', init)
+        self.assertIn('__version__ = "1.1.7"', init)
         self.assertIn("def get(", init)
 
     def test_package_files_cannot_change_without_version_bump(self):
@@ -1813,7 +1885,7 @@ class IndexTests(unittest.TestCase):
             zip2, meta2, digest2 = deposit.write_bundle(tmp / "two")
             self.assertEqual(digest1, digest2)
             self.assertEqual(hashlib.sha256(zip1.read_bytes()).hexdigest(), digest1)
-            self.assertEqual(zip1.name, "postquantumindex-data-1.1.6.zip")
+            self.assertEqual(zip1.name, "postquantumindex-data-1.1.7.zip")
             self.assertEqual(meta1.name, "zenodo-dataset-metadata.json")
             self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
             self.assertEqual(meta1.read_bytes(), meta2.read_bytes())
@@ -1901,7 +1973,7 @@ class IndexTests(unittest.TestCase):
             text = code_text(citation_block, "bibtex")
             self.assertTrue(text.startswith("@misc{"), text)
             self.assertEqual(text.count("{"), text.count("}"), text)
-            for field in ("author = {Fakiolas, Marios}", "title = {", "year = {2026}", "url = {", "note = {Snapshot 2026-12-30, sha256 edfe48f215e2}"):
+            for field in ("author = {Fakiolas, Marios}", "title = {", "year = {2026}", "url = {", "note = {Snapshot 2026-12-30, sha256 181cb8bef4d7}"):
                 self.assertIn(field, text)
             return text
 
@@ -1922,7 +1994,7 @@ class IndexTests(unittest.TestCase):
         product_block = block(product_page)
         product_plain = code_text(product_block, "plain")
         self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo, all measured versions.", product_plain)
-        self.assertIn("Snapshot 2026-12-30, sha256 edfe48f215e2. https://postquantumindex.org/demo/", product_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 181cb8bef4d7. https://postquantumindex.org/demo/", product_plain)
         self.assertIn('href="/data/CITATION.cff"', product_block)
         self.assertNotIn("doi.org", product_block)
         product_bib = code_text(product_block, "bibtex")
@@ -1953,7 +2025,7 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("doi = {", doi_report_bib)
         self.assertNotIn("10.1234/example.software", doi_report_bib)
         self.assertIn(
-            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 edfe48f215e2}",
+            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 181cb8bef4d7}",
             doi_report_bib,
         )
         self.assertNotIn('name="citation_doi"', doi_report)
@@ -1985,7 +2057,7 @@ class IndexTests(unittest.TestCase):
         software_version_block = block(software_version)
         software_version_plain = code_text(software_version_block, "plain")
         self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo 1.0, server, default.", software_version_plain)
-        self.assertIn("Snapshot 2026-12-30, sha256 edfe48f215e2. https://postquantumindex.org/demo/1.0/", software_version_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 181cb8bef4d7. https://postquantumindex.org/demo/1.0/", software_version_plain)
         software_version_bib = code_text(software_version_block, "bibtex")
         self.assertNotIn("doi = {", software_version_bib)
         self.assertNotIn("25815052", software_version_bib)
@@ -2031,7 +2103,7 @@ class IndexTests(unittest.TestCase):
         doi_version_bib = code_text(block(doi_version), "bibtex")
         self.assertNotIn("doi = {", doi_version_bib)
         self.assertIn(
-            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 edfe48f215e2}",
+            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 181cb8bef4d7}",
             doi_version_bib,
         )
 
@@ -2162,7 +2234,7 @@ class IndexTests(unittest.TestCase):
         import re
 
         v1 = lib.current_data_v1()
-        self.assertEqual(v1["schema_version"], "1.1")
+        self.assertEqual(v1["schema_version"], "1.2")
         by_id = {item["id"]: item for item in v1["products"]}
         for pid, version in (("php", "8.1"), ("dotnet", "10"), ("mariadb", "12.3"), ("mongodb", "8.3")):
             row = next(item for item in by_id[pid]["versions"] if item["version"] == version)
@@ -2479,7 +2551,7 @@ class IndexTests(unittest.TestCase):
         alpine_row = data["rows"]["case-php-8.1-client-default-alpine"]
         self.assertEqual(alpine_row["plain"], (
             "Fakiolas, M. (2026). Post-Quantum Index: PHP 8.1, client, default, "
-            "Alpine 3.21 (OpenSSL 3.3.5). Snapshot 2026-12-30, sha256 edfe48f215e2. "
+            "Alpine 3.21 (OpenSSL 3.3.5). Snapshot 2026-12-30, sha256 181cb8bef4d7. "
             "https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine"
         ))
         self.assertIn("@misc{pqindex_php_8_1_client_default_alpine,", alpine_row["bibtex"])
@@ -2628,7 +2700,7 @@ class IndexTests(unittest.TestCase):
         how = (ROOT / "docs" / "how-to-cite.md").read_text(encoding="utf-8")
         self.assertIn("Cite one measured row", how)
         self.assertIn("nginx 1.31, server, default", how)
-        self.assertIn("Snapshot 2026-12-30, sha256 edfe48f215e2", how)
+        self.assertIn("Snapshot 2026-12-30, sha256 181cb8bef4d7", how)
         self.assertIn("https://doi.org/10.5281/zenodo.25815052", how)
         self.assertIn("doi = {10.5281/zenodo.25815052}", how)
         self.assertNotIn("10.5281/zenodo.25815053", how)

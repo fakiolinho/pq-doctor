@@ -204,6 +204,56 @@ def build_report(latest: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     ]
     for code, label in REQUIREMENTS:
         lines.append(f"| {code} | {label} | {counts[code]} |")
+    # Per-check coverage (addendum section 4). This is derived from the
+    # profile mapping on the same rows and is intentionally separate from the
+    # B1-B12 gap table above.
+    try:
+        import index_profile
+        checks = index_profile.load_checks()
+    except Exception:
+        checks = []
+    check_lines: list[str] = [
+        "",
+        "## Per-check coverage",
+        "",
+        "| Check | Applicable rows | Pass | Fail | Not tested | Could not test | Meets controls + 3 repeats + 2 peers |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    interop_notes: list[str] = []
+    for item in checks:
+        cid = str(item.get("id"))
+        applicable = passed = failed = not_tested = could_not = meets = interop = 0
+        for row in rows:
+            payload = (row.get("checks") or {}).get(cid) if isinstance(row.get("checks"), dict) else None
+            if not isinstance(payload, dict):
+                continue
+            result = str(payload.get("result") or "")
+            if result == "not_applicable":
+                continue
+            applicable += 1
+            if result == "pass":
+                passed += 1
+            elif result == "fail":
+                failed += 1
+            elif result == "not_tested":
+                not_tested += 1
+            elif result == "could_not_test":
+                could_not += 1
+            elif result == "interop_gap":
+                interop += 1
+            peers = payload.get("peers") if isinstance(payload.get("peers"), list) else []
+            if payload.get("controls_passed") is True and int(payload.get("repeats") or 0) >= 3 and len(peers) >= 2:
+                meets += 1
+        if interop:
+            interop_notes.append(f"{cid}: {interop} interop_gap")
+        check_lines.append(
+            f"| {cid} | {applicable} | {passed} | {failed} | {not_tested} | {could_not} | {meets} |"
+        )
+    check_lines.append("")
+    if interop_notes:
+        check_lines.append("Interop gaps are not counted as pass or fail: " + "; ".join(interop_notes) + ".")
+        check_lines.append("")
+    lines += check_lines
     lines += [
         "",
         "## Per-row missing items",

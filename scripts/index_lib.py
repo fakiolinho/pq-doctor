@@ -1440,6 +1440,11 @@ def build_result(
             f"CNSA 2.0 profile selects pure {cnsa_kex}; "
             f"the default pq probe offers hybrid groups first and falls back to {fallback}."
         )
+    try:
+        import index_profile
+        index_profile.map_row(result, product)
+    except Exception:
+        pass
     return result
 
 
@@ -2337,6 +2342,9 @@ def build_data_v1(
                     "tls_library": result.get("tls_library") or "",
                     "tls_library_version": result.get("tls_library_version") or tls_library_version(result),
                     "evidence_level": result.get("evidence_level") or "",
+                    "profile_version": result.get("profile_version") or "1.0",
+                    "checks": result.get("checks") or {},
+                    "levels": result.get("levels") or {},
                     "base_image_digest": result.get("base_image_digest") or "",
                     "cnsa2_verdict": result.get("cnsa2_verdict") or "not_measured",
                     "fips_verdict": result.get("fips_verdict") or "not_measured",
@@ -2379,7 +2387,8 @@ def build_data_v1(
         case_signature[state] = case_signature.get(state, 0) + 1
     return {
         "schema": "postquantumindex.verdicts",
-        "schema_version": "1.1",
+        "schema_version": "1.2",
+        "profile_version": "1.0",
         "generated_at": latest.get("generated_at", ""),
         "pq_doctor_version": latest.get("pq_doctor_version", ""),
         "signature_verdicts": latest_signature,

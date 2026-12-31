@@ -23,6 +23,25 @@ the table below is the work queue for re-measurement under v2.
 | B11 | Evidence file hashes in signed manifest | 296 |
 | B12 | methodology_version 2 | 296 |
 
+## Per-check coverage
+
+| Check | Applicable rows | Pass | Fail | Not tested | Could not test | Meets controls + 3 repeats + 2 peers |
+|---|---:|---:|---:|---:|---:|---:|
+| K1 | 292 | 201 | 91 | 0 | 0 | 0 |
+| K2 | 292 | 0 | 0 | 292 | 0 | 0 |
+| K3 | 292 | 0 | 0 | 292 | 0 | 0 |
+| K4 | 292 | 5 | 5 | 282 | 0 | 0 |
+| A1 | 126 | 75 | 51 | 0 | 0 | 0 |
+| A2 | 126 | 73 | 51 | 0 | 0 | 0 |
+| A3 | 126 | 75 | 51 | 0 | 0 | 0 |
+| A4 | 166 | 96 | 69 | 0 | 1 | 0 |
+| A5 | 292 | 0 | 0 | 292 | 0 | 0 |
+| A6 | 292 | 0 | 0 | 292 | 0 | 0 |
+| R1 | 133 | 67 | 8 | 58 | 0 | 0 |
+
+Interop gaps are not counted as pass or fail: A2: 2 interop_gap.
+
+
 ## Per-row missing items
 
 | Row | Verdict | methodology_version | Missing B items |

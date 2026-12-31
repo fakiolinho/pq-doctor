@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-__version__ = "1.1.6"
+__version__ = "1.1.7"
 SignatureVerdict = Literal["ready", "partial", "not_ready", "unknown", "interop_gap", "not_measured"]
 VersionState = Literal["ready", "after_config", "not_ready", "depends_on_base", "unknown", "not_measured_below_floor"]
 StopPoint = Literal["before_client_hello", "before_server_hello", "after_certificate", "after_certificate_verify", "completed", "unknown"]
@@ -35,6 +35,9 @@ class IndexCase(TypedDict, total=False):
     signature_mixed_chain: SignatureChainResult | None
     certificate_key: str
     certificate_signature: str
+    profile_version: str
+    checks: dict[str, dict[str, Any]]
+    levels: dict[str, str]
 
 class IndexVariant(TypedDict, total=False):
     variant: str
@@ -71,6 +74,7 @@ class IndexProduct(TypedDict, total=False):
 class IndexData(TypedDict, total=False):
     schema: str
     schema_version: str
+    profile_version: str
     generated_at: str
     pq_doctor_version: str
     signature_verdicts: dict[SignatureVerdict, int]

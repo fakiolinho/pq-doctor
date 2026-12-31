@@ -777,3 +777,15 @@ pre .n, pre .nx, pre .na, pre .nv, pre .vc, pre .vg, pre .vi, pre .vm { color: v
 .eol-badge { display: inline-block; margin-left: 0.25rem; border-radius: 9999px; padding: 0.05rem 0.4rem; background: var(--bad-bg); color: var(--bad-fg); font-family: var(--font-ui); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.02em; }
 
 .floor-remark { margin-top: 0.65rem; max-width: 78ch; }
+
+.check-grid { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.4rem; max-width: 34rem; }
+.check-chip { display: inline-flex; align-items: center; gap: 0.2rem; border: 1px solid var(--border); border-radius: 9999px; padding: 0.05rem 0.4rem; font-family: var(--font-ui); font-size: 0.64rem; line-height: 1.35; white-space: nowrap; }
+.check-chip strong { font-weight: 600; }
+.check-pass { color: var(--ok, #15803d); border-color: currentColor; }
+.check-fail { color: var(--bad, #b91c1c); border-color: currentColor; }
+.check-not_tested, .check-not_applicable, .check-could_not_test, .check-interop_gap { color: var(--fg-muted); }
+.level-summary { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
+.level-chip { font-family: var(--font-ui); font-size: 0.64rem; border-radius: 9999px; padding: 0.05rem 0.45rem; border: 1px solid var(--border); }
+.level-pass { color: var(--ok, #15803d); border-color: currentColor; }
+.level-fail { color: var(--bad, #b91c1c); border-color: currentColor; }
+.level-incomplete { color: var(--fg-muted); }

@@ -31,7 +31,19 @@ Verdicts are derived mechanically from one pq-doctor JSON row:
 | `unknown` | Could not test | row status `unknown`, or the test failed to start or timed out |
 | `interop_gap` | Fails with some servers | client signature verdict: offers ML-DSA in `signature_algorithms`, completes with at least one server implementation and fails with another. It is neither ready nor not ready and is counted separately |
 
-The headline per version is one of **PQ ready by default**, **PQ ready after configuration**, **Not PQ ready**, **Could not test** or **Untested**. Each result records the measured image variant, digest, base OS and TLS library version; a failure to pull, start or probe is **Could not test** and is never rendered as a verdict. The first ready version (by default and after configuration) is the lowest tested version with a ready result; the version history walks from the latest release backwards until the first version that does not negotiate PQ key exchange, and stops there. When every published release line measured is ready, the list continues to the oldest published line measured. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
+The headline per version is one of **PQ ready by default**, **PQ ready after configuration**, **Not PQ ready**, **Could not test** or **Untested**. Each result records the measured image variant, digest, base OS and TLS library version; a failure to pull, start or probe is **Could not test** and is never rendered as a verdict. The first ready version (by default and after configuration) is the lowest tested version with a ready result. For SSH a ready verdict reached through `sntrup761x25519` and not ML-KEM is shown by name.
+
+### Measurement depth and the floor (measurement rules v2)
+
+Readiness is not monotonic in version order (Java 27 is ready, 26 is not, 25 is ready; Node 24 ready, 23 not ready, 22 ready), so the index does not stop at the first not-ready line.
+
+1. **Mandatory supported range.** Every version line still supported upstream on the run day is measured newest first. Support dates and their source link live in each product file under `support_dates` (and in `/data/eol.json`).
+2. **Floor.** Below the supported range the index measures one line at a time until two consecutive measured lines are not ready and both rows show a capability cause (for example OpenSSL below 3.5 or Go below 1.24). A policy or configuration cause does not count toward the floor; keep going.
+3. **Base images.** For base-image products the floor is tracked per base image, not per product version.
+4. **Backport check.** For each line below the floor that upstream still patches under any programme, the upstream changelog is searched for ML-KEM or hybrid-group backports. The search and result are recorded in `index/results/evidence/<product>/floor-check.md`. If a backport exists, that line is measured.
+5. **Labels.** Measured lines carry their measured verdict. Lines below the floor are labelled `not_measured_below_floor` in the compact data; they are never a red badge and never counted in totals. Unmeasured versions are never published as “not ready”.
+6. **Remarks.** Every version table has a generated remark under it: the measured floor line, the two consecutive not-ready lines and capability cause, that older versions were not measured, and that their likely failure is an expectation, not a measurement. Where a newer line fails while an older line passes, the remark adds “Readiness is not in version order here: X is ready and Y, which is newer, is not.”
+7. **Compact data.** `/data/v1/index.json` carries a per-product `floor` object: `line`, `cause`, `evidence_keys`, `backport_check`, `status` and per-base-image details.
 
 Versions that are vendor long-term support (LTS) releases carry an **LTS** label on the version page, its version table, the search results and the overview entry. The product definition records measured LTS lines in `lts_versions`; it is a support-channel label only and does not change any verdict.
 
@@ -122,7 +134,7 @@ Mobile system images are identified by package and revision, not by a container 
 
 ### Second check before publishing mobile verdicts
 
-Before any emulator or simulator mobile row is published, one Android API level and one iOS version must have their ClientHello captured on the wire with tcpdump on the CI host and matched against the server trace, and one Android case and one iOS case must be repeated on a physical device and recorded as evidence level `device`. If device and emulator or simulator disagree, publication stops until the disagreement is understood. The weekly mobile workflow runs the emulator/simulator matrix and uploads boot metadata, server traces and client JSON as artifacts; the device confirmation check is a publishing gate, not an optional extra. Emulator and simulator rows are unconfirmed otherwise.
+Before any emulator or simulator mobile row is published, one Android API level and one iOS version must have their ClientHello captured on the wire with tcpdump on the CI host and matched against the server trace, and one Android case and one iOS case must be repeated on a physical device and recorded as evidence level `device`. If device and emulator or simulator disagree, publication stops until the disagreement is understood. The weekly mobile workflow runs the emulator/simulator matrix and uploads boot metadata, server traces, pcaps and client JSON as artifacts. Under measurement rules v2, one Android and one iOS case must first be green with full section-B evidence; the attempt log records each run, failure and change. The device confirmation check in `index/harness/mobile/device/README.md` is a publishing gate, not an optional extra. Emulator and simulator rows are unconfirmed otherwise.
 
 ### What these results do not tell you
 
@@ -135,6 +147,31 @@ Public endpoints are live third-party services measured nightly by CI with pq-do
 ## Blockchain transaction signatures
 
 The Blockchain and cryptocurrency category measures the signature produced by a product's own signing code, not TLS key exchange. The signing harness starts the pinned official container with no network and runs the released `pq-doctor blockchain --probe <product> --json` binary inside it. The pq-doctor command generates a throwaway key, signs a fixed test message, verifies it and classifies the scheme; the index only stores the resulting report and presents the verdict. A product whose test signature is classical is Not PQ ready. This measures one signing path in the tested image; it does not audit consensus rules, wallet key custody, P2P transports or live transaction security. Node transport rows (Agave QUIC, Geth devp2p/RLPx and Bitcoin Core v2/BIP-324) are protocol-defined rows from the linked specifications with a checked date, not handshake measurements. The roadmap lists products planned for measurement without a verdict. The product requests page uses public usage rankings, currently DB-Engines Ranking for databases and W3Techs technology usage for web-facing software and services, to prioritize the candidate backlog toward top 500 coverage. A usage rank is not a readiness verdict or security score, and the captured ranking snapshot is published with the site data.
+
+## Measurement rules v2: evidence required per row
+
+Measurement rules v2 additionally require every newly published row (`methodology_version: "2"`) to carry all of the following. `scripts/index_ci.py validate` fails the build and names the missing item; existing rows keep `methodology_version: "1"` until re-measured and are listed in `index/results/evidence/gap-report-v2.md`.
+
+- **B1 identity and provenance:** product, exact version, role, configuration, variant, image reference and digest, base image digest, base OS, TLS library and exact version, and the commands/outputs used to read each.
+- **B2 run provenance:** full command line, harness commit, pq-doctor version, UTC timestamp, CI run URL and runner image.
+- **B3 handshake capture:** raw and parsed ClientHello (`supported_groups`, `key_share_groups`, `signature_algorithms`, `signature_algorithms_cert`, `supported_versions`), ServerHello or HelloRetryRequest selected group/version, negotiated cipher suite, named alerts and a handshake pcap.
+- **B4 key-exchange cases:** default hello, PQ-only hello, classical-only hello, and hybrid offered with only a classical key share (retry path).
+- **B5 signature cases:** default classical chain, all ML-DSA chains at 44/65/87, mixed chain, and mutual TLS in both directions, each with chain PEM/fingerprints.
+- **B6 two reference peers:** every client row runs against OpenSSL and a second stack (Go crypto/tls or BoringSSL); every server row is probed by pq-doctor and a second client. Disagreement is `interop_gap` with both readings shown.
+- **B7 controls before each run:** positive PQ control, negative classical-only control and ML-DSA control; a failed control produces only a setup error, never rows.
+- **B8 second tool:** pcap parsed by tshark or the independent OpenSSL trace parser, with group and signature readings matching pq-doctor.
+- **B9 repetition:** three runs per case; disagreement is `unstable` and unpublished, with all three runs kept.
+- **B10 refusal rule:** “not ready” needs a TLS alert or a hello without the algorithm, plus a completed classical handshake for servers; otherwise `could not test`.
+- **B11 integrity:** each row lists its evidence files with SHA-256, and all are covered by the signed snapshot manifest and result receipt.
+- **B12 versioning:** every row records `methodology_version`; v1 rows are re-measured, not relabelled.
+
+## Mobile publishing gate
+
+Mobile cases follow section B and additionally: version depth down to the floor (C1), `evidence_level` shown per row (C2), server-side ClientHello capture and pcap with the address used by the app (C3), recorded debug-CA trust (C4), one workflow-wide `PQ_DOCTOR_VERSION` with release check, macOS asset and shasum, native OpenSSL 3.5+ trace server with version check, and runner runtime-name confirmation (C5). Work proceeds one Android and one iOS case green with full B evidence before the matrix, with the attempt log in `index/results/evidence/mobile-attempt-log.md` (C6). The category is published only after one physical Android phone and one physical iPhone on current OS versions reproduce the platform result; the owner runs the device procedure in `index/harness/mobile/device/README.md`, the server capture is the evidence and the row is `evidence_level: device` (C7). If device and emulator differ, the emulator rows stay unpublished and the difference is written up (C8). Every mobile page carries the limits block and confirmed devices (C9). Mobile rows count in totals only once published (C10).
+
+## Measurement profile checks
+
+Every measured row carries the permanent eleven-check profile (`profile_version: "1.0"`): K1–K4 confidentiality, A1–A6 authentication and R1 clean failure. `index/profile/checks.yaml` defines each pass condition and required evidence, and `index/profile/MAPPING.md` records exactly which existing fields were used. A check without the required evidence is `not_tested`; it is never shown as a fail and never hidden. Levels 1 and 2 are computed from the applicable checks (`pass` only when all applicable checks pass, `fail` if any fails, otherwise `incomplete`), with no composite score. The per-check gap table is in `index/results/evidence/gap-report-v2.md`; the paper tables generated from the mapped 30 December 2026 snapshot are in `index/paper/tables.md` and `tables.json`.
 
 ## Automation and change control
 
