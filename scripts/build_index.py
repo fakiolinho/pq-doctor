@@ -878,7 +878,7 @@ def make_data_page(
     )
     software_doi = str(config.get("software_doi") or "").strip()
     if software_doi:
-        lines.extend([f"Software DOI (pq-doctor): https://doi.org/{software_doi}", ""])
+        lines.extend([f"Measured with pq-doctor: https://doi.org/{software_doi}", ""])
     lines.extend(
         [
             "Raw pq-doctor reports are stored beside the result data in the repository under `index/results/raw/` "

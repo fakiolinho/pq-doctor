@@ -1801,20 +1801,51 @@ class IndexTests(unittest.TestCase):
         doi_report = build_index_site.render_report([], report, {}, base, doi_config)
         doi_block = block(doi_report)
         self.assertIn("Dataset DOI: <a href=\"https://doi.org/10.1234/example.dataset\">", doi_block)
-        self.assertIn("Software DOI: <a href=\"https://doi.org/10.1234/example.software\">", doi_block)
-        self.assertIn('<meta name="citation_doi" content="10.1234/example.dataset">', doi_report)
+        self.assertIn("Measured with pq-doctor: <a href=\"https://doi.org/10.1234/example.software\">", doi_block)
+        self.assertNotIn("Software DOI:", doi_block)
+        doi_report_bib = code_text(doi_block, "bibtex")
+        self.assertNotIn("doi = {", doi_report_bib)
+        self.assertNotIn("10.1234/example.software", doi_report_bib)
+        self.assertIn(
+            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 39c0c9e76c82}",
+            doi_report_bib,
+        )
+        self.assertNotIn('name="citation_doi"', doi_report)
 
         software_only = {**config, "dataset_doi": "", "software_doi": "10.5281/zenodo.25815052"}
         software_home = build_index_site.render_overview([p], latest, results, software_only, now, base)
         software_home_block = block(software_home)
-        self.assertIn("Software DOI: <a href=\"https://doi.org/10.5281/zenodo.25815052\">", software_home_block)
+        self.assertIn(
+            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
+            software_home_block,
+        )
         self.assertNotIn("Dataset DOI:", software_home_block)
-        self.assertIn("doi = {10.5281/zenodo.25815052}", bibtex(software_home_block))
+        software_home_plain = code_text(software_home_block, "plain")
+        software_home_bib = code_text(software_home_block, "bibtex")
+        self.assertNotIn("25815052", software_home_plain)
+        self.assertNotIn("doi = {", software_home_bib)
+        self.assertNotIn("25815052", software_home_bib)
+        self.assertNotIn("Part of the Post-Quantum Index dataset", software_home_bib)
+        software_product = build_index_site.render_product_page(p, [p], results, software_only, now, base)
+        software_product_block = block(software_product)
+        software_product_bib = code_text(software_product_block, "bibtex")
+        self.assertNotIn("doi = {", software_product_bib)
+        self.assertNotIn("25815052", software_product_bib)
+        self.assertIn(
+            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
+            software_product_block,
+        )
         software_report = build_index_site.render_report([], report, {}, base, software_only)
         software_report_block = block(software_report)
-        self.assertIn("Software DOI: <a href=\"https://doi.org/10.5281/zenodo.25815052\">", software_report_block)
-        self.assertIn("doi = {10.5281/zenodo.25815052}", bibtex(software_report_block))
-        self.assertIn('<meta name="citation_doi" content="10.5281/zenodo.25815052">', software_report)
+        self.assertIn(
+            "Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">",
+            software_report_block,
+        )
+        software_report_bib = code_text(software_report_block, "bibtex")
+        self.assertNotIn("doi = {", software_report_bib)
+        self.assertNotIn("25815052", software_report_bib)
+        self.assertNotIn("Part of the Post-Quantum Index dataset", software_report_bib)
+        self.assertNotIn('name="citation_doi"', software_report)
 
         data_page = build_index_site.render_data([p], base, config, latest)
         data_block = block(data_page)
@@ -1830,6 +1861,20 @@ class IndexTests(unittest.TestCase):
         doi_data_block = block(doi_data)
         self.assertIn("https://doi.org/10.1234/example.dataset", doi_data_block)
         self.assertIn("https://doi.org/10.1234/example.software", doi_data_block)
+        doi_data_bib = code_text(doi_data_block, "bibtex")
+        self.assertIn("doi = {10.1234/example.dataset}", doi_data_bib)
+        self.assertNotIn("10.1234/example.software", doi_data_bib)
+        doi_data_plain = code_text(doi_data_block, "plain")
+        self.assertIn("https://doi.org/10.1234/example.dataset", doi_data_plain)
+        self.assertNotIn("10.1234/example.software", doi_data_plain)
+
+        software_data = build_index_site.render_data([p], base, software_only, latest)
+        software_data_block = block(software_data)
+        software_data_plain = code_text(software_data_block, "plain")
+        software_data_bib = code_text(software_data_block, "bibtex")
+        self.assertNotIn("25815052", software_data_plain)
+        self.assertNotIn("doi = {", software_data_bib)
+        self.assertNotIn("25815052", software_data_bib)
 
         scripts = re.findall(r'<script type="application/ld\+json">(.*?)</script>', data_page, re.S)
         self.assertTrue(scripts)
@@ -1842,6 +1887,7 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(dataset["creator"]["@id"], "https://orcid.org/0009-0007-8176-5388")
         self.assertEqual(dataset["creator"]["name"], "Marios Fakiolas")
         self.assertEqual(dataset["dateModified"], "2026-12-30T13:36:47Z")
+        self.assertNotIn("identifier", dataset)
         self.assertGreaterEqual(len(dataset["distribution"]), 2)
         for dist in dataset["distribution"]:
             self.assertTrue(dist["contentUrl"].startswith(base))
@@ -1851,11 +1897,86 @@ class IndexTests(unittest.TestCase):
         ).hexdigest()
         dist_by_url = {d["contentUrl"]: d["sha256"] for d in dataset["distribution"]}
         self.assertEqual(dist_by_url[f"{base}data/latest.json"], expected_latest_sha)
+        doi_scripts = re.findall(r'<script type="application/ld\+json">(.*?)</script>', doi_data, re.S)
+        doi_dataset = next(
+            item for item in json.loads(doi_scripts[-1])["@graph"] if item.get("@type") == "Dataset"
+        )
+        self.assertEqual(doi_dataset["identifier"], "https://doi.org/10.1234/example.dataset")
+        self.assertNotIn("10.1234/example.software", json.dumps(doi_dataset))
+        software_scripts = re.findall(r'<script type="application/ld\+json">(.*?)</script>', software_data, re.S)
+        software_dataset = next(
+            item for item in json.loads(software_scripts[-1])["@graph"] if item.get("@type") == "Dataset"
+        )
+        self.assertNotIn("identifier", software_dataset)
 
         override = (ROOT / "overrides" / "main.html").read_text(encoding="utf-8")
         self.assertIn('"@type": "SoftwareSourceCode"', override)
         self.assertIn("https://orcid.org/0009-0007-8176-5388", override)
         self.assertIn("https://github.com/fakiolinho/pq-doctor", override)
+        self.assertIn('"identifier": "https://doi.org/10.5281/zenodo.25815052"', override)
+
+    def test_software_doi_only_labels_software_citation(self):
+        import datetime as dt
+        import html as html_lib
+        import re
+
+        config = yaml.safe_load((ROOT / "index" / "config.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(config["software_doi"], "10.5281/zenodo.25815052")
+        self.assertEqual(config["dataset_doi"], "")
+        p = product([case()])
+        results = {
+            "demo/1.0/server/default/docker": {
+                "key": "demo/1.0/server/default/docker",
+                "id": "demo",
+                "version": "1.0",
+                "role": "server",
+                "config": "default",
+                "verdict": "ready",
+                "tested_at": "2026-12-29T19:33:00Z",
+            }
+        }
+        latest = {
+            "schema_version": "1",
+            "generated_at": "2026-12-30T13:36:47Z",
+            "pq_doctor_version": "0.65.4",
+            "results": list(results.values()),
+        }
+        base = "https://postquantumindex.org/"
+        now = dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc)
+        report = next(r for r in build_index_site.load_reports() if r["slug"] == "pqc-tls-lab-selfcheck")
+        pages = [
+            build_index_site.render_overview([p], latest, results, config, now, base),
+            build_index_site.render_data([p], base, config, latest),
+            build_index_site.render_product_page(p, [p], results, config, now, base),
+            build_index_site.render_report([], report, {}, base, config),
+        ]
+        for page in pages:
+            match = re.search(r'<section class="cite-this".*?</section>', page, re.S)
+            self.assertIsNotNone(match)
+            block = match.group(0)
+            self.assertIn("Measured with pq-doctor: <a href=\"https://doi.org/10.5281/zenodo.25815052\">", block)
+            bib = re.search(r'<code id="[^"]*-bibtex"[^>]*>(.*?)</code>', block, re.S)
+            self.assertIsNotNone(bib)
+            bib_text = html_lib.unescape(re.sub(r"<[^>]+>", "", bib.group(1)))
+            self.assertNotIn("25815052", bib_text)
+            self.assertNotIn("doi = {", bib_text)
+        self.assertEqual(pages[3].count('name="citation_doi"'), 0)
+        how = (ROOT / "docs" / "how-to-cite.md").read_text(encoding="utf-8")
+        software_bib = how.split("```bibtex", 1)[1].split("```", 1)[0]
+        self.assertIn("doi = {10.5281/zenodo.25815052}", software_bib)
+
+        site_dir = build_index_site.SITE
+        if site_dir.exists():
+            checked_reports = 0
+            for path in site_dir.rglob("*.html"):
+                page_text = path.read_text(encoding="utf-8")
+                self.assertNotIn('name="citation_doi"', page_text, path)
+                for raw in re.findall(r'<code id="[^"]*-bibtex"[^>]*>(.*?)</code>', page_text, re.S):
+                    bib_text = html_lib.unescape(re.sub(r"<[^>]+>", "", raw))
+                    self.assertNotIn("25815052", bib_text, path)
+                if "/reports/" in path.as_posix():
+                    checked_reports += 1
+            self.assertGreater(checked_reports, 0)
 
     def test_citation_docs_packages_and_llms_link(self):
         index_cff = (ROOT / "index" / "CITATION.cff").read_text(encoding="utf-8")
