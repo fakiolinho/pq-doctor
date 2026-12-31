@@ -1,13 +1,18 @@
 use std::process::Command;
 
 fn main() {
-    let commit = Command::new("git")
-        .args(["rev-parse", "--short=12", "HEAD"])
-        .output()
+    let commit = std::env::var("PQ_LAB_COMMIT")
         .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            Command::new("git")
+                .args(["rev-parse", "--short=12", "HEAD"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
         .unwrap_or_else(|| "unknown".into());
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -25,6 +30,7 @@ fn main() {
     );
     println!("cargo:rerun-if-changed=../.git/HEAD");
     println!("cargo:rerun-if-env-changed=PQ_LAB_TAG");
+    println!("cargo:rerun-if-env-changed=PQ_LAB_COMMIT");
     let tag = std::env::var("PQ_LAB_TAG").unwrap_or_default();
     println!("cargo:rustc-env=PQ_LAB_TAG={tag}");
     println!("cargo:rustc-env=PQ_LAB_COMMIT={commit}");
