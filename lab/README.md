@@ -134,9 +134,20 @@ cargo test -p pq-doctor --lib                          # parser tests
 cargo clippy -p pq-lab --all-targets -- -D warnings
 OPENSSL_BIN=/path/to/openssl lab/scripts/check_generated.sh
 python3 lab/scripts/contract_test.py --config lab/.dev/config.toml
-python3 lab/scripts/hygiene_test.py --config lab/.dev/config.toml
+OPENSSL_BIN=/path/to/openssl python3 lab/scripts/hygiene_test.py --config lab/.dev/config.toml
+OPENSSL_BIN=/path/to/openssl python3 lab/scripts/test_roots.py --config lab/.dev/config.toml
+sudo OPENSSL_BIN=/path/to/openssl python3 lab/scripts/test_page_commands.py --config lab/.dev/config.toml --pq-doctor target/debug/pq-doctor
+OPENSSL_BIN=/path/to/openssl bash lab/scripts/nameconstraints_test.sh
+python3 lab/scripts/check_deploy_hygiene.py
 python3 lab/scripts/check_tag_guards.py
 ```
+
+`test_page_commands.py` extracts the 24 command blocks from the rendered
+landing page and runs each in an empty directory against a local instance on
+port 443 (it maps the lab hostnames in `/etc/hosts` for the test only). The
+landing commands need OpenSSL 3.5+ and a curl linked against it; on macOS use
+Homebrew `curl` and `openssl@3`, because the system LibreSSL 3.3 lacks ML-KEM
+groups.
 
 `lab/scripts/capture_examples.sh` refreshes the real captured response
 examples under `lab/examples/`. `lab/scripts/capture_clients.sh` reproduces

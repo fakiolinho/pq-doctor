@@ -153,10 +153,9 @@ a fresh `debian:13` container with system OpenSSL 3.5.10 and ended with
 
 ## Pull-deploy follow-up (after lab-v0.1.0)
 
-The push/SSH/Hetzner-firewall deploy workflow (`lab-deploy.yml`),
-`ci_hcloud_firewall.py` and its helper scripts were removed. CI needs no
-cloud token or SSH key. On a `lab-v<semver>` tag that is an ancestor of
-`main`, the `Lab` workflow builds the Debian 13 binary and `SHA256SUMS`,
+The old push/SSH/firewall deploy workflow and its helper scripts were
+removed. CI needs no cloud token or SSH key. On a `lab-v<semver>` tag that is
+an ancestor of `main`, the `Lab` workflow builds the Debian 13 binary and `SHA256SUMS`,
 signs `SHA256SUMS` with Ed25519 (`PQ_LAB_SIGNING_KEY`) and publishes the
 artifact to the `lab-releases` branch. On the server the unprivileged
 `pq-lab-updater.timer` verifies the signature with

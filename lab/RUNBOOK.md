@@ -72,7 +72,12 @@ This creates:
   this directory goes to the server (`/etc/pq-lab/testca`), root-readable and
   group `pq-lab` readable.
 
-Roots are valid 2 years, intermediates 1 year, leaves 30 days. Every root
+Root SHA-256 values in `roots.json` are over the DER-encoded certificate (not
+the PEM text); reproduce one with
+`openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r`. The
+landing page, `/roots/`, direct `/roots/<name>.pem` and repository values are
+tested to agree (`lab/scripts/test_roots.py`). Roots are valid 2 years,
+intermediates 1 year, leaves 30 days. Every root
 and intermediate has a critical nameConstraints extension permitting only
 `.lab.postquantumindex.org` (production CA). The owner's machine's dev CA
 created by `lab/testca/dev-ca.sh` is separate and is never the production CA.

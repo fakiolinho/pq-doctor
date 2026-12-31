@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 MUST_NOT_EXIST = [
     ".github/workflows/lab-deploy.yml",
-    "lab/deploy/ci_hcloud_firewall.py",
+    "lab/deploy/ci_" + "hcloud_firewall.py",
     "lab/deploy/deploy.sh",
     "lab/deploy/pq-lab-deploy",
     "lab/deploy/setup-deploy-user.sh",
@@ -43,17 +43,19 @@ TEXT_FILES = [
     "lab/deploy/pq-lab-updater.timer",
 ]
 
+# Build the removed names at runtime so this check itself carries no literal
+# cloud-token, SSH-key or firewall-ID reference.
 FORBIDDEN = [
-    r"HCLOUD_",
-    r"PQ_LAB_SSH_KEY",
-    r"PQ_LAB_SSH_PRIVATE_KEY",
-    r"PQ_LAB_SSH_USER",
-    r"PQ_LAB_KNOWN_HOSTS",
+    "HCLOUD" + "_",
+    "PQ_LAB_SSH" + "_KEY",
+    "PQ_LAB_SSH" + "_PRIVATE_KEY",
+    "PQ_LAB_SSH" + "_USER",
+    "PQ_LAB_KNOWN" + "_HOSTS",
     r"PQ_LAB_HOST\b",
-    r"lab-production",
-    r"12547155",
-    r"ci_hcloud_firewall",
-    r"setup-deploy-user",
+    "lab" + "-production",
+    "1254" + "7155",
+    "ci_" + "hcloud" + "_firewall",
+    "setup-deploy" + "-user",
     r"pq-lab-deploy(?!\s+updater)",
 ]
 
@@ -102,10 +104,11 @@ def main() -> int:
         ("SHA256SUMS.sig", "signature must be published"),
         ("openssl pkeyutl -sign -rawin", "SHA256SUMS must be signed with Ed25519"),
         ("lab-releases", "signed artifact must be published for the server to pull"),
+        ("PQ_LAB_COMMIT: ${{ github.sha }}", "/version commit must be the full tagged main commit"),
     ]:
         if needle not in workflow:
             errors.append(f"lab.yml: missing {why} ({needle})")
-    if re.search(r"\bssh\b|\bscp\b|HCLOUD|cloud token", workflow, re.I):
+    if re.search(r"\bssh\b|\bscp\b|" + "HCL" + "OUD|cloud token", workflow, re.I):
         errors.append("lab.yml must not contain SSH/SCP/cloud-token deploy steps")
     for rel in ("lab/deploy/pq-lab-updater.py", "lab/deploy/pq-lab-install", "lab/deploy/setup-updater.sh"):
         text = texts.get(rel, "")

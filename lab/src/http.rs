@@ -366,7 +366,10 @@ fn command_block_html(label: &str, command: &str) -> String {
 }
 
 fn host_commands_html() -> String {
-    let mut out = String::from("<h2 id=\"commands\">Hostnames and copy-paste commands</h2>");
+    let mut out = String::from(
+        "<h2 id=\"commands\">Hostnames and copy-paste commands</h2>\
+         <p class=\"muted\">The commands need OpenSSL 3.5+ and a curl linked against it (on macOS use Homebrew <code>curl</code> and <code>openssl@3</code>; the system LibreSSL 3.3 has no ML-KEM groups). ML-DSA and mixed hosts first download that root from <code>/roots/&lt;name&gt;.pem</code> and verify with the local file; public hosts use the default trust store.</p>",
+    );
     for h in &shared::shared().hostnames {
         let (curl, openssl, doctor) = commands_for(h);
         out.push_str(&format!(
