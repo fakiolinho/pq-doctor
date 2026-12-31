@@ -209,9 +209,23 @@ impl Server {
         self.logs.lock().unwrap().clone()
     }
     fn assert_zero_http_bytes(&self, label: &str) {
-        let logs = self.logs();
+        // The client exits as soon as it refuses to send the request. The
+        // server-side connection thread can still be unwinding the TLS
+        // session when the test process checks the log, so wait briefly for
+        // that thread to record the outcome instead of racing it.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let logs = loop {
+            let logs = self.logs();
+            if !logs.is_empty() {
+                break logs;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "{label}: server was never contacted"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        };
         println!("server log [{label}]: {}", logs.join(" | "));
-        assert!(!logs.is_empty(), "{label}: server was never contacted");
         for line in logs {
             assert!(
                 line.contains("0 HTTP bytes received"),
