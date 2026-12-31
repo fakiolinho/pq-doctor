@@ -1475,6 +1475,7 @@ def render_overview(
             if not any(lib.case_key(product, c) in results for c in cases):
                 continue
             info = lib.headline_for_version(product, version, results)
+            rollup_headline = lib.version_rollup_headline(product, version, results)
             exact = version_exact_labels(product, version, results)
             category = lib.category_label(product["category"])
             meta_bits = [category]
@@ -1491,11 +1492,11 @@ def render_overview(
                 "name": product["name"],
                 "version": version,
                 "url": version_url(product, version),
-                "headline": info["headline"],
+                "headline": rollup_headline,
                 "meta": " · ".join(meta_bits),
                 "latest": version == latest,
                 "search": " ".join([
-                    product["id"], product["name"], version, category, info["headline"], exact,
+                    product["id"], product["name"], version, category, rollup_headline, exact,
                     "lts" if lib.is_lts(product, version) else "",
                     str(info.get("key_exchange") or ""),
                     cnsa2_version_summary(product, version, results)["label"],
@@ -1655,7 +1656,10 @@ def render_overview(
             )
             if signing_product and not version_results and version:
                 tls_label = str(info.get("signature") or "n/a")
-            if signing_product:
+            mixed_latest = bool(version and lib.default_variants_disagree(product, version, results))
+            if mixed_latest:
+                first_text = lib.HEADLINE_DEPENDS_ON_BASE_IMAGE
+            elif signing_product:
                 if info["headline"] == lib.HEADLINE_READY_DEFAULT:
                     first_text = "Signs test messages with a post-quantum signature"
                 elif info["headline"] == lib.HEADLINE_NOT_READY:
@@ -1682,7 +1686,15 @@ def render_overview(
                 first_text = "Could not test: harness failed"
             else:
                 first_text = "Untested"
-            kex = str(info.get("signature") if signing_product else info.get("key_exchange") or "")
+            kex = str(
+                info.get("signature")
+                if signing_product
+                else (
+                    unique_result_values(version_results, lambda r: r.get("key_exchange") or "")
+                    if mixed_latest
+                    else info.get("key_exchange") or ""
+                )
+            )
             meta_bits = [tls_label if tls_label != "n/a" else (kex or "n/a")]
             if tls_label != "n/a" and kex and kex != tls_label:
                 meta_bits.append(kex)
@@ -1704,7 +1716,7 @@ def render_overview(
                 f'<div class="product-summary">Measured: {esc(measured_label)}</div>{usage_line}</div>'
                 f'<div><div class="product-summary">{esc(first_text)}</div>'
                 f'<div class="product-meta-line">{esc(" · ".join(meta_bits))}</div></div>'
-                f'<div class="product-facts">{headline_pill(info["headline"])}'
+                f'<div class="product-facts">{version_headline_pill(product, version, info, results)}'
                 f'<span class="row-evidence">evidence: {esc(evidence_label)}</span>'
                 f'<span>{tested_markup}</span></div></a>'
             )
@@ -2465,6 +2477,72 @@ VARIANT_VERDICT_PHRASES = {
     "unknown": "could not test",
     "interop_gap": "fails with some servers",
 }
+SIGNATURE_VERDICT_PHRASES = {
+    "ready": "ready",
+    "partial": "partly ready",
+    "not_ready": "not ready",
+    "interop_gap": "fails with some servers",
+    "unknown": "could not test",
+    "not_measured": "not measured",
+}
+VERDICT_ORDER = {
+    "ready": 0,
+    "partial": 1,
+    "not_ready": 2,
+    "interop_gap": 3,
+    "unknown": 4,
+    "not_measured": 5,
+}
+
+
+def human_variant_name(result: dict[str, Any], fallback: str) -> str:
+    raw = str(result.get("base_os") or "").strip()
+    if not raw:
+        return fallback
+    text = re.sub(r"\s*\([^)]*\)", "", raw).strip()
+    text = re.sub(r"^Debian GNU/Linux\b", "Debian", text)
+    text = re.sub(r"^Alpine Linux\b", "Alpine", text)
+    text = re.sub(r"^Red Hat Enterprise Linux\b", "RHEL", text)
+    text = re.sub(r"\s+v(?=\d)", " ", text)
+    text = re.sub(r"\s+LTS$", "", text)
+    ubuntu = re.match(r"^(Ubuntu)\s+(\d+\.\d+)(?:\.\d+)?$", text)
+    if ubuntu:
+        text = f"{ubuntu.group(1)} {ubuntu.group(2)}"
+    text = re.sub(r"\s+", " ", text).strip()
+    return text or fallback
+
+
+def variant_display_with_tls(result: dict[str, Any], fallback: str) -> str:
+    name = human_variant_name(result, fallback)
+    library = str(result.get("tls_library") or "").strip()
+    version = str(result.get("tls_library_version") or "").strip() or lib.tls_library_version(result)
+    if version:
+        tls_label = f"{library} {version}".strip()
+        return f"{name} ({tls_label})"
+    return name
+
+
+def ordered_variant_status_parts(
+    rows: list[tuple[str, dict[str, Any]]],
+    phrases: dict[str, str],
+    *,
+    verdict_field: str,
+) -> list[str]:
+    indexed = list(enumerate(rows))
+    indexed.sort(
+        key=lambda item: (
+            VERDICT_ORDER.get(str(item[1][1].get(verdict_field) or "unknown"), 99),
+            item[0],
+        )
+    )
+    parts: list[str] = []
+    for index, (_, (variant, result)) in enumerate(indexed):
+        verdict = str(result.get(verdict_field) or "unknown")
+        phrase = phrases.get(verdict, verdict.replace("_", " "))
+        if index == 0:
+            phrase = phrase[:1].upper() + phrase[1:]
+        parts.append(f"{phrase} on {variant_display_with_tls(result, variant)}")
+    return parts
 
 
 def mixed_default_variant_headline(
@@ -2472,28 +2550,28 @@ def mixed_default_variant_headline(
     version: str,
     results: dict[str, dict[str, Any]],
 ) -> str | None:
-    rows: list[tuple[str, str]] = []
-    seen_variants: set[str] = set()
-    for case in lib.cases_for_version(product, version):
-        if str(case.get("config") or "default") != "default":
-            continue
-        result = results.get(lib.case_key(product, case))
-        if not result:
-            continue
-        variant = lib.case_variant(case)
-        if variant in seen_variants:
-            continue
-        seen_variants.add(variant)
-        rows.append((variant, str(result.get("verdict") or "unknown")))
-    if len(rows) < 2 or len({verdict for _, verdict in rows}) < 2:
+    rows = lib.default_variant_results(product, version, results)
+    verdicts = {str(result.get("verdict") or "unknown") for _, result in rows}
+    if len(rows) < 2 or len(verdicts) < 2:
         return None
-    parts: list[str] = []
-    for index, (variant, verdict) in enumerate(rows):
-        phrase = VARIANT_VERDICT_PHRASES.get(verdict, verdict.replace("_", " "))
-        if index == 0:
-            phrase = phrase[:1].upper() + phrase[1:]
-        parts.append(f"{phrase} on {variant}")
-    return f"{product['name']} {version}: depends on the base image. {', '.join(parts)}."
+    parts = ordered_variant_status_parts(rows, VARIANT_VERDICT_PHRASES, verdict_field="verdict")
+    return (
+        f"{product['name']} {version} post-quantum key exchange depends on the base image. "
+        f"{', '.join(parts)}."
+    )
+
+
+def version_signature_summary_text(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> str:
+    rows = lib.default_variant_results(product, version, results)
+    verdicts = {str(result.get("signature_verdict") or "not_measured") for _, result in rows}
+    if len(rows) > 1 and len(verdicts) > 1:
+        parts = ordered_variant_status_parts(rows, SIGNATURE_VERDICT_PHRASES, verdict_field="signature_verdict")
+        return ", ".join(parts)
+    return verdict_label(lib.signature_state_for_version(product, version, results))
 
 
 def version_headline_pill(
@@ -2502,8 +2580,8 @@ def version_headline_pill(
     info: dict[str, Any],
     results: dict[str, dict[str, Any]],
 ) -> str:
-    if mixed_default_variant_headline(product, version, results):
-        return '<span class="status status-unknown">Depends on the base image</span>'
+    if lib.default_variants_disagree(product, version, results):
+        return f'<span class="status status-unknown">{esc(lib.HEADLINE_DEPENDS_ON_BASE_IMAGE)}</span>'
     return headline_pill(info["headline"])
 
 
@@ -3282,7 +3360,7 @@ def render_version(
             + f'<div class="fact"><dt>Support</dt><dd>{esc(eol_status["label"] if eol_status["known"] else "not recorded")}</dd></div>'
             f'<div class="fact"><dt>{esc(stack_label)}</dt><dd>{esc(tls_display)}</dd></div>'
             f'<div class="fact"><dt>Key exchange</dt><dd>{esc(unique_result_values(version_results, lambda r: r.get("key_exchange") or "") if mixed_headline else (info.get("key_exchange") or ("none offered" if info.get("headline") == lib.HEADLINE_NOT_READY else "n/a")))}</dd></div>'
-            f'<div class="fact"><dt>Signatures</dt><dd>{esc(verdict_label(lib.signature_state_for_version(product, version, results)))}</dd></div>'
+            f'<div class="fact"><dt>Signatures</dt><dd>{esc(version_signature_summary_text(product, version, results))}</dd></div>'
             f'<div class="fact"><dt>After configuration</dt><dd>{esc(after_config)}</dd></div>'
             + (f'<div class="fact"><dt>Evidence level</dt><dd>{esc(evidence_levels_for(product, version, results))}</dd></div>' if lib.is_mobile_product(product) else "")
             + f'<div class="fact"><dt>Last tested</dt><dd>{tested_fact}</dd></div>'
@@ -3525,6 +3603,11 @@ def render_version(
             '<div class="callout"><strong>Signature scheme:</strong> this test measures the signature produced by the product itself. '
             'A different signature scheme requires protocol or implementation support in the product; no configuration switch is claimed here.</div>'
         )
+    elif mixed_headline:
+        parts.append(
+            '<div class="callout"><strong>Depends on the base image.</strong> '
+            'Use a variant whose base image ships a post-quantum TLS stack; see the measured rows above.</div>'
+        )
     else:
         parts.append(render_make_ready(product, version, results))
 
@@ -3573,11 +3656,12 @@ def render_version(
         f'<a href="https://github.com/fakiolinho/pq-doctor/issues/new?template=6_index_dispute.yml&product={esc(product["id"])}&version={esc(version)}" target="_blank" rel="noopener">Open an Index dispute</a> with a reproduction.</div>'
     )
     badge_url = f"{site_base}badges/{product['id']}-{version}.json"
+    badge_message = lib.HEADLINE_DEPENDS_ON_BASE_IMAGE if mixed_headline else info["headline"]
     parts.append(
         '<h3 style="margin-top:2rem">Badge for this version</h3>'
         '<p class="small muted">Show the measured headline for this version on your own project page.</p>'
         + code_block(
-            f"![post-quantum: {info['headline']}](https://img.shields.io/endpoint?url={badge_url})",
+            f"![post-quantum: {badge_message}](https://img.shields.io/endpoint?url={badge_url})",
             copy_id=f"badge-{product['id']}-{version}",
             language="markdown",
             wrap=True,
@@ -3643,7 +3727,10 @@ def render_version(
                 "softwareVersion": str(version),
                 "applicationCategory": lib.category_label(product["category"]),
             },
-            "keywords": [product["id"], str(version), "post-quantum", "ML-KEM", "X25519MLKEM768", info["headline"]],
+            "keywords": [
+                product["id"], str(version), "post-quantum", "ML-KEM", "X25519MLKEM768",
+                lib.HEADLINE_DEPENDS_ON_BASE_IMAGE if mixed_headline else info["headline"],
+            ],
         }],
     )
 
@@ -3681,7 +3768,12 @@ def render_product_page(
     if latest_version:
         sentence = version_sentence(product, latest_version, results)
         after_config = after_configuration_label(product, latest_version, latest_info, latest_results, results)
-        kex = str(latest_info.get("key_exchange") or ("none offered" if latest_info.get("headline") == lib.HEADLINE_NOT_READY else "n/a"))
+        mixed_latest = mixed_default_variant_headline(product, latest_version, results) is not None
+        kex = (
+            unique_result_values(latest_results, lambda r: r.get("key_exchange") or "")
+            if mixed_latest
+            else str(latest_info.get("key_exchange") or ("none offered" if latest_info.get("headline") == lib.HEADLINE_NOT_READY else "n/a"))
+        )
         last_tested = latest_info.get("last_tested")
         if signing_product:
             facts = (
@@ -4870,6 +4962,7 @@ def embed_state_css() -> str:
         ".s-ready{background:#dcfce7;color:#166534}.s-config{background:#fef9c3;color:#854d0e}"
         ".s-not_ready{background:#fee2e2;color:#991b1b}.s-unknown{background:#f3f4f6;color:#374151}"
         ".meta{color:#6b7280;font-size:12px;margin:0 0 8px}"
+        ".rollup{display:block;margin-top:2px;padding:1px 4px;border-radius:4px;font-size:10px;font-weight:600}"
         "</style>"
     )
 
@@ -4899,8 +4992,14 @@ def render_embed_page(product: dict[str, Any], data_product: dict[str, Any], bas
                 content = f'<span class="cell s-{esc(state)}" title="{esc(labels.get(state, state))}">{symbol}</span>'
             cells.append(f"<td>{content}</td>")
         lts = " LTS" if version.get("lts") else ""
+        rollup_note = ""
+        if version.get("headline") == lib.HEADLINE_DEPENDS_ON_BASE_IMAGE:
+            rollup_note = (
+                f'<span class="rollup s-unknown" title="{esc(version["headline"])}">'
+                f'{esc(version["headline"])}</span>'
+            )
         rows.append(
-            f'<tr><td><a href="{esc(version.get("url", ""))}" target="_blank" rel="noopener">{esc(version["version"])}{lts}</a></td>'
+            f'<tr><td><a href="{esc(version.get("url", ""))}" target="_blank" rel="noopener">{esc(version["version"])}{lts}</a>{rollup_note}</td>'
             + "".join(cells) + "</tr>"
         )
     title = f"{product['name']} post-quantum readiness"
@@ -5156,11 +5255,12 @@ def render_llms_txt(
     for product in sorted(products, key=lib.category_sort_key):
         latest_version = lib.latest_version(product)
         info = lib.headline_for_version(product, latest_version, results) if latest_version else {"headline": "Untested", "key_exchange": ""}
+        rollup_headline = lib.version_rollup_headline(product, latest_version, results) if latest_version else "Untested"
         versions = lib.product_versions(product)
         label = markdown_label(product["name"])
         lines.append(
             f"- [{label}]({base}{product['id']}/{latest_version}/): {len(versions)} measured version line(s); "
-            f"latest {latest_version or 'n/a'}: {info.get('headline', 'Untested')} ({info.get('key_exchange') or 'no key exchange'})"
+            f"latest {latest_version or 'n/a'}: {rollup_headline} ({info.get('key_exchange') or 'no key exchange'})"
         )
     lines += ["", "## Reports", ""]
     for report in reports:
@@ -5211,13 +5311,14 @@ def render_llms_full(
         lines.append("")
         for version in lib.product_versions(product):
             info = lib.headline_for_version(product, version, results)
+            rollup_headline = lib.version_rollup_headline(product, version, results)
             exact = version_exact_labels(product, version, results)
             lts = " · LTS" if lib.is_lts(product, version) else ""
             last_tested = info.get("last_tested")
             tested = last_tested.strftime("%Y-%m-%d") if last_tested else "untested"
             version_url = f"{base}{product['id']}/{version}/"
             lines.append(
-                f"- [{version}]({version_url}){lts}: {info.get('headline', 'Untested')} · "
+                f"- [{version}]({version_url}){lts}: {rollup_headline} · "
                 f"key exchange: {info.get('key_exchange') or 'n/a'} · tested as {exact or 'n/a'} · last tested {tested}"
             )
             for case in lib.cases_for_version(product, version):
@@ -5519,8 +5620,9 @@ def main() -> int:
                 SITE / product["id"] / version / "index.html",
                 render_version(product, version, products, results, entries, config, now, base),
             )
-            headline = lib.headline_for_version(product, version, results)["headline"]
+            headline = lib.version_rollup_headline(product, version, results)
             colors = {
+                lib.HEADLINE_DEPENDS_ON_BASE_IMAGE: "lightgrey",
                 lib.HEADLINE_READY_DEFAULT: "brightgreen",
                 lib.HEADLINE_READY_CONFIG: "yellow",
                 lib.HEADLINE_NOT_READY: "red",

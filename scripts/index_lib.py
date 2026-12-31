@@ -48,6 +48,7 @@ HEADLINE_READY_CONFIG = "PQ ready after configuration"
 HEADLINE_NOT_READY = "Not PQ ready"
 HEADLINE_UNKNOWN = "Could not test"
 HEADLINE_UNTESTED = "Untested"
+HEADLINE_DEPENDS_ON_BASE_IMAGE = "Depends on base image"
 
 VERDICT_LABELS = {
     "ready": "PQ ready",
@@ -1501,6 +1502,46 @@ def cases_for_version(product: dict[str, Any], version: str) -> list[dict[str, A
     return [c for c in product.get("cases") or [] if str(c["version"]) == str(version)]
 
 
+def default_variant_results(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> list[tuple[str, dict[str, Any]]]:
+    rows: list[tuple[str, dict[str, Any]]] = []
+    seen: set[str] = set()
+    for case in cases_for_version(product, version):
+        if str(case.get("config") or "default") != "default":
+            continue
+        result = results.get(case_key(product, case))
+        if not result:
+            continue
+        variant = case_variant(case)
+        if variant in seen:
+            continue
+        seen.add(variant)
+        rows.append((variant, result))
+    return rows
+
+
+def default_variants_disagree(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> bool:
+    rows = default_variant_results(product, version, results)
+    return len(rows) > 1 and len({str(result.get("verdict") or "unknown") for _, result in rows}) > 1
+
+
+def version_rollup_headline(
+    product: dict[str, Any],
+    version: str,
+    results: dict[str, dict[str, Any]],
+) -> str:
+    if default_variants_disagree(product, version, results):
+        return HEADLINE_DEPENDS_ON_BASE_IMAGE
+    return headline_for_version(product, version, results)["headline"]
+
+
 def headline_for_version(
     product: dict[str, Any],
     version: str,
@@ -1917,6 +1958,8 @@ def build_data_v1(
         case_rows = []
         for version in versions:
             info = headline_for_version(product, version, results)
+            mixed_variants = default_variants_disagree(product, str(version), results)
+            rollup_headline = HEADLINE_DEPENDS_ON_BASE_IMAGE if mixed_variants else info["headline"]
             variants = list(dict.fromkeys(case_variant(c) for c in product.get("cases") or [] if str(c["version"]) == str(version)))
             variant_rows = []
             for variant in variants:
@@ -1935,8 +1978,8 @@ def build_data_v1(
             version_rows.append({
                 "version": str(version),
                 "lts": is_lts(product, version),
-                "state": version_state(info["headline"]),
-                "headline": info["headline"],
+                "state": "unknown" if mixed_variants else version_state(info["headline"]),
+                "headline": rollup_headline,
                 "key_exchange": info.get("key_exchange") or "",
                 "signature_verdict": signature_state_for_version(product, str(version), results),
                 "variants": variant_rows,

@@ -205,7 +205,10 @@ def make_product_page(
                 version_cell += " **LTS**"
             if versions_exact:
                 version_cell += " (tested as " + ", ".join(sorted(versions_exact)) + ")"
-            default_cell = verdict_label(default_result.get("verdict")) if default_result else "Untested"
+            if lib.default_variants_disagree(product, str(version), results):
+                default_cell = lib.HEADLINE_DEPENDS_ON_BASE_IMAGE
+            else:
+                default_cell = verdict_label(default_result.get("verdict")) if default_result else "Untested"
             config_parts: list[str] = []
             for c, r in named_results:
                 label = c.get("config_label") or c.get("config")
@@ -406,7 +409,7 @@ def make_product_page(
         lines.append("")
         lines.append("```markdown")
         lines.append(
-            f"![post-quantum: {lib.headline_for_version(product, latest, results)['headline']}](https://img.shields.io/endpoint?url={badge_url})"
+            f"![post-quantum: {lib.version_rollup_headline(product, latest, results)}](https://img.shields.io/endpoint?url={badge_url})"
         )
         lines.append("```")
         lines.append("")
@@ -491,7 +494,7 @@ def make_overview_page(
                     [
                         f"[{lib.markdown_cell(product['name'])}]({product['id']}.md)",
                         lib.markdown_cell(latest or "n/a"),
-                        lib.markdown_cell(info["headline"]),
+                        lib.markdown_cell(lib.version_rollup_headline(product, latest, results) if latest else info["headline"]),
                         lib.markdown_cell(first_default or "n/a"),
                         lib.markdown_cell(first_any or "n/a"),
                         marker,
@@ -899,6 +902,7 @@ def write_badges(
     badge_dir = out_dir / "badges"
     badge_dir.mkdir(parents=True, exist_ok=True)
     colors = {
+        lib.HEADLINE_DEPENDS_ON_BASE_IMAGE: "lightgrey",
         lib.HEADLINE_READY_DEFAULT: "brightgreen",
         lib.HEADLINE_READY_CONFIG: "yellow",
         lib.HEADLINE_NOT_READY: "red",
@@ -906,7 +910,7 @@ def write_badges(
     }
     for product in products:
         for version in lib.product_versions(product):
-            headline = lib.headline_for_version(product, version, results)["headline"]
+            headline = lib.version_rollup_headline(product, version, results)
             payload = {
                 "schemaVersion": 1,
                 "label": "post-quantum",

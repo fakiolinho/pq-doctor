@@ -1959,20 +1959,6 @@ class IndexTests(unittest.TestCase):
                 page_path = site_dir / product["id"] / version / "index.html"
                 if not page_path.exists():
                     continue
-                rows: list[tuple[str, str]] = []
-                seen_variants: set[str] = set()
-                for case in lib.cases_for_version(product, version):
-                    if str(case.get("config") or "default") != "default":
-                        continue
-                    result = results.get(lib.case_key(product, case))
-                    if not result:
-                        continue
-                    variant = lib.case_variant(case)
-                    if variant in seen_variants:
-                        continue
-                    seen_variants.add(variant)
-                    rows.append((variant, str(result.get("verdict") or "unknown")))
-                verdicts = {verdict for _, verdict in rows}
                 page = page_path.read_text(encoding="utf-8")
                 h1_match = re.search(r"<h1>(.*?)</h1>", page, re.S)
                 self.assertIsNotNone(h1_match, page_path)
@@ -1980,22 +1966,171 @@ class IndexTests(unittest.TestCase):
                 answer_match = re.search(r'<p class="answer-sentence">(.*?)</p>', page, re.S)
                 self.assertIsNotNone(answer_match, page_path)
                 answer = html_lib.unescape(re.sub(r"<[^>]+>", "", answer_match.group(1))).strip()
-                if len(rows) > 1 and len(verdicts) > 1:
+                if lib.default_variants_disagree(product, version, results):
                     expected = build_index_site.mixed_default_variant_headline(product, version, results)
                     self.assertIsNotNone(expected)
                     # A single-verdict headline on disagreeing default rows must fail this test.
                     self.assertNotIn("post-quantum ready?", h1, page_path)
+                    self.assertTrue(
+                        expected.startswith(
+                            f"{product['name']} {version} post-quantum key exchange depends on the base image."
+                        ),
+                        expected,
+                    )
                     self.assertEqual(h1, expected, page_path)
                     self.assertEqual(answer, expected, page_path)
-                    self.assertIn("depends on the base image", h1, page_path)
                     mixed_pages.append(f"/{product['id']}/{version}/")
+                    sig_match = re.search(r"<dt>Signatures</dt><dd>(.*?)</dd>", page, re.S)
+                    self.assertIsNotNone(sig_match, page_path)
+                    sig = html_lib.unescape(re.sub(r"<[^>]+>", "", sig_match.group(1))).strip()
+                    self.assertEqual(sig, build_index_site.version_signature_summary_text(product, version, results))
                 else:
                     self.assertNotIn("depends on the base image", h1, page_path)
         self.assertIn("/php/8.1/", mixed_pages)
         php_page = (site_dir / "php" / "8.1" / "index.html").read_text(encoding="utf-8")
         self.assertIn(
-            "<h1>PHP 8.1: depends on the base image. Ready on debian-cli, not ready on alpine.</h1>",
+            "<h1>PHP 8.1 post-quantum key exchange depends on the base image. Ready on Debian 13 (OpenSSL 3.5.4), not ready on Alpine 3.21 (OpenSSL 3.3.5).</h1>",
             php_page,
+        )
+        self.assertIn(
+            "<dt>Signatures</dt><dd>Ready on Debian 13 (OpenSSL 3.5.4), not ready on Alpine 3.21 (OpenSSL 3.3.5)</dd>",
+            php_page,
+        )
+        dotnet_page = (site_dir / "dotnet" / "10" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Ready on Ubuntu 26.04 (OpenSSL 3.5.5), not ready on Ubuntu 24.04 (OpenSSL 3.0.13).", dotnet_page)
+        self.assertLess(
+            dotnet_page.index("Ready on Ubuntu 26.04 (OpenSSL 3.5.5)"),
+            dotnet_page.index("not ready on Ubuntu 24.04 (OpenSSL 3.0.13)"),
+        )
+
+    def test_mixed_variant_rollups(self):
+        import datetime as dt
+        import html as html_lib
+        import re
+
+        site_dir = build_index_site.SITE
+        self.assertTrue(site_dir.exists(), "run scripts/build_index_site.py before tests")
+        products = [p for p in lib.load_products() if p.get("published", True) is not False]
+        results = lib.result_map(lib.load_results().get("results", []))
+        mixed = [
+            (product, version)
+            for product in products
+            for version in lib.product_versions(product)
+            if lib.default_variants_disagree(product, version, results)
+        ]
+        self.assertGreaterEqual(len(mixed), 4)
+        data_v1 = json.loads((site_dir / "data" / "v1" / "index.json").read_text(encoding="utf-8"))
+        v1_by_id = {item["id"]: item for item in data_v1["products"]}
+        llms_full = (site_dir / "llms-full.txt").read_text(encoding="utf-8")
+        search_index = re.search(
+            r'<script type="application/json" id="search-index">(.*?)</script>',
+            (site_dir / "index.html").read_text(encoding="utf-8"),
+            re.S,
+        )
+        self.assertIsNotNone(search_index)
+        search_rows = json.loads(search_index.group(1))
+        # Per-version rollups checked here: badge JSON, embed HTML, data/v1 JSON,
+        # llms-full.txt, home search rollup, product page version row, version page
+        # headline/answer/JSON-LD/badge markdown, and npm/PyPI dataset snapshots.
+        for prod, version in mixed:
+            badge = json.loads((site_dir / "badges" / f"{prod['id']}-{version}.json").read_text(encoding="utf-8"))
+            self.assertEqual(badge["message"], "Depends on base image")
+            self.assertEqual(badge["color"], "lightgrey")
+            embed = (site_dir / "embed" / prod["id"] / "index.html").read_text(encoding="utf-8")
+            self.assertIn(
+                '<span class="rollup s-unknown" title="Depends on base image">Depends on base image</span>',
+                embed,
+            )
+            version_row = next(
+                row for row in v1_by_id[prod["id"]]["versions"] if row["version"] == version
+            )
+            self.assertEqual(version_row["headline"], "Depends on base image")
+            self.assertEqual(version_row["state"], "unknown")
+            version_link = f"- [{version}](https://postquantumindex.org/{prod['id']}/{version}/)"
+            matching_line = next(
+                (line for line in llms_full.splitlines() if line.startswith(version_link)),
+                "",
+            )
+            self.assertIn(": Depends on base image ·", matching_line)
+            search_row = next(
+                row for row in search_rows
+                if row["product"] == prod["id"] and row["version"] == version
+            )
+            self.assertEqual(search_row["headline"], "Depends on base image")
+            version_page = (site_dir / prod["id"] / version / "index.html").read_text(encoding="utf-8")
+            expected_headline = build_index_site.mixed_default_variant_headline(prod, version, results)
+            self.assertIn(
+                f'<code id="badge-{prod["id"]}-{version}" class="language-markdown">',
+                version_page,
+            )
+            self.assertIn(
+                "![<span class=\"nt\">post-quantum: Depends on base image</span>]",
+                version_page,
+            )
+            self.assertIn(f'"headline":"{expected_headline}"', version_page)
+            product_page = (site_dir / prod["id"] / "index.html").read_text(encoding="utf-8")
+            self.assertIn("Depends on base image", product_page)
+        for package_path in (
+            ROOT / "packages" / "npm" / "index.json",
+            ROOT / "packages" / "pypi" / "pq_index_data" / "data.json",
+        ):
+            package = json.loads(package_path.read_text(encoding="utf-8"))
+            package_by_id = {item["id"]: item for item in package["products"]}
+            for prod, version in mixed:
+                row = next(v for v in package_by_id[prod["id"]]["versions"] if v["version"] == version)
+                self.assertEqual(row["headline"], "Depends on base image", package_path)
+                self.assertEqual(row["state"], "unknown", package_path)
+
+        # Latest-version rollups: home row, product page, llms.txt and llms-full.txt.
+        p = product([
+            case(version="1.0", role="client", config="default", variant="alpine"),
+            case(version="1.0", role="client", config="default", variant="debian-cli"),
+        ], pid="mix")
+        p["name"] = "Mix"
+        mix_results = {
+            "mix/1.0/client/default/alpine": {
+                "key": "mix/1.0/client/default/alpine", "id": "mix", "version": "1.0",
+                "role": "client", "config": "default", "verdict": "not_ready",
+                "base_os": "Alpine Linux v3.21", "tls_library": "OpenSSL", "tls_library_version": "3.3.5",
+                "signature_verdict": "not_ready", "tested_at": "2026-12-29T19:33:00Z",
+            },
+            "mix/1.0/client/default/debian-cli": {
+                "key": "mix/1.0/client/default/debian-cli", "id": "mix", "version": "1.0",
+                "role": "client", "config": "default", "verdict": "ready",
+                "base_os": "Debian GNU/Linux 13 (trixie)", "tls_library": "OpenSSL", "tls_library_version": "3.5.4",
+                "signature_verdict": "ready", "tested_at": "2026-12-29T19:33:00Z",
+            },
+        }
+        latest = {
+            "schema_version": "1", "generated_at": "2026-12-30T13:36:47Z",
+            "pq_doctor_version": "0.65.4", "results": list(mix_results.values()),
+        }
+        config = {"stale_days": 30, "pq_doctor_version": "0.65.4", "dataset_doi": "", "software_doi": ""}
+        base = "https://postquantumindex.org/"
+        now = dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc)
+        expected_mix = (
+            "Mix 1.0 post-quantum key exchange depends on the base image. "
+            "Ready on Debian 13 (OpenSSL 3.5.4), not ready on Alpine 3.21 (OpenSSL 3.3.5)."
+        )
+        self.assertEqual(
+            build_index_site.mixed_default_variant_headline(p, "1.0", mix_results),
+            expected_mix,
+        )
+        home = build_index_site.render_overview([p], latest, mix_results, config, now, base)
+        home_row = re.search(r'data-product="mix".*?</a>', home, re.S)
+        self.assertIsNotNone(home_row)
+        self.assertIn("Depends on base image", home_row.group(0))
+        self.assertIn("status-unknown", home_row.group(0))
+        product_page = build_index_site.render_product_page(p, [p], mix_results, config, now, base)
+        self.assertIn(expected_mix, product_page)
+        self.assertIn("Depends on base image", product_page)
+        llms = build_index_site.render_llms_txt([p], mix_results, [], latest, base)
+        self.assertIn("latest 1.0: Depends on base image", llms)
+        llms_full_synthetic = build_index_site.render_llms_full([p], mix_results, [], latest, base)
+        self.assertIn(": Depends on base image ·", llms_full_synthetic)
+        self.assertEqual(
+            build_index_site.version_signature_summary_text(p, "1.0", mix_results),
+            "Ready on Debian 13 (OpenSSL 3.5.4), not ready on Alpine 3.21 (OpenSSL 3.3.5)",
         )
 
     def test_version_page_citation_all_variants_and_row_controls(self):
