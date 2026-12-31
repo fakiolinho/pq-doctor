@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -615,6 +616,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
 
     new_by_key: dict[str, dict[str, Any]] = {}
     raw_sources: dict[str, Path] = {}
+    attachment_sources: dict[str, list[Path]] = {}
     result_files = find_result_files(incoming)
     if not result_files:
         raise SystemExit(f"no result.json files found under {incoming}")
@@ -629,6 +631,16 @@ def cmd_collect(args: argparse.Namespace) -> int:
         raw = path.parent / "raw.json"
         if raw.exists():
             raw_sources[key] = raw
+        attachments = [
+            item for item in sorted(path.parent.iterdir())
+            if item.is_file() and item.name not in {
+                "result.json", "raw.json", "error.log", "service.log",
+                "boot.log", "gradle-build.log", "signature.json",
+                "raw-cnsa2.json", "raw-fips.json",
+            }
+        ]
+        if attachments:
+            attachment_sources[key] = attachments
 
     merged = dict(old_by_key)
     changed: list[dict[str, Any]] = []
@@ -700,6 +712,26 @@ def cmd_collect(args: argparse.Namespace) -> int:
     for source, dest in raw_destinations:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, dest)
+    for key, sources in attachment_sources.items():
+        slug = result_slug(key)
+        evidence_files = []
+        for source in sources:
+            if results_dir.resolve() == lib.RESULTS_DIR.resolve():
+                rel = Path("index") / "results" / "evidence" / "attachments" / slug / source.name
+                dest = ROOT / rel
+                recorded = rel.as_posix()
+            else:
+                dest = results_dir / "evidence" / "attachments" / slug / source.name
+                recorded = dest.as_posix()
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, dest)
+            evidence_files.append({
+                "path": recorded,
+                "sha256": hashlib.sha256(dest.read_bytes()).hexdigest(),
+                "bytes": dest.stat().st_size,
+            })
+        if evidence_files:
+            merged[key]["evidence_files"] = evidence_files
 
     for result in merged.values():
         result["stale"] = stale_now(result, stale_days, now)

@@ -1901,7 +1901,7 @@ class IndexTests(unittest.TestCase):
             text = code_text(citation_block, "bibtex")
             self.assertTrue(text.startswith("@misc{"), text)
             self.assertEqual(text.count("{"), text.count("}"), text)
-            for field in ("author = {Fakiolas, Marios}", "title = {", "year = {2026}", "url = {", "note = {Snapshot 2026-12-30, sha256 cd2162a2bde0}"):
+            for field in ("author = {Fakiolas, Marios}", "title = {", "year = {2026}", "url = {", "note = {Snapshot 2026-12-30, sha256 edfe48f215e2}"):
                 self.assertIn(field, text)
             return text
 
@@ -1922,7 +1922,7 @@ class IndexTests(unittest.TestCase):
         product_block = block(product_page)
         product_plain = code_text(product_block, "plain")
         self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo, all measured versions.", product_plain)
-        self.assertIn("Snapshot 2026-12-30, sha256 cd2162a2bde0. https://postquantumindex.org/demo/", product_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 edfe48f215e2. https://postquantumindex.org/demo/", product_plain)
         self.assertIn('href="/data/CITATION.cff"', product_block)
         self.assertNotIn("doi.org", product_block)
         product_bib = code_text(product_block, "bibtex")
@@ -1953,7 +1953,7 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("doi = {", doi_report_bib)
         self.assertNotIn("10.1234/example.software", doi_report_bib)
         self.assertIn(
-            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 cd2162a2bde0}",
+            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 edfe48f215e2}",
             doi_report_bib,
         )
         self.assertNotIn('name="citation_doi"', doi_report)
@@ -1985,7 +1985,7 @@ class IndexTests(unittest.TestCase):
         software_version_block = block(software_version)
         software_version_plain = code_text(software_version_block, "plain")
         self.assertIn("Fakiolas, M. (2026). Post-Quantum Index: Demo 1.0, server, default.", software_version_plain)
-        self.assertIn("Snapshot 2026-12-30, sha256 cd2162a2bde0. https://postquantumindex.org/demo/1.0/", software_version_plain)
+        self.assertIn("Snapshot 2026-12-30, sha256 edfe48f215e2. https://postquantumindex.org/demo/1.0/", software_version_plain)
         software_version_bib = code_text(software_version_block, "bibtex")
         self.assertNotIn("doi = {", software_version_bib)
         self.assertNotIn("25815052", software_version_bib)
@@ -2031,7 +2031,7 @@ class IndexTests(unittest.TestCase):
         doi_version_bib = code_text(block(doi_version), "bibtex")
         self.assertNotIn("doi = {", doi_version_bib)
         self.assertIn(
-            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 cd2162a2bde0}",
+            "note = {Part of the Post-Quantum Index dataset, doi:10.1234/example.dataset. Snapshot 2026-12-30, sha256 edfe48f215e2}",
             doi_version_bib,
         )
 
@@ -2479,7 +2479,7 @@ class IndexTests(unittest.TestCase):
         alpine_row = data["rows"]["case-php-8.1-client-default-alpine"]
         self.assertEqual(alpine_row["plain"], (
             "Fakiolas, M. (2026). Post-Quantum Index: PHP 8.1, client, default, "
-            "Alpine 3.21 (OpenSSL 3.3.5). Snapshot 2026-12-30, sha256 cd2162a2bde0. "
+            "Alpine 3.21 (OpenSSL 3.3.5). Snapshot 2026-12-30, sha256 edfe48f215e2. "
             "https://postquantumindex.org/php/8.1/#case-php-8.1-client-default-alpine"
         ))
         self.assertIn("@misc{pqindex_php_8_1_client_default_alpine,", alpine_row["bibtex"])
@@ -2628,7 +2628,7 @@ class IndexTests(unittest.TestCase):
         how = (ROOT / "docs" / "how-to-cite.md").read_text(encoding="utf-8")
         self.assertIn("Cite one measured row", how)
         self.assertIn("nginx 1.31, server, default", how)
-        self.assertIn("Snapshot 2026-12-30, sha256 cd2162a2bde0", how)
+        self.assertIn("Snapshot 2026-12-30, sha256 edfe48f215e2", how)
         self.assertIn("https://doi.org/10.5281/zenodo.25815052", how)
         self.assertIn("doi = {10.5281/zenodo.25815052}", how)
         self.assertNotIn("10.5281/zenodo.25815053", how)
