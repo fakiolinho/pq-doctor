@@ -1,7 +1,58 @@
 (function () {
   var root = document.documentElement;
   var THEME_KEY = "pq-index-theme";
+  var SIDEBAR_SCROLL_KEY = "pq-index-sidebar-scroll";
   var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+  function readSidebarScroll() {
+    try {
+      var raw = window.sessionStorage.getItem(SIDEBAR_SCROLL_KEY);
+      if (raw === null) return null;
+      var value = parseInt(raw, 10);
+      return isNaN(value) ? null : value;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeSidebarScroll(value) {
+    try {
+      window.sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(Math.max(0, Math.round(value || 0))));
+    } catch (e) {}
+  }
+
+  function restoreSidebarScroll() {
+    var sidebar = document.getElementById("sidebar");
+    if (!sidebar) return;
+    var saved = readSidebarScroll();
+    if (saved === null) return;
+    if (Math.abs(sidebar.scrollTop - saved) > 1) sidebar.scrollTop = saved;
+  }
+
+  function initSidebarScrollPersistence() {
+    var sidebar = document.getElementById("sidebar");
+    if (!sidebar) return;
+    restoreSidebarScroll();
+    var scheduled = false;
+    function save() {
+      writeSidebarScroll(sidebar.scrollTop);
+    }
+    sidebar.addEventListener("scroll", function () {
+      if (scheduled) return;
+      scheduled = true;
+      window.requestAnimationFrame(function () {
+        scheduled = false;
+        save();
+      });
+    }, { passive: true });
+    sidebar.addEventListener("click", function (event) {
+      var target = event.target;
+      if (target && target.closest && target.closest("a.nav-item")) save();
+    });
+    window.addEventListener("pagehide", save);
+    window.addEventListener("beforeunload", save);
+    window.requestAnimationFrame(restoreSidebarScroll);
+  }
 
   function storedChoice() {
     try {
@@ -25,6 +76,7 @@
   }
 
   applyTheme(storedChoice());
+  initSidebarScrollPersistence();
   if (media) {
     var onSystemChange = function () {
       if (storedChoice() === "system") applyTheme("system");
@@ -157,6 +209,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     applyTheme(storedChoice());
+    restoreSidebarScroll();
 
     Array.prototype.forEach.call(document.querySelectorAll(".theme-option[data-theme-choice]"), function (button) {
       button.addEventListener("click", function () {

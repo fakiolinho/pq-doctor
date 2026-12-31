@@ -3131,6 +3131,20 @@ class IndexTests(unittest.TestCase):
         self.assertIn("html[data-theme=\"dark\"] .cite-dialog-card { background: #0b1120;", css)
         self.assertIn("html[data-theme=\"dark\"] .cite-dialog-close {", css)
 
+    def test_sidebar_scroll_position_persists_across_navigation(self):
+        js = (ROOT / "index" / "site" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('var SIDEBAR_SCROLL_KEY = "pq-index-sidebar-scroll";', js)
+        self.assertIn("sessionStorage.getItem(SIDEBAR_SCROLL_KEY)", js)
+        self.assertIn("sessionStorage.setItem(SIDEBAR_SCROLL_KEY", js)
+        self.assertIn("function restoreSidebarScroll()", js)
+        self.assertIn("function initSidebarScrollPersistence()", js)
+        self.assertIn('sidebar.addEventListener("scroll"', js)
+        self.assertIn('target.closest("a.nav-item")', js)
+        self.assertIn('window.addEventListener("pagehide", save)', js)
+        self.assertIn('window.addEventListener("beforeunload", save)', js)
+        self.assertIn("initSidebarScrollPersistence();", js)
+        self.assertIn("restoreSidebarScroll();", js)
+
     def test_built_site_bibtex_keys_are_unique_except_dataset(self):
         import html as html_lib
         import re
