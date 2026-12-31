@@ -42,6 +42,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
+          fetch-depth: 0
           persist-credentials: false
       - name: Locate the tested Lab release artifact on main
         id: release
@@ -59,10 +60,6 @@ jobs:
               echo "::error::run $run_id is not a successful Lab workflow run on main"
               exit 1
             fi
-            if [ "$sha" != "$head_sha" ]; then
-              echo "::error::run $run_id is for $sha, but main is $head_sha"
-              exit 1
-            fi
           else
             line="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=lab.yml --branch=main --status=success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')"
             run_id="${line%% *}"
@@ -71,8 +68,20 @@ jobs:
               echo "::error::no successful Lab workflow run on main; run Lab first"
               exit 1
             fi
-            if [ "$sha" != "$head_sha" ]; then
-              echo "::error::latest successful Lab run is $sha, but main is $head_sha; wait for Lab on main to pass or pass run_id"
+          fi
+          # lab/ is path-filtered, so unrelated commits may land on main without
+          # a new Lab run. The artifact is usable as long as nothing under lab/
+          # changed after the Lab run that produced it.
+          if [ "$sha" != "$head_sha" ]; then
+            if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+              echo "::error::cannot resolve artifact commit $sha; fetch it or pass a newer run_id"
+              exit 1
+            fi
+            lab_changes="$(git diff --name-only "$sha" "$head_sha" -- lab/)"
+            if [ -n "$lab_changes" ]; then
+              echo "::error::lab/ changed since Lab run $run_id ($sha):"
+              echo "$lab_changes"
+              echo "::error::wait for Lab on main to pass before deploying"
               exit 1
             fi
           fi
