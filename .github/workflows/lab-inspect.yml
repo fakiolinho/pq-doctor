@@ -1,0 +1,78 @@
+name: Lab inspect
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Configure SSH
+        env:
+          PQ_LAB_SSH_KEY: ${{ secrets.PQ_LAB_SSH_KEY }}
+          PQ_LAB_KNOWN_HOSTS: ${{ secrets.PQ_LAB_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 ~/.ssh; umask 077
+          printf '%s\n' "$PQ_LAB_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$PQ_LAB_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'CFG'
+          Host *
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            BatchMode yes
+          CFG
+          chmod 600 ~/.ssh/config
+      - name: Open firewall
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          HCLOUD_FIREWALL_ID: "12547155"
+        run: |
+          set -euo pipefail
+          git show 824aec65^:lab/deploy/ci_hcloud_firewall.py > /tmp/fw.py
+          python3 /tmp/fw.py open --state-file "$RUNNER_TEMP/fw.json"
+      - name: Inspect server
+        run: |
+          set -euo pipefail
+          ssh root@46.62.168.183 'bash -s' <<'REMOTE'
+          set -e
+          echo "== host/openssl =="
+          hostname; openssl version
+          echo "== service =="
+          systemctl is-active pq-lab || true
+          systemctl status pq-lab --no-pager 2>&1 | head -12 || true
+          echo "== files =="
+          ls -l /etc/pq-lab/cloudflare.ini /etc/pq-lab/public/fullchain.pem /usr/local/sbin/pq-lab-issue-public-cert.sh /usr/local/sbin/pq-lab-certbot-deploy.sh 2>&1 || true
+          echo "== cert =="
+          openssl x509 -in /etc/pq-lab/public/fullchain.pem -noout -text 2>&1 | grep -E 'Public Key Algorithm|Public-Key|ASN1 OID|Signature Algorithm' | head -10 || true
+          certbot certificates 2>&1 | head -40 || true
+          echo "== installed =="
+          ls -l /usr/local/bin/pq-lab /usr/local/bin/pq-lab.tag /usr/local/bin/pq-lab.commit 2>&1 || true
+          cat /usr/local/bin/pq-lab.tag /usr/local/bin/pq-lab.commit 2>&1 || true
+          echo "== config paths =="
+          grep -E '^(listen|metrics_listen|base_domain|public_cert|public_key|roots_dir|status_file|counters_file|mldsa65_cert)' /etc/pq-lab/config.toml 2>&1 || true
+          echo "== updater =="
+          ls -l /etc/pq-lab/updater.env /etc/pq-lab/release-signing.pub.pem 2>&1 || true
+          systemctl status pq-lab-updater.timer --no-pager 2>&1 | head -10 || true
+          echo "== deploy user =="
+          id pq-lab-deploy 2>&1 || true
+          ls -l /usr/local/sbin/pq-lab-deploy 2>&1 || true
+          REMOTE
+      - name: Restore firewall
+        if: always()
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          HCLOUD_FIREWALL_ID: "12547155"
+        run: |
+          set -euo pipefail
+          if [ -f /tmp/fw.py ] && [ -f "$RUNNER_TEMP/fw.json" ]; then
+            python3 /tmp/fw.py restore --state-file "$RUNNER_TEMP/fw.json"
+          fi
