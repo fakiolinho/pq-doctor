@@ -1,9 +1,12 @@
 // Per-worker TCP connection-marker proxy for reused reference servers.
-// It listens on :8443 and forwards each connection to the upstream from
-// /config/current.json, logging an attempt_id marker for every connection.
+// It listens on :8443, reads the first TLS record (ClientHello) from each
+// connection, logs the attempt id, ClientHello random and upstream local
+// address/port, then relays the record and the rest of the connection.
 package main
 
 import (
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +19,30 @@ import (
 type config struct {
 	AttemptID string `json:"attempt_id"`
 	Upstream  string `json:"upstream"`
+}
+
+func readFirstRecord(client net.Conn) ([]byte, string, error) {
+	_ = client.SetReadDeadline(time.Now().Add(5 * time.Second))
+	header := make([]byte, 5)
+	if _, err := io.ReadFull(client, header); err != nil {
+		return nil, "", err
+	}
+	length := int(binary.BigEndian.Uint16(header[3:5]))
+	if length < 0 || length > 65535 {
+		return header, "", fmt.Errorf("invalid TLS record length %d", length)
+	}
+	body := make([]byte, length)
+	if _, err := io.ReadFull(client, body); err != nil {
+		return append(header, body...), "", err
+	}
+	_ = client.SetReadDeadline(time.Time{})
+	random := ""
+	// TLS record type 0x16 (handshake); handshake type 0x01 (ClientHello);
+	// layout: record 5 bytes + handshake header 4 + legacy_version 2 + random 32.
+	if header[0] == 0x16 && len(body) >= 4+2+32 && body[0] == 0x01 {
+		random = hex.EncodeToString(body[4+2 : 4+2+32])
+	}
+	return append(header, body...), random, nil
 }
 
 func handle(client net.Conn, dir string) {
@@ -31,19 +58,32 @@ func handle(client net.Conn, dir string) {
 	attempts := filepath.Join(dir, "attempts")
 	_ = os.MkdirAll(attempts, 0755)
 	f, err := os.OpenFile(filepath.Join(attempts, cfg.AttemptID+".log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
-	if err == nil {
-		fmt.Fprintf(f, "attempt_id=%s proxy_accept client=%s upstream=%s\n", cfg.AttemptID, client.RemoteAddr().String(), cfg.Upstream)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	first, random, readErr := readFirstRecord(client)
+	if readErr != nil {
+		fmt.Fprintf(f, "attempt_id=%s proxy_read_error=%v\n", cfg.AttemptID, readErr)
 		_ = f.Sync()
+		return
 	}
 	upstream, err := net.DialTimeout("tcp", cfg.Upstream, 5*time.Second)
 	if err != nil {
-		if f != nil {
-			fmt.Fprintf(f, "attempt_id=%s proxy_connect_error=%v\n", cfg.AttemptID, err)
-			f.Close()
-		}
+		fmt.Fprintf(f, "attempt_id=%s proxy_connect_error=%v\n", cfg.AttemptID, err)
+		_ = f.Sync()
 		return
 	}
 	defer upstream.Close()
+	local := upstream.LocalAddr().String()
+	fmt.Fprintf(f, "attempt_id=%s proxy_accept client=%s upstream=%s upstream_local=%s client_hello_random=%s\n",
+		cfg.AttemptID, client.RemoteAddr().String(), cfg.Upstream, local, random)
+	_ = f.Sync()
+	if _, err := upstream.Write(first); err != nil {
+		fmt.Fprintf(f, "attempt_id=%s proxy_write_error=%v\n", cfg.AttemptID, err)
+		_ = f.Sync()
+		return
+	}
 	done := make(chan struct{}, 2)
 	go func() {
 		_, _ = io.Copy(upstream, client)
@@ -61,10 +101,7 @@ func handle(client net.Conn, dir string) {
 	}()
 	<-done
 	<-done
-	if f != nil {
-		fmt.Fprintf(f, "attempt_id=%s proxy_close\n", cfg.AttemptID)
-		f.Close()
-	}
+	fmt.Fprintf(f, "attempt_id=%s proxy_close\n", cfg.AttemptID)
 }
 
 func main() {

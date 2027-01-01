@@ -1282,6 +1282,70 @@ class IndexTests(unittest.TestCase):
             json.dumps(violations, indent=2),
         )
 
+    def test_attempt_attribution_gate_rejects_swapped_server_logs(self):
+        import tempfile
+        import profile_1_1_overlay as overlay
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            def make_logs(attempt_id: str, peer: str, random_hex: str, remote: str) -> dict[str, str]:
+                client_out = tmp_path / f"{attempt_id}.stdout.txt"
+                client_err = tmp_path / f"{attempt_id}.stderr.txt"
+                server = tmp_path / f"{attempt_id}.server.log"
+                client_out.write_text("kex=reference\n", encoding="utf-8")
+                client_err.write_text(f"attempt_id={attempt_id}\n", encoding="utf-8")
+                if peer == "openssl":
+                    raw_bytes = bytes([1, 0, 1, 0x64, 3, 3]) + bytes.fromhex(random_hex) + bytes([0] * 100)
+                    lines = ["<<< TLS 1.3, Handshake [length 0168], ClientHello"]
+                    for off in range(0, len(raw_bytes), 16):
+                        lines.append("    " + " ".join(f"{b:02x}" for b in raw_bytes[off:off + 16]))
+                    lines.append(">>> TLS 1.3, Handshake [length 0002], ServerHello")
+                    raw = "\n".join(lines) + "\n"
+                    proxy = (
+                        f"attempt_id={attempt_id} proxy_accept client=172.26.0.4:40000 "
+                        f"upstream=172.26.0.3:8443 upstream_local={remote} client_hello_random={random_hex}\n"
+                    )
+                else:
+                    raw = f"tcp_accept remote={remote}\nrequest kex=X25519MLKEM768\n"
+                    proxy = (
+                        f"attempt_id={attempt_id} proxy_accept client=172.26.0.4:40000 "
+                        f"upstream=172.26.0.3:8443 upstream_local={remote} client_hello_random={random_hex}\n"
+                    )
+                server.write_text(
+                    proxy + f"attempt_id={attempt_id} proxy_close\n"
+                    + f"attempt_id={attempt_id} raw_server_log_begin\n" + raw
+                    + f"attempt_id={attempt_id} raw_server_log_end\n",
+                    encoding="utf-8",
+                )
+                return {
+                    "peer": peer, "attempt_id": attempt_id, "attempt": 1,
+                    "client_stdout": str(client_out), "client_stderr": str(client_err),
+                    "server_log": str(server), "resumption_disabled": True,
+                }
+
+            a = make_logs("a-aaaaaaaaaaaaaaaa", "openssl", "11" * 32, "172.26.0.2:50001")
+            b = make_logs("a-bbbbbbbbbbbbbbbb", "openssl", "22" * 32, "172.26.0.2:50002")
+            case = {
+                "checks": {
+                    "K2": {
+                        "result": "pass", "evidence": [], "peers": [], "repeats": 1,
+                        "controls_passed": True, "evidence_commit": "b6c88a5e",
+                        "attempt_attribution": [a, b],
+                    }
+                }
+            }
+            before = overlay.consistency_gate_violations({"row/key": case}, [])
+            self.assertEqual(before["attempt_attribution"], [])
+            # Negative test: swap the two server logs.
+            log_a = Path(a["server_log"])
+            log_b = Path(b["server_log"])
+            text_a = log_a.read_text(encoding="utf-8")
+            log_a.write_text(log_b.read_text(encoding="utf-8"), encoding="utf-8")
+            log_b.write_text(text_a, encoding="utf-8")
+            after = overlay.consistency_gate_violations({"row/key": case}, [])
+            self.assertTrue(after["attempt_attribution"], after)
+
     def test_measurement_classification_patterns(self):
         import measure_profile_checks as mpc
 
@@ -1339,7 +1403,14 @@ class IndexTests(unittest.TestCase):
         key = "elixir/1.19/client/default/debian-slim"
         staged = index_profile.load_staged_evidence()
         self.assertIn(key, staged)
+        import profile_1_1_overlay as overlay
+
         evidence_path = ROOT / "index/results/evidence/profile-checks-v2" / key.replace("/", "-") / "profile-checks.json"
+        for root in reversed(overlay.fast_pass_evidence_roots()):
+            candidate = root / "profile-checks-v2" / key.replace("/", "-") / "profile-checks.json"
+            if candidate.is_file():
+                evidence_path = candidate
+                break
         data = json.loads(evidence_path.read_text(encoding="utf-8"))
         self.assertEqual(data["case_key"], key)
         self.assertEqual(data["profile_checks_version"], "v2")

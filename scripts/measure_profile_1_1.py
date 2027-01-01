@@ -81,6 +81,9 @@ def _evidence_commit() -> str:
 
 def _control_path(check_id: str) -> Path:
     queue = "q3" if check_id == "A3" else "q4"
+    root = os.environ.get("PQ_PROFILE_CONTROLS_ROOT")
+    if root:
+        return Path(root) / f"{queue}.json"
     return mpc.PROFILE_EVIDENCE_ROOT / "controls" / f"{queue}.json"
 
 
@@ -108,7 +111,7 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.D
             "a3_p384_chain": payload,
             "test_chain": {"ca_key": "P-384"},
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        })
+        }, root_dir=out_root)
         return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
@@ -155,7 +158,7 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.D
         "a3_p384_chain": payload,
         "test_chain": test_chain,
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    })
+    }, root_dir=out_root)
     return payload
 
 
@@ -170,7 +173,7 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
         update_measurement(case_key, {
             "c4_classical_fallback": payload,
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        })
+        }, root_dir=out_root)
         return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
@@ -249,7 +252,7 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
     update_measurement(case_key, {
         "c4_classical_fallback": payload,
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    })
+    }, root_dir=out_root)
     return payload
 
 
@@ -264,7 +267,7 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
         update_measurement(case_key, {
             "c6_interim_path": payload,
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        })
+        }, root_dir=out_root)
         return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
@@ -368,7 +371,7 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
     update_measurement(case_key, {
         "c6_interim_path": payload,
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    })
+    }, root_dir=out_root)
     return payload
 
 

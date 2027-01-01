@@ -71,29 +71,49 @@ def read_json(path: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def fast_pass_evidence_roots() -> list[Path]:
+    """Run-id evidence roots in chronological order (base evidence, retries)."""
+    base = OVERLAY_DIR / "fast-pass"
+    roots: list[Path] = []
+    if not base.is_dir():
+        return roots
+    for run_dir in sorted(p for p in base.iterdir() if p.is_dir()):
+        for candidate in sorted(p for p in run_dir.iterdir() if p.is_dir()):
+            if candidate.name == "evidence" or (candidate.name.startswith("retry-") and candidate.name.endswith("-evidence")):
+                roots.append(candidate)
+    return roots
+
+
+def _merge_evidence_root(out: dict[str, dict[str, Any]], root: Path) -> None:
+    for path in sorted((root / "profile-checks-v2").glob("*/profile-checks.json")):
+        data = read_json(path)
+        if not data:
+            continue
+        key = str(data.get("case_key") or "")
+        if key:
+            out.setdefault(key, {}).update(data)
+    for path in sorted((root / "profile-1.1").glob("*/measurements.json")):
+        data = read_json(path)
+        if not data:
+            continue
+        key = str(data.get("case_key") or "")
+        if key:
+            out.setdefault(key, {}).update(data)
+
+
 def load_measurements() -> dict[str, dict[str, Any]]:
-    """Load staged v2 and 1.1 measurements keyed by case key."""
+    """Load baseline staged evidence and run-id fast-pass evidence keyed by case key."""
     out: dict[str, dict[str, Any]] = {}
-    for path in sorted(STAGED_V2_DIR.glob("*/profile-checks.json")):
-        data = read_json(path)
-        if not data:
-            continue
-        key = str(data.get("case_key") or "")
-        if key:
-            out.setdefault(key, {}).update(data)
-    for path in sorted(STAGED_11_DIR.glob("*/measurements.json")):
-        data = read_json(path)
-        if not data:
-            continue
-        key = str(data.get("case_key") or "")
-        if key:
-            out.setdefault(key, {}).update(data)
+    _merge_evidence_root(out, ROOT / "index/results/evidence")
+    for root in fast_pass_evidence_roots():
+        _merge_evidence_root(out, root)
     return out
 
 
-def update_measurement(case_key: str, fields: dict[str, Any]) -> Path:
+def update_measurement(case_key: str, fields: dict[str, Any], *, root_dir: Path | None = None) -> Path:
     slug = case_key.replace("/", "-")
-    out_dir = STAGED_11_DIR / slug
+    base = Path(root_dir) if root_dir is not None else STAGED_11_DIR
+    out_dir = base / slug
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "measurements.json"
     current = read_json(path) or {}
@@ -656,6 +676,44 @@ def extract_tls_alert_and_hello(evidence_paths: list[str]) -> tuple[str, bool, b
     return alert, hello, has_close, text
 
 
+PROXY_ACCEPT_RE = re.compile(
+    r"attempt_id=([^\s]+) proxy_accept client=(\S+) upstream=(\S+) "
+    r"upstream_local=(\S+) client_hello_random=([0-9a-fA-F]*)"
+)
+HEX_LINE_RE = re.compile(r"^\s+(?:[0-9a-fA-F]{2}(?:\s+|$))+$")
+
+
+def _raw_server_log(text: str, attempt_id: str) -> str:
+    match = re.search(
+        rf"attempt_id={re.escape(attempt_id)} raw_server_log_begin\n(.*?)\nattempt_id={re.escape(attempt_id)} raw_server_log_end",
+        text, re.S,
+    )
+    return match.group(1) if match else ""
+
+
+def _openssl_client_hello_randoms(text: str) -> set[str]:
+    lines = text.splitlines()
+    randoms: set[str] = set()
+    i = 0
+    while i < len(lines):
+        if "Handshake" in lines[i] and "ClientHello" in lines[i]:
+            values: list[int] = []
+            j = i + 1
+            while j < len(lines) and HEX_LINE_RE.match(lines[j]):
+                values.extend(int(tok, 16) for tok in lines[j].split())
+                j += 1
+            if len(values) >= 38 and values[0] == 1:
+                randoms.add("".join(f"{b:02x}" for b in values[6:38]))
+            i = j
+        else:
+            i += 1
+    return randoms
+
+
+def _go_remote_addresses(text: str) -> set[str]:
+    return set(re.findall(r"tcp_accept remote=(\S+)", text))
+
+
 def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
     by_key = {str(row.get("key")): row for row in rows}
     violations: dict[str, list[dict[str, str]]] = {"a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": []}
@@ -711,6 +769,7 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
                 if not isinstance(item, dict):
                     continue
                 attempt_id = str(item.get("attempt_id") or "")
+                peer = str(item.get("peer") or "")
                 reason = ""
                 if not attempt_id:
                     reason = "attempt id missing"
@@ -741,6 +800,37 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
                                 reason = "server log lacks attempt id"
                             elif found and found != {attempt_id}:
                                 reason = f"server log mixes attempt ids: {sorted(found)}"
+                            else:
+                                raw = _raw_server_log(text, attempt_id)
+                                accepts = PROXY_ACCEPT_RE.findall(text)
+                                raw_has_tls = bool(re.search(
+                                    r"ClientHello|tcp_accept remote=|request kex=|TLS handshake error|<<< TLS|>>> TLS",
+                                    raw,
+                                ))
+                                if not raw:
+                                    reason = "raw server log section missing"
+                                elif not accepts and raw_has_tls:
+                                    reason = "server log lacks proxy connection marker"
+                                elif accepts:
+                                    if peer == "openssl":
+                                        randoms = _openssl_client_hello_randoms(raw)
+                                        for acc in accepts:
+                                            proxy_random = acc[4].lower()
+                                            if not re.fullmatch(r"[0-9a-f]{64}", proxy_random):
+                                                reason = "proxy did not log a ClientHello random"
+                                                break
+                                            if proxy_random not in randoms:
+                                                reason = "server ClientHello random does not match proxy wire random"
+                                                break
+                                    elif peer == "go":
+                                        remotes = _go_remote_addresses(raw)
+                                        for acc in accepts:
+                                            local = acc[3]
+                                            if local not in remotes:
+                                                reason = f"Go remote address {local} not found in server log"
+                                                break
+                                    else:
+                                        reason = f"unknown peer {peer!r}"
                 if reason:
                     violations["attempt_attribution"].append({
                         "row": key, "check": cid, "attempt_id": attempt_id, "reason": reason,

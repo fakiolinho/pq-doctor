@@ -143,9 +143,17 @@ def verify_docker_networks(count: int = 20) -> int:
 class Prepared:
     def __init__(self) -> None:
         self.run_harness_commit = git_commit()
-        self.run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        self.run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
         self.out_dir = OVERLAY_DIR / "fast-pass" / self.run_id
-        self.out_dir.mkdir(parents=True, exist_ok=True)
+        if self.out_dir.exists():
+            raise SystemExit(f"refusing to write into existing run folder: {self.out_dir}")
+        self.out_dir.mkdir(parents=True, exist_ok=False)
+        self.evidence_root = self.out_dir / "evidence"
+        self.v2_root = self.evidence_root / "profile-checks-v2"
+        self.p11_root = self.evidence_root / "profile-1.1"
+        self.v2_root.mkdir(parents=True, exist_ok=True)
+        self.p11_root.mkdir(parents=True, exist_ok=True)
+        self.controls_root = self.out_dir / "controls"
         self.subject_digests: dict[str, str] = {}
         self.image_digests: dict[str, str] = {}
         self.peer_versions: dict[str, str] = {}
@@ -419,20 +427,85 @@ def calibrate_start_limits(prep: Prepared, rows: list[dict[str, Any]], workers: 
             p95 = ordered[idx]
         else:
             p95 = 0.5
-        limit = max(1.0, round(p95 * 2.0, 2))
+        limit = max(0.2, round(p95 * 2.0, 2))
         prep.start_limits[pid] = limit
         item["p95"] = round(p95, 4)
         item["start_limit"] = limit
         prep.calibration[pid] = item
-    write_json(OVERLAY_DIR / "fast-pass" / "start-limits.json", {
+    write_json(prep.out_dir / "start-limits.json", {
         "generated_at": now(),
         "run_id": prep.run_id,
-        "source": "5 persistent-container docker-exec start-marker samples per client family at pass concurrency; go/dotnet/dart precompiled outside attempts",
+        "source": "5 persistent-container docker-exec start-marker samples per client family at pass concurrency; go/dotnet/dart/dart precompiled outside attempts",
         "families": prep.calibration,
         "connect_limit_seconds": 5.0,
         "tls_handshake_limit_seconds": 15.0,
     })
     print(f"[prepare] calibrated exec start limits for {len(prep.start_limits)} families in {time.time()-started_all:.1f}s", flush=True)
+
+def start_resource_sampler(out_dir: Path) -> tuple[threading.Event, threading.Thread, dict[str, Any]]:
+    """Sample active pass-container memory and index/results disk use."""
+    stop = threading.Event()
+    state: dict[str, Any] = {
+        "started_at": now(), "samples": 0,
+        "peak_memory_mib": 0.0, "peak_disk_kib": 0,
+        "container_memory_current_mib": 0.0, "disk_current_kib": 0,
+    }
+    lock = threading.Lock()
+    path = out_dir / "resource-summary.json"
+    unit_to_mib = {"B": 1 / (1024 * 1024), "KB": 0.001 / 1.024, "KIB": 1 / 1024,
+                   "MB": 1 / 1.048576, "MIB": 1.0, "GB": 1000 / 1.048576,
+                   "GIB": 1024.0, "TB": 1000000 / 1.048576, "TIB": 1048576.0}
+
+    def parse_mib(text: str) -> float:
+        m = re.match(r"^([0-9.]+)\s*([A-Za-z]+)$", text.strip())
+        if not m:
+            return 0.0
+        return float(m.group(1)) * unit_to_mib.get(m.group(2).upper(), 0.0)
+
+    def sample_once() -> None:
+        memory = 0.0
+        try:
+            proc = subprocess.run(
+                ["docker", "stats", "--no-stream", "--format", "{{.Name}}\t{{.MemUsage}}"],
+                text=True, capture_output=True, timeout=20, check=False,
+            )
+            for line in (proc.stdout or "").splitlines():
+                parts = line.split("\t", 1)
+                if len(parts) != 2:
+                    continue
+                name, usage = parts[0], parts[1]
+                if not (name.startswith("pq-worker") or name.startswith("pq-cal-")):
+                    continue
+                memory += parse_mib(usage.split("/", 1)[0])
+        except Exception:
+            pass
+        disk = 0
+        try:
+            proc = subprocess.run(
+                ["du", "-sk", str(ROOT / "index/results")],
+                text=True, capture_output=True, timeout=20, check=False,
+            )
+            disk = int((proc.stdout or "0").split()[0])
+        except Exception:
+            pass
+        with lock:
+            state["samples"] = int(state.get("samples") or 0) + 1
+            state["container_memory_current_mib"] = round(memory, 1)
+            state["disk_current_kib"] = disk
+            state["peak_memory_mib"] = round(max(float(state.get("peak_memory_mib") or 0.0), memory), 1)
+            state["peak_disk_kib"] = max(int(state.get("peak_disk_kib") or 0), disk)
+            state["updated_at"] = now()
+            write_json(path, state)
+
+    def loop() -> None:
+        while not stop.wait(5.0):
+            sample_once()
+
+    sample_once()
+    thread = threading.Thread(target=loop, name="resource-sampler", daemon=True)
+    thread.start()
+    return stop, thread, state
+
 
 def controls_key(prep: Prepared) -> str:
     payload = {
@@ -445,70 +518,91 @@ def controls_key(prep: Prepared) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def _prior_controls(key: str, prep: Prepared) -> tuple[dict[str, Any], Path, Path] | None:
+    base = OVERLAY_DIR / "fast-pass"
+    if not base.is_dir():
+        return None
+    for run_dir in sorted((p for p in base.iterdir() if p.is_dir()), reverse=True):
+        if run_dir.resolve() == prep.out_dir.resolve():
+            continue
+        prov_path = run_dir / "controls-provenance.json"
+        prov = read_json(prov_path)
+        if prov.get("key") != key or prov.get("passed") is not True:
+            continue
+        if not isinstance(prov.get("b7_controls"), dict) or prov["b7_controls"].get("passed") is not True:
+            continue
+        controls_root = run_dir / "controls"
+        qfiles = [controls_root / f"{q}.json" for q in ("q2", "q3", "q4")]
+        if all(p.is_file() and read_json(p).get("passed") is True for p in qfiles):
+            return prov, controls_root, prov_path
+    return None
+
+
 def run_controls_once(prep: Prepared, force: bool = False) -> None:
     key = controls_key(prep)
-    prov_path = OVERLAY_DIR / "controls-provenance.json"
-    existing = read_json(prov_path)
-    controls_dir = mpc.PROFILE_EVIDENCE_ROOT / "controls"
-    qfiles = [controls_dir / f"{q}.json" for q in ("q2", "q3", "q4")]
-    reuse = (
-        not force
-        and existing.get("key") == key
-        and existing.get("passed") is True
-        and all(p.is_file() and read_json(p).get("passed") is True for p in qfiles)
-    )
-    if reuse:
-        print(f"[controls] reusing controls for key {key[:12]} ({existing.get('run_at')})", flush=True)
+    prior = None if force else _prior_controls(key, prep)
+    if prior:
+        existing, controls_root, prov_path = prior
+        prep.controls_root = controls_root
+        os.environ["PQ_PROFILE_CONTROLS_ROOT"] = str(controls_root)
+        b7 = existing["b7_controls"]
+        mpc.set_controls_cache(b7)
         prep.timing["controls"] = 0.0
-    else:
-        started = time.time()
-        results = {}
-        for q in ("q2", "q3", "q4"):
-            proc = subprocess.run(
-                [PYTHON, "scripts/profile_controls.py", q], cwd=str(ROOT),
-                text=True, capture_output=True, timeout=1200,
-            )
-            data = read_json(controls_dir / f"{q}.json")
-            results[q] = {"returncode": proc.returncode, "passed": bool(data.get("passed"))}
-            print(f"[controls] {q}: {'passed' if data.get('passed') else 'FAILED'} ({proc.returncode})", flush=True)
-        prep.timing["controls"] = time.time() - started
-        passed = all(item["passed"] and item["returncode"] == 0 for item in results.values())
-        existing = {
-            "key": key,
-            "harness_commit": prep.run_harness_commit,
-            "peer_versions": prep.peer_versions,
-            "check_definition_hashes": {cid: cells.check_definition_hash(cid) for cid in CHECKS},
-            "judging_date": cells.judging_date(),
-            "catalog_version": cells.catalog_version(),
-            "run_at": now(),
-            "passed": passed,
-            "queues": results,
-            "files": {q: {"path": overlay.rel(p), "sha256": mpc.sha256_file(p)} for q, p in zip(("q2", "q3", "q4"), qfiles) if p.is_file()},
-        }
-        write_json(prov_path, existing)
-    # B7 controls cache used by the legacy measurement functions: stored with the
-    # controls provenance and reused for the same harness/peer/check-definition key.
-    existing = read_json(prov_path)
-    stored_b7 = existing.get("b7_controls") if isinstance(existing.get("b7_controls"), dict) else None
-    if reuse and stored_b7 and stored_b7.get("passed") is True:
-        b7 = stored_b7
         prep.timing["controls_b7"] = 0.0
-        print("[controls] reusing B7 controls result", flush=True)
-    else:
-        started = time.time()
-        b7 = mpc.v2.run_controls(None)
-        prep.timing["controls_b7"] = time.time() - started
-        existing["b7_controls"] = b7
-        write_json(prov_path, existing)
+        prep.controls_ref = {
+            "path": overlay.rel(prov_path),
+            "key": key,
+            "sha256": mpc.sha256_file(prov_path),
+        }
+        print(f"[controls] reusing controls for key {key[:12]} from {prov_path.parent.name} ({existing.get('run_at')})", flush=True)
+        return
+    controls_root = prep.controls_root
+    if controls_root.exists():
+        raise SystemExit(f"refusing to overwrite existing controls root: {controls_root}")
+    controls_root.mkdir(parents=True, exist_ok=False)
+    os.environ["PQ_PROFILE_CONTROLS_ROOT"] = str(controls_root)
+    started = time.time()
+    results: dict[str, Any] = {}
+    child_env = os.environ.copy()
+    child_env["PQ_PROFILE_CONTROLS_ROOT"] = str(controls_root)
+    for q in ("q2", "q3", "q4"):
+        proc = subprocess.run(
+            [PYTHON, "scripts/profile_controls.py", q], cwd=str(ROOT),
+            text=True, capture_output=True, timeout=1200, env=child_env,
+        )
+        data = read_json(controls_root / f"{q}.json")
+        results[q] = {"returncode": proc.returncode, "passed": bool(data.get("passed"))}
+        print(f"[controls] {q}: {'passed' if data.get('passed') else 'FAILED'} ({proc.returncode})", flush=True)
+    prep.timing["controls"] = time.time() - started
+    passed = all(item["passed"] and item["returncode"] == 0 for item in results.values())
+    # B7 controls cache used by legacy measurement functions: run once and store here.
+    started = time.time()
+    b7 = mpc.v2.run_controls(None)
+    prep.timing["controls_b7"] = time.time() - started
     mpc.set_controls_cache(b7)
     if not b7.get("passed"):
         print("[controls] B7 controls FAILED", flush=True)
+    prov_path = prep.out_dir / "controls-provenance.json"
+    qfiles = [controls_root / f"{q}.json" for q in ("q2", "q3", "q4")]
+    payload = {
+        "key": key,
+        "harness_commit": prep.run_harness_commit,
+        "peer_versions": prep.peer_versions,
+        "check_definition_hashes": {cid: cells.check_definition_hash(cid) for cid in CHECKS},
+        "judging_date": cells.judging_date(),
+        "catalog_version": cells.catalog_version(),
+        "run_at": now(),
+        "passed": passed,
+        "queues": results,
+        "b7_controls": b7,
+        "files": {q: {"path": overlay.rel(p), "sha256": mpc.sha256_file(p)} for q, p in zip(("q2", "q3", "q4"), qfiles) if p.is_file()},
+    }
+    write_json(prov_path, payload)
     prep.controls_ref = {
         "path": overlay.rel(prov_path),
         "key": key,
-        "sha256": mpc.sha256_file(prov_path) if prov_path.is_file() else "",
+        "sha256": mpc.sha256_file(prov_path),
     }
-
 
 def row_provenance(prep: Prepared, product: dict[str, Any], case: dict[str, Any], key: str) -> dict[str, dict[str, Any]]:
     digest = prep.subject_digests[key]
@@ -557,6 +651,7 @@ def _payloads_for_row(existing_v2: dict[str, Any], existing_p11: dict[str, Any])
 
 
 def collect_start_stats(prep: Prepared, rows: list[dict[str, Any]], case_map: dict[str, Any]) -> tuple[dict[str, Any], dict[str, set[str]]]:
+    merged_measurements = overlay.load_measurements()
     family_samples: dict[str, list[float]] = defaultdict(list)
     family_timeouts: dict[str, int] = defaultdict(int)
     family_attempts: dict[str, int] = defaultdict(int)
@@ -565,10 +660,8 @@ def collect_start_stats(prep: Prepared, rows: list[dict[str, Any]], case_map: di
         key = str(row["key"])
         product, case = case_map[key]
         pid = str(product.get("id") or "")
-        slug = key.replace("/", "-")
-        v2 = read_json(V2_DIR / slug / "profile-checks.json")
-        p11 = read_json(P11_DIR / slug / "measurements.json")
-        for cid, payload in _payloads_for_row(v2, p11):
+        data = merged_measurements.get(key) or {}
+        for cid, payload in _payloads_for_row(data, data):
             runs_obj = {}
             if isinstance(payload.get("runs"), dict):
                 runs_obj.update(payload["runs"])
@@ -619,6 +712,19 @@ def collect_start_stats(prep: Prepared, rows: list[dict[str, Any]], case_map: di
     return report, {key: set(checks) for key, checks in affected.items()}
 
 
+def latest_existing_evidence(slug: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    v2: dict[str, Any] = {}
+    p11: dict[str, Any] = {}
+    for root in overlay.fast_pass_evidence_roots():
+        rv = read_json(root / "profile-checks-v2" / slug / "profile-checks.json")
+        if rv:
+            v2 = rv
+        rp = read_json(root / "profile-1.1" / slug / "measurements.json")
+        if rp:
+            p11 = rp
+    return v2, p11
+
+
 def process_row(
     prep: Prepared,
     worker_id: int,
@@ -632,6 +738,8 @@ def process_row(
     error_lock: threading.Lock,
     force_checks: set[str] | None = None,
     start_limit_override: float | None = None,
+    v2_root: Path | None = None,
+    p11_root: Path | None = None,
 ) -> None:
     key = str(row["key"])
     slug = key.replace("/", "-")
@@ -645,10 +753,11 @@ def process_row(
     })
     mpc.CLIENT_COMMAND_OVERRIDES.set({key: prep.client_override[key]} if key in prep.client_override else {})
     mpc.CLIENT_EXTRA_MOUNTS.set([(mpc.CACHE_DIR / "fast-clients", "/pq-cache")])
-    v2_dir = V2_DIR / slug
-    p11_dir = P11_DIR / slug
-    existing_v2 = read_json(v2_dir / "profile-checks.json")
-    existing_p11 = read_json(p11_dir / "measurements.json")
+    v2_root = Path(v2_root) if v2_root is not None else prep.v2_root
+    p11_root = Path(p11_root) if p11_root is not None else prep.p11_root
+    v2_dir = v2_root / slug
+    p11_dir = p11_root / slug
+    existing_v2, existing_p11 = latest_existing_evidence(slug)
     provs = row_provenance(prep, product, case, key)
     v2_ok = _v2_reusable(existing_v2, provs) if not force else {cid: False for cid in ("K2", "K3", "A5", "A6")}
     p11_ok = _p11_reusable(existing_p11, provs) if not force else {cid: False for cid in ("A3", "C4", "C6")}
@@ -670,8 +779,19 @@ def process_row(
     }
     try:
         if missing_v2:
+            if (v2_dir / "profile-checks.json").exists():
+                raise RuntimeError(f"refusing to overwrite existing evidence: {v2_dir / 'profile-checks.json'}")
             selected = [cid.lower() for cid in missing_v2]
             stored = mpc.measure_row(product, case, row, v2_dir, checks=selected, lab=lab)
+            # Preserve reused cells from the previous evidence root in this run's file.
+            for cid, field in V2_FIELDS.items():
+                if cid not in missing_v2 and not isinstance(stored.get(field), dict):
+                    if isinstance(existing_v2.get(field), dict):
+                        stored[field] = existing_v2[field]
+            if "A6" not in missing_v2 and isinstance(existing_v2.get("signature_cases"), dict):
+                stored["signature_cases"] = existing_v2["signature_cases"]
+            if existing_v2.get("pq_only_offer") is not None and stored.get("pq_only_offer") is None:
+                stored["pq_only_offer"] = existing_v2["pq_only_offer"]
             cells.attach_v2_provenance(
                 stored, product=product, case=case,
                 subject_image_digest=prep.subject_digests[key],
@@ -679,12 +799,23 @@ def process_row(
             )
             write_json(v2_dir / "profile-checks.json", stored)
         if missing_p11:
+            if (p11_dir / "measurements.json").exists():
+                raise RuntimeError(f"refusing to overwrite existing evidence: {p11_dir / 'measurements.json'}")
             selected = [cid.lower() for cid in missing_p11]
-            mp11.measure_case(key, selected, out_root=mp11.EVIDENCE_ROOT, lab=lab)
+            mp11.measure_case(key, selected, out_root=p11_root, lab=lab)
+            p11_file = p11_root / slug / "measurements.json"
+            current_p11 = read_json(p11_file)
+            for cid, field in P11_FIELDS.items():
+                if cid not in missing_p11 and field not in current_p11 and isinstance(existing_p11.get(field), dict):
+                    current_p11[field] = existing_p11[field]
+            if current_p11.get("test_chain") is None and existing_p11.get("test_chain") is not None:
+                current_p11["test_chain"] = existing_p11["test_chain"]
+            write_json(p11_file, current_p11)
             cells.attach_p11_provenance(
                 key, product=product, case=case,
                 subject_image_digest=prep.subject_digests[key],
                 peer_versions=prep.peer_versions, controls_ref=prep.controls_ref,
+                evidence_root=p11_root,
             )
     except Exception as exc:  # noqa: BLE001
         outcome["ok"] = False
@@ -723,11 +854,14 @@ def worker_loop(
             row, product, case = task[0], task[1], task[2]
             force_checks = task[3] if len(task) > 3 else None
             start_override = task[4] if len(task) > 4 else None
+            task_v2_root = task[5] if len(task) > 5 else None
+            task_p11_root = task[6] if len(task) > 6 else None
             try:
                 process_row(
                     prep, worker_id, lab, row, product, case,
                     force=force, results_queue=results_queue, error_lock=error_lock,
                     force_checks=force_checks, start_limit_override=start_override,
+                    v2_root=task_v2_root, p11_root=task_p11_root,
                 )
             finally:
                 lab.stop_persistent_client()
@@ -791,6 +925,7 @@ def main() -> int:
         print("Refusing cell reuse and provenance writes. Commit the harness paths and rerun.", flush=True)
         return 3
     prep = Prepared()
+    resource_stop, resource_thread, resource_state = start_resource_sampler(prep.out_dir)
     os.environ["PQ_HARNESS_COMMIT"] = prep.run_harness_commit
     print(f"[start] run_id={prep.run_id} rows={len(rows)} workers={args.workers} harness_commit={prep.run_harness_commit}", flush=True)
     verify_docker_networks(20)
@@ -805,7 +940,7 @@ def main() -> int:
     task_queue: "queue.Queue[tuple[Any, ...]]" = queue.Queue()
     for row in rows:
         product, case = case_map[str(row["key"])]
-        task_queue.put((row, product, case, None, None))
+        task_queue.put((row, product, case, None, None, prep.v2_root, prep.p11_root))
     results_queue: "queue.Queue[dict[str, Any]]" = queue.Queue()
     error_lock = threading.Lock()
     workers = max(1, min(args.workers, len(rows)))
@@ -836,12 +971,7 @@ def main() -> int:
         )
         now_ts = time.time()
         if not args.no_batch_commit and (len(batch_keys) >= args.batch_rows or now_ts - last_commit >= args.batch_seconds):
-            paths = ["index/results/overlays/profile-1.1/fast-pass", "index/results/overlays/profile-1.1/controls-provenance.json"]
-            for key in batch_keys:
-                slug = key.replace("/", "-")
-                paths.append(f"index/results/evidence/profile-checks-v2/{slug}")
-                paths.append(f"index/results/evidence/profile-1.1/{slug}")
-                paths.append(f"index/results/overlays/profile-1.1/fast-pass/{prep.run_id}/timings/{slug}.json")
+            paths = [f"index/results/overlays/profile-1.1/fast-pass/{prep.run_id}"]
             commit_batch(paths, f"overnight(fast-profile): batch {len(completed)}/{len(rows)} rows")
             batch_keys = []
             last_commit = time.time()
@@ -859,12 +989,19 @@ def main() -> int:
         retry_round += 1
         retry_queue: "queue.Queue[tuple[Any, ...]]" = queue.Queue()
         retry_cells: dict[str, list[str]] = {}
+        retry_evidence_root = prep.out_dir / f"retry-{retry_round}-evidence"
+        if retry_evidence_root.exists():
+            raise SystemExit(f"refusing to write into existing retry evidence: {retry_evidence_root}")
+        retry_v2_root = retry_evidence_root / "profile-checks-v2"
+        retry_p11_root = retry_evidence_root / "profile-1.1"
+        retry_v2_root.mkdir(parents=True, exist_ok=False)
+        retry_p11_root.mkdir(parents=True, exist_ok=True)
         for key, check_set in sorted(affected.items()):
             row = rows_by_key[key]
             product, case = case_map[key]
             pid = str(product.get("id") or "")
             override = round(float(prep.start_limits.get(pid, 10.0)) * retry_factor, 2)
-            retry_queue.put((row, product, case, set(check_set), override))
+            retry_queue.put((row, product, case, set(check_set), override, retry_v2_root, retry_p11_root))
             retry_cells[key] = sorted(check_set)
         retry_results_queue: "queue.Queue[dict[str, Any]]" = queue.Queue()
         retry_workers = max(1, min(workers, len(retry_cells)))
@@ -903,15 +1040,11 @@ def main() -> int:
         "retries": retry_records,
     }
     write_json(prep.out_dir / "start-limit-report.json", start_report)
-    write_json(OVERLAY_DIR / "fast-pass" / "start-limit-report.json", start_report)
     wall = time.time() - overall_start
     refresh_overlay(cells.judging_date())
     # Final evidence + timing commit.
     paths = [
         "index/results/overlays/profile-1.1",
-        "index/results/evidence/profile-checks-v2",
-        "index/results/evidence/profile-1.1/controls",
-        "index/results/evidence/profile-1.1/controls-provenance.json",
     ]
     if not args.no_batch_commit:
         commit_batch(paths, f"overnight(fast-profile): complete {len(rows)} rows in {wall:.0f}s")
@@ -954,8 +1087,12 @@ def main() -> int:
         "failed_rows": [item["key"] for item in failed],
         "completed_at": now(),
     }
+    resource_stop.set()
+    resource_thread.join(timeout=3)
+    with_resource = dict(resource_state)
+    with_resource["finished_at"] = now()
+    write_json(prep.out_dir / "resource-summary.json", with_resource)
     write_json(prep.out_dir / "summary.json", summary)
-    write_json(OVERLAY_DIR / "fast-pass" / "latest-summary.json", summary)
     print(json.dumps(summary, indent=2), flush=True)
     if failed:
         return 1

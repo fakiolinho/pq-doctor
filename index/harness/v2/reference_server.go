@@ -82,9 +82,9 @@ func main() {
 		Addr:      ":8443",
 		TLSConfig: cfg,
 		Handler:   handler,
-		ConnState: func(_ net.Conn, state http.ConnState) {
+		ConnState: func(conn net.Conn, state http.ConnState) {
 			if state == http.StateNew {
-				fmt.Println("tcp_accept")
+				fmt.Printf("tcp_accept remote=%s\n", conn.RemoteAddr().String())
 			}
 		},
 	}

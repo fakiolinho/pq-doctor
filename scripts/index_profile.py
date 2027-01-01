@@ -237,9 +237,16 @@ def _structured_payload(check_id: str, row: dict[str, Any]) -> dict[str, Any] | 
 def load_staged_evidence(directory: Path = STAGED_EVIDENCE_DIR) -> dict[str, dict[str, Any]]:
     """Load structured v2 profile-check evidence stored outside the frozen snapshot."""
     out: dict[str, dict[str, Any]] = {}
-    if not directory.exists():
-        return out
-    for path in sorted(directory.glob("*/profile-checks.json")):
+    paths: list[Path] = []
+    if directory.exists():
+        paths.extend(sorted(directory.glob("*/profile-checks.json")))
+    fast_base = ROOT / "index/results/overlays/profile-1.1/fast-pass"
+    if fast_base.is_dir():
+        for run_dir in sorted(p for p in fast_base.iterdir() if p.is_dir()):
+            for candidate in sorted(p for p in run_dir.iterdir() if p.is_dir()):
+                if candidate.name == "evidence" or (candidate.name.startswith("retry-") and candidate.name.endswith("-evidence")):
+                    paths.extend(sorted((candidate / "profile-checks-v2").glob("*/profile-checks.json")))
+    for path in paths:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):

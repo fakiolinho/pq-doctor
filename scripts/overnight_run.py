@@ -765,6 +765,7 @@ def run_morning() -> None:
         f"- Gate a (A2 pass with A6 fail at the A2 parameter set): **{len(gate_violations['a2_a6'])}** cells tripped.",
         f"- Gate b (gated check evidence commit predates `b6c88a5e`): **{len(gate_violations['evidence_commit'])}** cells tripped.",
         f"- Gate c (fail without a captured TLS alert or hello): **{len(gate_violations['fail_without_capture'])}** cells tripped.",
+        f"- Gate d (attempt attribution / resumption disabled): **{len(gate_violations.get('attempt_attribution', []))}** cells tripped.",
         "",
     ]
     if gate_violations["a2_a6"]:
@@ -778,6 +779,11 @@ def run_morning() -> None:
     if gate_violations["fail_without_capture"]:
         lines.append("- **Gate c cells**: " + ", ".join(
             f"`{item['row']}` {item['check']}" for item in gate_violations["fail_without_capture"]
+        ))
+    if gate_violations.get("attempt_attribution"):
+        lines.append("- **Gate d cells**: " + ", ".join(
+            f"`{item['row']}` {item['check']} ({item.get('reason', item.get('attempt_id', ''))})"
+            for item in gate_violations["attempt_attribution"][:40]
         ))
     if not any(gate_violations.values()):
         lines.append("- No cells tripped any consistency gate.")

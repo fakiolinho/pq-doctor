@@ -1448,8 +1448,6 @@ def run_handshake(
         client_err = check_dir / f"{peer}-run{attempt}.stderr.txt"
         server_log_path = check_dir / f"{peer}-run{attempt}.server.log"
         client_out.write_text(stdout, encoding="utf-8")
-        if attempt_id and f"attempt_id={attempt_id}" not in stderr:
-            stderr = stderr + ("\n" if stderr and not stderr.endswith("\n") else "") + f"attempt_id={attempt_id}\n"
         client_err.write_text(stderr, encoding="utf-8")
         server_log_path.write_text(combined_server_log, encoding="utf-8")
         evidence.extend([rel(client_out), rel(client_err), rel(server_log_path)])
@@ -1665,7 +1663,13 @@ def check_payload(rows: list[dict[str, Any]], extra: dict[str, Any] | None = Non
 
 
 def profile_control_file() -> Path:
-    return Path(os.environ.get("PQ_PROFILE_CONTROL_FILE", str(PROFILE_CONTROLS_DEFAULT)))
+    override = os.environ.get("PQ_PROFILE_CONTROL_FILE")
+    if override:
+        return Path(override)
+    root = os.environ.get("PQ_PROFILE_CONTROLS_ROOT")
+    if root:
+        return Path(root) / "q2.json"
+    return PROFILE_CONTROLS_DEFAULT
 
 
 def profile_control_failure(check_id: str, path: Path | None = None) -> str:

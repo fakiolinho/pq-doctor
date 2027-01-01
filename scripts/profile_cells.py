@@ -38,6 +38,7 @@ HARNESS_PATHS = [
     "scripts/profile_fast.py",
     "scripts/profile_1_1_overlay.py",
     "scripts/profile_controls.py",
+    "scripts/index_profile.py",
     "index/harness",
     "index/profile/checks.yaml",
 ]
@@ -372,9 +373,11 @@ def attach_p11_provenance(
     subject_image_digest: str,
     peer_versions: dict[str, str] | None = None,
     controls_ref: dict[str, Any] | None = None,
+    evidence_root: Path | None = None,
 ) -> dict[str, dict[str, Any]]:
     require_clean_harness()
-    path = mp11.EVIDENCE_ROOT / case_key.replace("/", "-") / "measurements.json"
+    base_root = Path(evidence_root) if evidence_root is not None else mp11.EVIDENCE_ROOT
+    path = base_root / case_key.replace("/", "-") / "measurements.json"
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     provs = {
         check_id: cell_provenance(
