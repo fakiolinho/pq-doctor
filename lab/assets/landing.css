@@ -136,7 +136,8 @@ table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 th, td { border: 1px solid var(--border); padding: .55rem .65rem; text-align: left; vertical-align: top; transition: background-color 160ms ease; }
 th { background: var(--panel2); color: #cbd5e1; white-space: nowrap; }
 td { overflow-wrap: anywhere; }
-tbody tr:hover td { background: rgba(149, 117, 205, .07); }
+tbody tr:nth-child(even) td { background: rgba(149, 117, 205, .055); }
+tbody tr:hover td { background: rgba(149, 117, 205, .11); }
 .table-wrap { width: 100%; overflow-x: auto; border-radius: 8px; -webkit-overflow-scrolling: touch; }
 
 pre {
@@ -287,6 +288,7 @@ ul.checks li { margin: .45rem 0; }
   .table-wrap table.stack-mobile thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .table-wrap table.stack-mobile tbody { display: flex; flex-direction: column; gap: .55rem; }
   .table-wrap table.stack-mobile tbody tr { display: block; padding: .75rem .85rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--panel); }
+  .table-wrap table.stack-mobile tbody tr:nth-child(even) { background: var(--panel2); }
   .table-wrap table.stack-mobile tbody tr td,
   .table-wrap table.stack-mobile tbody tr th { display: flex; align-items: baseline; justify-content: flex-start !important; gap: .65rem; width: auto; padding: .3rem 0; border: 0; background: transparent; white-space: normal; text-align: left !important; font-size: .82rem; line-height: 1.42; }
   .table-wrap table.stack-mobile tbody tr td:first-child,
