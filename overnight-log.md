@@ -62,3 +62,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T03:34:58Z **Q2** product `deno`: 7/7 rows measured (27/126 rows in queue).
 - 2027-01-01T03:45:01Z **Q2** product `dotnet`: 1/4 rows measured; failures: `dotnet/10/client/default/ubuntu2404` (timeout after 600s); `dotnet/10/client/default/ubuntu2604` (timeout after 600s); `dotnet/11/client/default/ubuntu2604` (timeout after 600s) (31/126 rows in queue).
 - 2027-01-01T03:45:06Z **Q2** product `elixir`: 5/5 rows measured (36/126 rows in queue).
+- 2027-01-01T03:45:09Z **Q2** product `erlang`: 4/4 rows measured (40/126 rows in queue).
