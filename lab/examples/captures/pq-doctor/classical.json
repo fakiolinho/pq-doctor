@@ -1,8 +1,8 @@
 {
-  "schema_version": "1.15",
+  "schema_version": "1.16",
   "tool": "pq-doctor",
   "version": "0.65.4",
-  "generated_at_unix": 1798717645,
+  "generated_at_unix": 1798769244,
   "scope": "probe",
   "profile": "pq",
   "asset": "127.0.0.1:8443",
@@ -30,7 +30,7 @@
       "id": "tls:127.0.0.1-8443",
       "layer": "tls 127.0.0.1:8443",
       "status": "not_pq",
-      "detail": "TLS 1.3, classical only: X25519; PQ-only hello: server sent handshake_failure to a hello offering only PQ groups; cert EC P-256 (classical), expires in 29 days; chain: 2 certificates, links verified",
+      "detail": "TLS 1.3, classical only: X25519; PQ-only hello: server sent handshake_failure to a hello offering only PQ groups; cert EC P-384 (classical), expires in 29 days; chain: 2 certificates, links verified",
       "check": "tls",
       "fix": {
         "summary": "This TLS endpoint only negotiates classical key exchange.",
@@ -54,13 +54,13 @@
         "key_exchange": "X25519",
         "mlkem768_refused": "server sent handshake_failure to a hello offering only PQ groups",
         "tls12_refused": "server does not speak TLS 1.2",
-        "signature": "ECDSA_NISTP256_SHA256",
+        "signature": "ECDSA_NISTP384_SHA384",
         "cert": {
           "subject": "TEST lab.postquantumindex.org",
           "issuer": "PQ LAB TEST Intermediate Public Dev",
           "key_algorithm": "EC",
-          "key_size": 256,
-          "curve": "P-256",
+          "key_size": 384,
+          "curve": "P-384",
           "signature_algorithm": "ecdsa-with-SHA256",
           "eku": [
             "serverAuth"
@@ -73,11 +73,11 @@
             "digitalSignature"
           ],
           "is_ca": false,
-          "ski": "1f51c1ba46d21245d0465ce359059ed503efcba7",
-          "aki": "ef6bdd66329cc4449c9d141c040b97743ad240c4",
-          "not_before_unix": 1798717454,
-          "not_after_unix": 1801309454,
-          "sha256": "939158ba1242d076c56476959daabb74d3b0925b5cfd21924e9c75283782f8a1",
+          "ski": "cb867401d1d0f957167a2c4f986a878c6bac3f45",
+          "aki": "6eb98900a5271de8a0ac5078e8cdaa5570546eef",
+          "not_before_unix": 1798769183,
+          "not_after_unix": 1801361183,
+          "sha256": "8c64d5d1ea67d7a51c611b703293ac7ee52e110d7729c11c45a8411c89f4c3e9",
           "pq": false
         },
         "chain": [
@@ -85,8 +85,8 @@
             "subject": "TEST lab.postquantumindex.org",
             "issuer": "PQ LAB TEST Intermediate Public Dev",
             "key_algorithm": "EC",
-            "key_size": 256,
-            "curve": "P-256",
+            "key_size": 384,
+            "curve": "P-384",
             "signature_algorithm": "ecdsa-with-SHA256",
             "eku": [
               "serverAuth"
@@ -99,11 +99,11 @@
               "digitalSignature"
             ],
             "is_ca": false,
-            "ski": "1f51c1ba46d21245d0465ce359059ed503efcba7",
-            "aki": "ef6bdd66329cc4449c9d141c040b97743ad240c4",
-            "not_before_unix": 1798717454,
-            "not_after_unix": 1801309454,
-            "sha256": "939158ba1242d076c56476959daabb74d3b0925b5cfd21924e9c75283782f8a1",
+            "ski": "cb867401d1d0f957167a2c4f986a878c6bac3f45",
+            "aki": "6eb98900a5271de8a0ac5078e8cdaa5570546eef",
+            "not_before_unix": 1798769183,
+            "not_after_unix": 1801361183,
+            "sha256": "8c64d5d1ea67d7a51c611b703293ac7ee52e110d7729c11c45a8411c89f4c3e9",
             "pq": false,
             "ca": false,
             "self_signed": false,
@@ -116,8 +116,8 @@
             "subject": "PQ LAB TEST Intermediate Public Dev",
             "issuer": "PQ LAB TEST Root Public Dev",
             "key_algorithm": "EC",
-            "key_size": 256,
-            "curve": "P-256",
+            "key_size": 384,
+            "curve": "P-384",
             "signature_algorithm": "ecdsa-with-SHA256",
             "key_usage": [
               "keyCertSign",
@@ -125,11 +125,11 @@
             ],
             "is_ca": true,
             "path_len": 0,
-            "ski": "ef6bdd66329cc4449c9d141c040b97743ad240c4",
-            "aki": "13f42ec93505a51dcab24cf968a9ed722b33e108",
-            "not_before_unix": 1798717454,
-            "not_after_unix": 1861789454,
-            "sha256": "ee90766056949c984c6d059e74cc98110a148453ae4b461c33e52fb443d41633",
+            "ski": "6eb98900a5271de8a0ac5078e8cdaa5570546eef",
+            "aki": "628bb8bb7707b3b6ebb7f30c114999e746c4e6a4",
+            "not_before_unix": 1798769183,
+            "not_after_unix": 1861841183,
+            "sha256": "fa9b1a8b3c1837b369f34f54b9ce00cea9cf28e85d56498340d940e61f7e2877",
             "pq": false,
             "ca": true,
             "self_signed": false,
@@ -160,7 +160,7 @@
     "signatures": [
       {
         "family": "ECDSA",
-        "algorithm": "EC P-256",
+        "algorithm": "EC P-384",
         "role": "certificate key",
         "count": 1,
         "rows": [
@@ -169,7 +169,7 @@
       },
       {
         "family": "ECDSA",
-        "algorithm": "ECDSA_NISTP256_SHA256",
+        "algorithm": "ECDSA_NISTP384_SHA384",
         "role": "handshake signature",
         "count": 1,
         "rows": [
@@ -191,11 +191,11 @@
         "subject": "TEST lab.postquantumindex.org",
         "issuer": "PQ LAB TEST Intermediate Public Dev",
         "role": "leaf",
-        "key": "EC P-256",
+        "key": "EC P-384",
         "family": "ECDSA",
         "signature_algorithm": "ecdsa-with-SHA256",
-        "not_after_unix": 1801309454,
-        "id": "939158ba1242d076c56476959daabb74d3b0925b5cfd21924e9c75283782f8a1",
+        "not_after_unix": 1801361183,
+        "id": "8c64d5d1ea67d7a51c611b703293ac7ee52e110d7729c11c45a8411c89f4c3e9",
         "rows": [
           "tls:127.0.0.1-8443"
         ]
@@ -203,12 +203,12 @@
       {
         "subject": "PQ LAB TEST Intermediate Public Dev",
         "issuer": "PQ LAB TEST Root Public Dev",
-        "role": "root/cross-signed",
-        "key": "EC P-256",
+        "role": "intermediate",
+        "key": "EC P-384",
         "family": "ECDSA",
         "signature_algorithm": "ecdsa-with-SHA256",
-        "not_after_unix": 1861789454,
-        "id": "ee90766056949c984c6d059e74cc98110a148453ae4b461c33e52fb443d41633",
+        "not_after_unix": 1861841183,
+        "id": "fa9b1a8b3c1837b369f34f54b9ce00cea9cf28e85d56498340d940e61f7e2877",
         "rows": [
           "tls:127.0.0.1-8443"
         ]

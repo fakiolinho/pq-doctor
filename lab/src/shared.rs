@@ -112,12 +112,17 @@ pub const CHECK_GUIDES: &[CheckGuide] = &[
     CheckGuide {
         id: "C4",
         meaning: "Against a classical-only reference server offering X25519, secp256r1 and secp384r1, the client selects secp384r1 or larger.",
-        where_triggered: "classical: the server offers X25519, secp256r1 and secp384r1 and reports the chosen group; a client that picks X25519 or P-256 when P-384 was offered fails C4. p384-only is the interim-path host: a client that cannot complete there has no acceptable classical fallback.",
+        where_triggered: "classical only: the server offers X25519, secp256r1 and secp384r1, honors the client's order, reports the chosen group and writes the offered order and chosen group to check_notes.C4; a client that picks X25519 or P-256 when P-384 was offered fails C4.",
+    },
+    CheckGuide {
+        id: "C6",
+        meaning: "Interim path: the client completes when the server offers only P-384 or RSA 3072-bit and larger signature schemes, and only hybrid, ML-KEM or secp384r1 groups.",
+        where_triggered: "p384-only only: the server offers only those groups and signature schemes; completing the TLS 1.3 handshake passes C6, and a client that gets handshake_failure fails C6. classical.fallback_exercised is false for a hybrid or ML-KEM group and true for secp384r1.",
     },
     CheckGuide {
         id: "A1",
         meaning: "signature_algorithms lists an ML-DSA scheme (0x0904, 0x0905 or 0x0906).",
-        where_triggered: "every hostname (reported on hello, lab, pq-only, classical, mldsa44/65/87 and mixed): read from the caller's ClientHello.",
+        where_triggered: "every hostname (reported on hello, lab, pq-only, p384-only, classical, mldsa44/65/87 and mixed): read from the caller's ClientHello.",
     },
     CheckGuide {
         id: "A2",

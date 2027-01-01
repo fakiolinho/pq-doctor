@@ -1,0 +1,194 @@
+{
+  "schema_version": "1.16",
+  "tool": "pq-doctor",
+  "version": "0.65.4",
+  "generated_at_unix": 1798769244,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "127.0.0.1:8443",
+  "hostname": "warship",
+  "machine_id": "dda8260b6d0fd2be0089fb0666322db8f955ddf7ff9cb8ee7b9282c192cebbb6",
+  "os": "macOS 27.3",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:127.0.0.1-8443",
+      "layer": "tls 127.0.0.1:8443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert EC P-384 (classical), expires in 29 days; chain: 2 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "127.0.0.1:8443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_key_exchange": "MLKEM768",
+        "tls12_refused": "server does not speak TLS 1.2",
+        "signature": "ECDSA_NISTP384_SHA384",
+        "cert": {
+          "subject": "TEST lab.postquantumindex.org",
+          "issuer": "PQ LAB TEST Intermediate Public Dev",
+          "key_algorithm": "EC",
+          "key_size": 384,
+          "curve": "P-384",
+          "signature_algorithm": "ecdsa-with-SHA256",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "lab.postquantumindex.org",
+            "*.lab.postquantumindex.org"
+          ],
+          "key_usage": [
+            "digitalSignature"
+          ],
+          "is_ca": false,
+          "ski": "cb867401d1d0f957167a2c4f986a878c6bac3f45",
+          "aki": "6eb98900a5271de8a0ac5078e8cdaa5570546eef",
+          "not_before_unix": 1798769183,
+          "not_after_unix": 1801361183,
+          "sha256": "8c64d5d1ea67d7a51c611b703293ac7ee52e110d7729c11c45a8411c89f4c3e9",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "TEST lab.postquantumindex.org",
+            "issuer": "PQ LAB TEST Intermediate Public Dev",
+            "key_algorithm": "EC",
+            "key_size": 384,
+            "curve": "P-384",
+            "signature_algorithm": "ecdsa-with-SHA256",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "lab.postquantumindex.org",
+              "*.lab.postquantumindex.org"
+            ],
+            "key_usage": [
+              "digitalSignature"
+            ],
+            "is_ca": false,
+            "ski": "cb867401d1d0f957167a2c4f986a878c6bac3f45",
+            "aki": "6eb98900a5271de8a0ac5078e8cdaa5570546eef",
+            "not_before_unix": 1798769183,
+            "not_after_unix": 1801361183,
+            "sha256": "8c64d5d1ea67d7a51c611b703293ac7ee52e110d7729c11c45a8411c89f4c3e9",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "PQ LAB TEST Intermediate Public Dev",
+            "issuer": "PQ LAB TEST Root Public Dev",
+            "key_algorithm": "EC",
+            "key_size": 384,
+            "curve": "P-384",
+            "signature_algorithm": "ecdsa-with-SHA256",
+            "key_usage": [
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "6eb98900a5271de8a0ac5078e8cdaa5570546eef",
+            "aki": "628bb8bb7707b3b6ebb7f30c114999e746c4e6a4",
+            "not_before_unix": 1798769183,
+            "not_after_unix": 1861841183,
+            "sha256": "fa9b1a8b3c1837b369f34f54b9ce00cea9cf28e85d56498340d940e61f7e2877",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      },
+      "declared": true
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "EC P-384",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:127.0.0.1-8443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP384_SHA384",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:127.0.0.1-8443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-with-SHA256",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:127.0.0.1-8443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "TEST lab.postquantumindex.org",
+        "issuer": "PQ LAB TEST Intermediate Public Dev",
+        "role": "leaf",
+        "key": "EC P-384",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA256",
+        "not_after_unix": 1801361183,
+        "id": "8c64d5d1ea67d7a51c611b703293ac7ee52e110d7729c11c45a8411c89f4c3e9",
+        "rows": [
+          "tls:127.0.0.1-8443"
+        ]
+      },
+      {
+        "subject": "PQ LAB TEST Intermediate Public Dev",
+        "issuer": "PQ LAB TEST Root Public Dev",
+        "role": "intermediate",
+        "key": "EC P-384",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA256",
+        "not_after_unix": 1861841183,
+        "id": "fa9b1a8b3c1837b369f34f54b9ce00cea9cf28e85d56498340d940e61f7e2877",
+        "rows": [
+          "tls:127.0.0.1-8443"
+        ]
+      }
+    ]
+  }
+}

@@ -5787,18 +5787,21 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         "(<code>identifier</code>, <code>status</code>, <code>changes_on</code>, "
         "<code>classical_component</code>), <code>server_signature</code> (<code>identifier</code>, "
         "<code>status</code>, <code>changes_on</code>), <code>client_fallback</code>, "
-        "<code>client_signature_offers</code> (each with <code>status</code>, <code>changes_on</code> and "
-        "the sign-timeline note), <code>nist_catalog</code> (<code>dataset_version</code>, "
-        "<code>sha256</code>) and <code>as_of</code> (today UTC). Unknown code points report "
-        "<code>unknown_identifier</code>, never a status.</li>"
+        "<code>fallback_exercised</code> (on p384-only only: false when a hybrid or ML-KEM group was "
+        "negotiated, true when secp384r1 was negotiated), <code>client_signature_offers</code> (each with "
+        "<code>status</code>, <code>changes_on</code> and the sign-timeline note), <code>nist_catalog</code> "
+        "(<code>dataset_version</code>, <code>sha256</code>) and <code>as_of</code> (today UTC). Unknown "
+        "code points report <code>unknown_identifier</code>, never a status.</li>"
         "<li><code>checks</code> — only the checks this endpoint can decide: K1/K3/A1 on hello and lab; "
-        "K2/A1 on pq-only; C4/A1 on p384-only; A1 on classical; A1/A2/A6 on the ML-DSA hosts (A6 reports pass for the "
+        "K2/A1 on pq-only; C6/A1 on p384-only; C4/A1 on classical; A1/A2/A6 on the ML-DSA hosts (A6 reports pass for the "
         "parameter set that host serves); A1/A3 on mixed; K4 on mldsa87. K2: Server: accepts a ClientHello that offers only post-quantum groups. Client: completes against a server that accepts only post-quantum groups. `pq_only_offer` records whether the client's own ClientHello offered only post-quantum groups. Values are "
         "<code>pass</code>, <code>fail</code>, <code>not_applicable</code> or <code>not_triggered</code> "
         "(K3 is <code>not_triggered</code> with a one-line reason in <code>check_notes</code> when the "
-        "client did not send a hybrid in supported_groups with only a classical key share). K4 exists "
-        'only on mldsa87; see the <a href="https://postquantumindex.org/profile/">profile page</a> and '
-        'dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401">10.5281/zenodo.25835401</a>.</li>'
+        "client did not send a hybrid in supported_groups with only a classical key share; on classical "
+        "<code>check_notes.C4</code> records the client's supported_groups order and the group chosen). C6 "
+        "passes when the handshake completes on p384-only and fails when the client gets handshake_failure; "
+        "K4 exists only on mldsa87; see the <a href=\"https://postquantumindex.org/profile/\">profile page</a> and "
+        "dataset DOI <a href=\"https://doi.org/10.5281/zenodo.25835401\">10.5281/zenodo.25835401</a>.</li>"
         "<li><code>chain</code> — <code>kind</code> and SHA-256 fingerprints of the served chain, leaf first.</li>"
         "</ul>"
     )
@@ -5808,8 +5811,9 @@ def render_test_your_client_page(products: list[dict[str, Any]], base: str) -> s
         '<p class="lede">Public post-quantum TLS endpoints at '
         '<a class="button lab-url-link" href="https://lab.postquantumindex.org/" target="_blank" rel="noopener">https://lab.postquantumindex.org/ '
         '<span aria-hidden="true">↗</span></a> '
-        'Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 '
-        '(authentication) without building a server. Mutual TLS (A5) is the next milestone after lab-v0.2.0.</p>'
+        'Run the profile client-side checks K1, K2, K3, K4 (key exchange), C4, C6 (classical fallback '
+        'and interim path) and A1, A2, A3, A6 (authentication) without building a server. Mutual TLS (A5) '
+        'is the next milestone after lab-v0.2.0.</p>'
         '<p><strong>The JSON describes the handshake of the client that requested it.</strong> A browser, '
         'curl or Postman sees its own handshake in the JSON, not your application\'s. Use your client or '
         'application to make the request, or point it at an endpoint.</p>'

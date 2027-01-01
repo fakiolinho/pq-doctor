@@ -1,9 +1,11 @@
 # PQ LAB v1 acceptance report (section 14)
 
-Date: 2026-12-31. Environment for local runs: macOS arm64 with Homebrew
-OpenSSL 3.6.1 for development, plus a **Debian 13 container with OpenSSL
-3.5.10** mirroring the CI job (all steps passed there). The production VM,
-DNS records and tags are owner steps and were not created.
+Date: 2026-12-31, updated 2027-01-01 for lab-v0.2.1 review fixes. Environment
+for local runs: macOS arm64 with Homebrew OpenSSL 3.6.1 for development, plus
+a **Debian 13 container with OpenSSL 3.5.10** mirroring the CI job (all steps
+passed there). The production VM, DNS records and tags are owner steps and
+were not created. Captures are from a **local build**; the owner has not
+deployed `lab-v0.2.1` yet.
 
 ## Build and repo
 
@@ -43,25 +45,28 @@ DNS records and tags are owner steps and were not created.
 ## TLS behaviour
 
 Captured results are stored under `lab/examples/captures/` (see
-`lab/examples/README.md`). OpenSSL 3.5.10 s_client (Debian 13), pq-doctor
-0.65.4, Go 1.27.5 and Java 21.0.13 were run against a local pq-lab for every
-hostname.
+`lab/examples/README.md`). Every capture in the table and in the examples is
+a **local build** capture (Debian 13 / OpenSSL 3.5.10, tag `lab-v0.2.1`,
+owner deploy pending). OpenSSL 3.5.10 s_client (Debian 13), pq-doctor 0.65.4,
+Go 1.28rc1 and Java 26.0.2.1 were run against a local build of pq-lab for
+every hostname.
 
-| Hostname | OpenSSL 3.5 | pq-doctor | Go 1.27 | Java 21 |
+| Hostname | OpenSSL 3.5 (local build) | pq-doctor (local build) | Go 1.28rc1 (local build) | Java 26 (local build) |
 |---|---|---|---|---|
 | base | TLS1.3 X25519MLKEM768 | pq, X25519MLKEM768 | 200 TLS1.3 | 200 TLS1.3 |
 | hello | TLS1.3 X25519MLKEM768 | pq, X25519MLKEM768 | 200 TLS1.3 | 200 TLS1.3 |
-| pq-only | TLS1.3 X25519MLKEM768 | pq, X25519MLKEM768 | 200 TLS1.3 | handshake_failure |
-| classical | TLS1.3 X25519 | not_pq (expected control) | 200 TLS1.3 | 200 TLS1.3 |
-| mldsa44 | ML-DSA-44, X25519MLKEM768 | pq, ML-DSA-44 chain | handshake_failure¹ | handshake_failure |
-| mldsa65 | ML-DSA-65, X25519MLKEM768 | pq, ML-DSA-65 chain | handshake_failure¹ | handshake_failure |
-| mldsa87 | ML-DSA-87, SecP384r1MLKEM1024 | handshake via `--profile cnsa2` | handshake_failure¹ | handshake_failure |
-| mixed | ML-DSA-65 leaf, X25519MLKEM768 | pq, mixed chain | handshake_failure¹ | handshake_failure |
+| pq-only | TLS1.3 X25519MLKEM768 | pq, X25519MLKEM768 | 200 TLS1.3 | K2 fail, handshake_failure (40) |
+| p384-only | TLS1.3 X25519MLKEM768 | pq, C6 pass | 200 TLS1.3, C6 pass, fallback_exercised=false | TLS1.3 secp384r1, C6 pass, fallback_exercised=true |
+| classical | TLS1.3 X25519 | not_pq (expected control) | 200 TLS1.3 secp384r1, C4 pass | 200 TLS1.3 X25519, C4 fail |
+| mldsa44 | ML-DSA-44, X25519MLKEM768 | pq, ML-DSA-44 chain | 200 TLS1.3, A2 pass | A2 fail, handshake_failure (40) |
+| mldsa65 | ML-DSA-65, X25519MLKEM768 | pq, ML-DSA-65 chain | 200 TLS1.3, A2 pass | A2 fail, handshake_failure (40) |
+| mldsa87 | ML-DSA-87, SecP384r1MLKEM1024 | handshake via `--profile cnsa2` | 200 TLS1.3, A2 pass | A2 fail, handshake_failure (40) |
+| mixed | ML-DSA-65 leaf, X25519MLKEM768 | pq, mixed chain | 200 TLS1.3, A3 pass | A3 fail, handshake_failure (40) |
 
-¹ Go 1.27.5 omits ML-DSA from `signature_algorithms_cert` (go.dev/issue/82536),
-so the server sends `handshake_failure` for ML-DSA-signed chains; record in
-`lab/examples/captures/go/`. Java 21 expected failures are recorded with
-`Received fatal alert: handshake_failure`. A classical-only OpenSSL client
+¹ Go 1.28rc1 now includes ML-DSA in its certificate signature list and
+completes the ML-DSA and mixed hosts. Java 26 failures are recorded as
+`A2=fail alert=handshake_failure (40)` on the ML-DSA hosts (and A3/K2 where
+applicable), not as an error string. A classical-only OpenSSL client
 (`-groups X25519`) against pq-only fails with alert 40
 (`lab/examples/captures/openssl/pq-only-classical.txt`). K3 was verified:
 `-groups X25519:X25519MLKEM768` to hello yields
@@ -150,6 +155,28 @@ The full CI lab sequence (`fmt`, clippy, tests, parser tests, build, dev CA,
 generated-file check, contract test, hygiene test, tag guard) was executed in
 a fresh `debian:13` container with system OpenSSL 3.5.10 and ended with
 `ALL_DEBIAN_13_OK`.
+
+## lab-v0.2.1 review-fix captures (local build)
+
+The owner has not deployed `lab-v0.2.1`. The following captures are marked
+**local build**; after the owner deploys, rerun each against the live hostnames
+and paste the live output.
+
+| Item | Capture | Source |
+|---|---|---|
+| 1 | `/status` `sig=ecdsa_secp384r1_sha384` on base, hello, pq-only, p384-only, classical; `/readyz` `public_leaf_key` ok | local build |
+| 1 | OpenSSL 3.5, Go 1.28rc1, Java 26 handshake server signature `ecdsa_secp384r1_sha384 (0x0503)` | local build |
+| 2 | `/roots/` and landing page key-type table (root/intermediate/leaf) | local build |
+| 3 | `classical` JSON: `negotiated_group`, `server_signature`, `client_fallback`, `client_signature_offers`, `nist_catalog`, `as_of` | local build |
+| 3 | `classical.fallback_exercised`: false for p384-only hybrid, true for p384-only secp384r1 | local build |
+| 3 | `check_notes.C4` on classical: supported_groups order and group chosen | local build |
+| 5 | `p384-only` handshake on OpenSSL 3.5, Go 1.28rc1 (hybrid, C6 pass) and Java 26 (secp384r1, C6 pass) | local build |
+| 6 | `classical` chosen group: OpenSSL 3.5 X25519 (C4 fail) / secp384r1 first (C4 pass), Go 1.28rc1 secp384r1 (C4 pass), Java 26 X25519 (C4 fail) | local build |
+| earlier | classical-only X25519 to `pq-only`: handshake_failure (alert 40) | local build |
+| earlier | unknown SNI and missing SNI to `lab`: handshake_failure (alert 40) | local build |
+| earlier | forced HRR on `hello` (`X25519:X25519MLKEM768`): X25519MLKEM768, `hello_retry_request:true`, A1/K1/K3 pass | local build |
+| earlier | OpenSSL 3.5, Go 1.28rc1 and Java 26 with only each ML-DSA host's own root; Java 26 A2 fail handshake_failure (40) | local build |
+| earlier | name constraints: foreign `evil.example` rejected by OpenSSL and Go; `.lab.postquantumindex.org` accepted | local build |
 
 ## Pull-deploy follow-up (after lab-v0.1.0)
 

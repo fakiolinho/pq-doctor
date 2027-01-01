@@ -139,6 +139,13 @@
             },
             "type": "array"
           },
+          "fallback_exercised": {
+            "description": "Present on p384-only: false when a hybrid or ML-KEM group was\nnegotiated, true when secp384r1 was negotiated.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "negotiated_group": {
             "$ref": "#/components/schemas/ClassicalGroupTier"
           },
@@ -317,8 +324,8 @@
         "example": {
           "chain": {
             "fingerprints": [
-              "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-              "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+              "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+              "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
             ],
             "kind": "public"
           },
@@ -331,7 +338,7 @@
             "K3": "not_triggered"
           },
           "classical": {
-            "as_of": "2026-12-31",
+            "as_of": "2027-01-01",
             "client_fallback": null,
             "client_signature_offers": [
               {
@@ -518,7 +525,7 @@
               "TLS 1.3 (0x0304)"
             ]
           },
-          "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+          "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
           "endpoint": "hello",
           "negotiated": {
             "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -529,8 +536,8 @@
           },
           "pq_only_offer": true,
           "service": "pq-lab",
-          "time": "2026-12-31T23:27:43Z",
-          "version": "0.2.0"
+          "time": "2027-01-01T02:06:08Z",
+          "version": "0.2.1"
         },
         "properties": {
           "chain": {
@@ -882,99 +889,99 @@
               "days_remaining": 29,
               "endpoint": "base",
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "hostname": "lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:40Z"
+              "not_after": "2027-01-31T02:06:03Z"
             },
             {
               "certificate": "public",
               "days_remaining": 29,
               "endpoint": "hello",
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "hostname": "hello.lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:40Z"
+              "not_after": "2027-01-31T02:06:03Z"
             },
             {
               "certificate": "public",
               "days_remaining": 29,
               "endpoint": "pq-only",
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "hostname": "pq-only.lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:40Z"
+              "not_after": "2027-01-31T02:06:03Z"
             },
             {
               "certificate": "public",
               "days_remaining": 29,
               "endpoint": "p384-only",
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "hostname": "p384-only.lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:40Z"
+              "not_after": "2027-01-31T02:06:03Z"
             },
             {
               "certificate": "public",
               "days_remaining": 29,
               "endpoint": "classical",
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "hostname": "classical.lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:40Z"
+              "not_after": "2027-01-31T02:06:03Z"
             },
             {
               "certificate": "mldsa44",
               "days_remaining": 29,
               "endpoint": "mldsa44",
               "fingerprints": [
-                "3459965b976346fa4c4e45f1744ab869801b6bca0f18a58a17ea976667495c90",
-                "d73bb8b36614835b739b1eafd8833d0e591c140e83a966d79982054a9c763546"
+                "6c4171870983690179f47ecff8d77b22f3ea1a4bb40803c3843907d2f71054a5",
+                "3c890a6de4f1c6f3dd2950c7f7ecd9b869985dbe4ed8a94c128758297e4da3b3"
               ],
               "hostname": "mldsa44.lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:40Z"
+              "not_after": "2027-01-31T02:06:04Z"
             },
             {
               "certificate": "mldsa65",
               "days_remaining": 29,
               "endpoint": "mldsa65",
               "fingerprints": [
-                "c3e2e93a028da1cc44662fa3b6348b188227d52d168d56a5c4aff95822fc4ff7",
-                "1cdcc1223a76da655919bd1500f53c624279345fc6d4619facf5d215fe53e53c"
+                "24fb279b0eb180b51a34059f488b7fdfe82de428125c88083459053319a26830",
+                "76cbb39d76761f56837f0fb8f871108851a29bceaf798a9f2c6c6f8af5cde62e"
               ],
               "hostname": "mldsa65.lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:40Z"
+              "not_after": "2027-01-31T02:06:04Z"
             },
             {
               "certificate": "mldsa87",
               "days_remaining": 29,
               "endpoint": "mldsa87",
               "fingerprints": [
-                "32bdb9e363247b7e7fe0911855ec39db4e793d8d1e64b5355fd07c1350a648dd",
-                "0f565f00d23dfd929a97725de4d227931dbecfc11b1c962117593c559d78e5ed"
+                "ec7d9bb6a4697725eb665310bd4d7853e3d9475a82cdefde761f7a4a298cb1b0",
+                "af7ddff3740416770d457348782a885a22a2c53d21cf13dd332d7aabe41b5ab6"
               ],
               "hostname": "mldsa87.lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:40Z"
+              "not_after": "2027-01-31T02:06:05Z"
             },
             {
               "certificate": "mixed",
               "days_remaining": 29,
               "endpoint": "mixed",
               "fingerprints": [
-                "9a1e3fe2b8dfc6134120f6f5e96c09877db0ebf38261c0945c4288227e469547",
-                "5135f0af049986290d7d5de1440d84f6a362c923211845d688a446d7326e0fba"
+                "381af67528f391764f326945c689e6126c757e2a1cf3752c4861a20f71528233",
+                "52f1e95dbe7b2d0a5cead8ba2cb63d69655d855b9fe210700295aea152788520"
               ],
               "hostname": "mixed.lab.postquantumindex.org",
-              "not_after": "2027-01-30T23:27:41Z"
+              "not_after": "2027-01-31T02:06:05Z"
             }
           ],
           "endpoints": [
@@ -1021,12 +1028,12 @@
             },
             {
               "checks": [
-                "C4",
+                "C6",
                 "A1"
               ],
               "endpoint": "p384-only",
               "hostname": "p384-only.lab.postquantumindex.org",
-              "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. C4.",
+              "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. Completing passes C6; classical.fallback_exercised is false for hybrid or ML-KEM and true for secp384r1.",
               "state": {
                 "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
                 "ok": true
@@ -1039,7 +1046,7 @@
               ],
               "endpoint": "classical",
               "hostname": "classical.lab.postquantumindex.org",
-              "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group; picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures.",
+              "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group, and writes the offered order and chosen group to check_notes.C4; picking X25519 or P-256 when P-384 was offered fails C4.",
               "state": {
                 "detail": "TLS 1.3 sig=ecdsa_secp384r1_sha384",
                 "ok": true
@@ -1102,9 +1109,9 @@
               }
             }
           ],
-          "last_self_probe": "2026-12-31T23:27:45Z",
+          "last_self_probe": "2027-01-01T02:06:12Z",
           "service": "pq-lab",
-          "time": "2026-12-31T23:27:45Z"
+          "time": "2027-01-01T02:06:12Z"
         },
         "properties": {
           "certificates": {
@@ -1143,15 +1150,15 @@
       "VersionJson": {
         "example": {
           "arch": "x86_64",
-          "build_time": "2026-12-31T23:07:23Z",
-          "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+          "build_time": "2027-01-01T01:58:22Z",
+          "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
           "os": "Debian GNU/Linux 13 (trixie)",
           "service": "pq-lab",
-          "tag": "lab-v0.2.0",
+          "tag": "lab-v0.2.1",
           "tls_library": "OpenSSL",
           "tls_library_full": "OpenSSL 3.5.10 1 Dec 2026",
           "tls_library_version": "OpenSSL 3.5.10",
-          "version": "0.2.0"
+          "version": "0.2.1"
         },
         "properties": {
           "arch": {
@@ -1209,13 +1216,13 @@
       "name": "PQ LAB security",
       "url": "https://github.com/fakiolinho/pq-doctor/security/advisories/new"
     },
-    "description": "Public endpoints for testing post-quantum TLS handshakes. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design. Unknown or missing SNI receives handshake_failure. A tool such as Postman or a browser sees its own handshake in the JSON, not your application's.\n\nRate limit: 360 connections per 60 s per IPv4 address or IPv6 /64 prefix; one measured full pq-doctor profile run is 102 connections, so this allows at least three runs per minute. /healthz and loopback are exempt. Exceeded requests get 429 with code rate_limited and Retry-After seconds until the 60 s window resets.\n\nChecks K1, K2, K3, K4, A1, A2, A3 and A6 follow index/profile/checks.yaml; each endpoint reports only the checks it can decide. On ML-DSA and mixed hosts, receiving the JSON is the A2 or A3 pass. A6 on each ML-DSA host reports pass for the parameter set that host serves; K3 is not_triggered with a reason when the client did not send a hybrid in supported_groups with only a classical key share. The `classical` object reports NIST classical-tier status for the negotiated group, server signature, client fallback and offered signature schemes (unknown code points report `unknown_identifier`). Server: accepts a ClientHello that offers only post-quantum groups. Client: completes against a server that accepts only post-quantum groups. `pq_only_offer` records whether the client's own ClientHello offered only post-quantum groups.\n\n## Hostnames\n\n| Hostname | Certificate | Groups | Purpose | Checks |\n|---|---|---|---|---|\n| `lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Landing page, docs and API description. Same groups as hello. | K1, K3, A1 |\n| `hello.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Reads back what the client offered. Server prefers hybrids. K1, K3, A1. | K1, K3, A1 |\n| `pq-only.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024 | Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2. | K2, A1 |\n| `p384-only.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, secp384r1 | Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. C4. | C4, A1 |\n| `classical.lab.postquantumindex.org` | public | X25519, secp256r1, secp384r1 | Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group; picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures. | C4, A1 |\n| `mldsa44.lab.postquantumindex.org` | mldsa44 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | All ML-DSA-44 chain from the test CA. A2, A6. | A1, A2, A6 |\n| `mldsa65.lab.postquantumindex.org` | mldsa65 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | All ML-DSA-65 chain from the test CA. A2, A6. | A1, A2, A6 |\n| `mldsa87.lab.postquantumindex.org` | mldsa87 | SecP384r1MLKEM1024, MLKEM1024 | All ML-DSA-87 chain; groups limited to SecP384r1MLKEM1024 and MLKEM1024. A2, A6, K4. | A1, A2, A6, K4 |\n| `mixed.lab.postquantumindex.org` | mixed | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | ML-DSA-65 leaf under a classical intermediate and root from the test CA. A3. | A1, A3 |\n",
+    "description": "Public endpoints for testing post-quantum TLS handshakes. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design. Unknown or missing SNI receives handshake_failure. A tool such as Postman or a browser sees its own handshake in the JSON, not your application's.\n\nRate limit: 360 connections per 60 s per IPv4 address or IPv6 /64 prefix; one measured full pq-doctor profile run is 102 connections, so this allows at least three runs per minute. /healthz and loopback are exempt. Exceeded requests get 429 with code rate_limited and Retry-After seconds until the 60 s window resets.\n\nChecks K1, K2, K3, K4, C4, C6, A1, A2, A3 and A6 follow index/profile/checks.yaml; each endpoint reports only the checks it can decide. On ML-DSA and mixed hosts, receiving the JSON is the A2 or A3 pass. A6 on each ML-DSA host reports pass for the parameter set that host serves; K3 is not_triggered with a reason when the client did not send a hybrid in supported_groups with only a classical key share. C4 is reported only on `classical`, with the client's supported_groups order and the group chosen in `check_notes.C4`. C6 is reported only on `p384-only`: completing the handshake is pass, and a client that receives handshake_failure fails C6. The `classical` object reports NIST classical-tier status for the negotiated group, server signature, client fallback and offered signature schemes (unknown code points report `unknown_identifier`); on p384-only it also carries `fallback_exercised` (false for a hybrid or ML-KEM group, true for secp384r1). Server: accepts a ClientHello that offers only post-quantum groups. Client: completes against a server that accepts only post-quantum groups. `pq_only_offer` records whether the client's own ClientHello offered only post-quantum groups.\n\n## Hostnames\n\n| Hostname | Certificate | Groups | Purpose | Checks |\n|---|---|---|---|---|\n| `lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Landing page, docs and API description. Same groups as hello. | K1, K3, A1 |\n| `hello.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Reads back what the client offered. Server prefers hybrids. K1, K3, A1. | K1, K3, A1 |\n| `pq-only.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024 | Only post-quantum and hybrid groups. A classical-only client gets handshake_failure. K2. | K2, A1 |\n| `p384-only.lab.postquantumindex.org` | public | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, secp384r1 | Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. Completing passes C6; classical.fallback_exercised is false for hybrid or ML-KEM and true for secp384r1. | C6, A1 |\n| `classical.lab.postquantumindex.org` | public | X25519, secp256r1, secp384r1 | Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group, and writes the offered order and chosen group to check_notes.C4; picking X25519 or P-256 when P-384 was offered fails C4. | C4, A1 |\n| `mldsa44.lab.postquantumindex.org` | mldsa44 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | All ML-DSA-44 chain from the test CA. A2, A6. | A1, A2, A6 |\n| `mldsa65.lab.postquantumindex.org` | mldsa65 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | All ML-DSA-65 chain from the test CA. A2, A6. | A1, A2, A6 |\n| `mldsa87.lab.postquantumindex.org` | mldsa87 | SecP384r1MLKEM1024, MLKEM1024 | All ML-DSA-87 chain; groups limited to SecP384r1MLKEM1024 and MLKEM1024. A2, A6, K4. | A1, A2, A6, K4 |\n| `mixed.lab.postquantumindex.org` | mixed | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | ML-DSA-65 leaf under a classical intermediate and root from the test CA. A3. | A1, A3 |\n",
     "license": {
       "identifier": "MIT",
       "name": "MIT"
     },
     "title": "PQ LAB v1",
-    "version": "0.2.0"
+    "version": "0.2.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1230,8 +1237,8 @@
                 "example": {
                   "chain": {
                     "fingerprints": [
-                      "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                      "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                      "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                      "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
                     ],
                     "kind": "public"
                   },
@@ -1244,7 +1251,7 @@
                     "K3": "not_triggered"
                   },
                   "classical": {
-                    "as_of": "2026-12-31",
+                    "as_of": "2027-01-01",
                     "client_fallback": null,
                     "client_signature_offers": [
                       {
@@ -1431,7 +1438,7 @@
                       "TLS 1.3 (0x0304)"
                     ]
                   },
-                  "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+                  "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
                   "endpoint": "hello",
                   "negotiated": {
                     "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -1442,8 +1449,8 @@
                   },
                   "pq_only_offer": true,
                   "service": "pq-lab",
-                  "time": "2026-12-31T23:27:43Z",
-                  "version": "0.2.0"
+                  "time": "2027-01-01T02:06:08Z",
+                  "version": "0.2.1"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/HandshakeJson"
@@ -2085,8 +2092,8 @@
                 "example": {
                   "chain": {
                     "fingerprints": [
-                      "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                      "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                      "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                      "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
                     ],
                     "kind": "public"
                   },
@@ -2099,7 +2106,7 @@
                     "K3": "not_triggered"
                   },
                   "classical": {
-                    "as_of": "2026-12-31",
+                    "as_of": "2027-01-01",
                     "client_fallback": null,
                     "client_signature_offers": [
                       {
@@ -2286,7 +2293,7 @@
                       "TLS 1.3 (0x0304)"
                     ]
                   },
-                  "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+                  "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
                   "endpoint": "hello",
                   "negotiated": {
                     "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -2297,8 +2304,8 @@
                   },
                   "pq_only_offer": true,
                   "service": "pq-lab",
-                  "time": "2026-12-31T23:27:43Z",
-                  "version": "0.2.0"
+                  "time": "2027-01-01T02:06:08Z",
+                  "version": "0.2.1"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/HandshakeJson"
@@ -2342,8 +2349,8 @@
           "base": {
             "chain": {
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "kind": "public"
             },
@@ -2356,7 +2363,7 @@
               "K3": "not_triggered"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": null,
               "client_signature_offers": [
                 {
@@ -2543,7 +2550,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "base",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -2554,24 +2561,26 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:42Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:08Z",
+            "version": "0.2.1"
           },
           "classical": {
             "chain": {
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "kind": "public"
             },
-            "check_notes": {},
+            "check_notes": {
+              "C4": "client supported_groups order: X25519; group chosen: X25519"
+            },
             "checks": {
               "A1": "pass",
               "C4": "fail"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": {
                 "changes_on": null,
                 "classical_component": null,
@@ -2756,7 +2765,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "classical",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -2767,14 +2776,14 @@
             },
             "pq_only_offer": false,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:43Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:08Z",
+            "version": "0.2.1"
           },
           "hello": {
             "chain": {
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "kind": "public"
             },
@@ -2787,7 +2796,7 @@
               "K3": "not_triggered"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": null,
               "client_signature_offers": [
                 {
@@ -2974,7 +2983,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "hello",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -2985,14 +2994,14 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:43Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:08Z",
+            "version": "0.2.1"
           },
           "mixed": {
             "chain": {
               "fingerprints": [
-                "9a1e3fe2b8dfc6134120f6f5e96c09877db0ebf38261c0945c4288227e469547",
-                "5135f0af049986290d7d5de1440d84f6a362c923211845d688a446d7326e0fba"
+                "381af67528f391764f326945c689e6126c757e2a1cf3752c4861a20f71528233",
+                "52f1e95dbe7b2d0a5cead8ba2cb63d69655d855b9fe210700295aea152788520"
               ],
               "kind": "mixed"
             },
@@ -3002,7 +3011,7 @@
               "A3": "pass"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": null,
               "client_signature_offers": [
                 {
@@ -3189,7 +3198,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "mixed",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -3200,14 +3209,14 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:43Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:09Z",
+            "version": "0.2.1"
           },
           "mldsa44": {
             "chain": {
               "fingerprints": [
-                "3459965b976346fa4c4e45f1744ab869801b6bca0f18a58a17ea976667495c90",
-                "d73bb8b36614835b739b1eafd8833d0e591c140e83a966d79982054a9c763546"
+                "6c4171870983690179f47ecff8d77b22f3ea1a4bb40803c3843907d2f71054a5",
+                "3c890a6de4f1c6f3dd2950c7f7ecd9b869985dbe4ed8a94c128758297e4da3b3"
               ],
               "kind": "mldsa44"
             },
@@ -3218,7 +3227,7 @@
               "A6": "pass"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": null,
               "client_signature_offers": [
                 {
@@ -3405,7 +3414,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "mldsa44",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -3416,14 +3425,14 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:43Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:08Z",
+            "version": "0.2.1"
           },
           "mldsa65": {
             "chain": {
               "fingerprints": [
-                "c3e2e93a028da1cc44662fa3b6348b188227d52d168d56a5c4aff95822fc4ff7",
-                "1cdcc1223a76da655919bd1500f53c624279345fc6d4619facf5d215fe53e53c"
+                "24fb279b0eb180b51a34059f488b7fdfe82de428125c88083459053319a26830",
+                "76cbb39d76761f56837f0fb8f871108851a29bceaf798a9f2c6c6f8af5cde62e"
               ],
               "kind": "mldsa65"
             },
@@ -3434,7 +3443,7 @@
               "A6": "pass"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": null,
               "client_signature_offers": [
                 {
@@ -3621,7 +3630,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "mldsa65",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -3632,14 +3641,14 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:43Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:09Z",
+            "version": "0.2.1"
           },
           "mldsa87": {
             "chain": {
               "fingerprints": [
-                "32bdb9e363247b7e7fe0911855ec39db4e793d8d1e64b5355fd07c1350a648dd",
-                "0f565f00d23dfd929a97725de4d227931dbecfc11b1c962117593c559d78e5ed"
+                "ec7d9bb6a4697725eb665310bd4d7853e3d9475a82cdefde761f7a4a298cb1b0",
+                "af7ddff3740416770d457348782a885a22a2c53d21cf13dd332d7aabe41b5ab6"
               ],
               "kind": "mldsa87"
             },
@@ -3651,7 +3660,7 @@
               "K4": "pass"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": null,
               "client_signature_offers": [
                 {
@@ -3837,7 +3846,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "mldsa87",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -3848,24 +3857,24 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:43Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:09Z",
+            "version": "0.2.1"
           },
           "p384-only": {
             "chain": {
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "kind": "public"
             },
             "check_notes": {},
             "checks": {
               "A1": "pass",
-              "C4": "pass"
+              "C6": "pass"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": null,
               "client_signature_offers": [
                 {
@@ -3989,6 +3998,7 @@
                   "status": "not_determined"
                 }
               ],
+              "fallback_exercised": false,
               "negotiated_group": {
                 "changes_on": null,
                 "classical_component": {
@@ -4052,7 +4062,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "p384-only",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -4063,14 +4073,14 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:43Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:08Z",
+            "version": "0.2.1"
           },
           "pq-only": {
             "chain": {
               "fingerprints": [
-                "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
               ],
               "kind": "public"
             },
@@ -4080,7 +4090,7 @@
               "K2": "pass"
             },
             "classical": {
-              "as_of": "2026-12-31",
+              "as_of": "2027-01-01",
               "client_fallback": null,
               "client_signature_offers": [
                 {
@@ -4267,7 +4277,7 @@
                 "TLS 1.3 (0x0304)"
               ]
             },
-            "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+            "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
             "endpoint": "pq-only",
             "negotiated": {
               "cipher_suite": "TLS_AES_256_GCM_SHA384 (0x1302)",
@@ -4278,8 +4288,8 @@
             },
             "pq_only_offer": true,
             "service": "pq-lab",
-            "time": "2026-12-31T23:27:43Z",
-            "version": "0.2.0"
+            "time": "2027-01-01T02:06:08Z",
+            "version": "0.2.1"
           }
         }
       }
@@ -4971,99 +4981,99 @@
                       "days_remaining": 29,
                       "endpoint": "base",
                       "fingerprints": [
-                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                        "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                        "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
                       ],
                       "hostname": "lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:40Z"
+                      "not_after": "2027-01-31T02:06:03Z"
                     },
                     {
                       "certificate": "public",
                       "days_remaining": 29,
                       "endpoint": "hello",
                       "fingerprints": [
-                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                        "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                        "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
                       ],
                       "hostname": "hello.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:40Z"
+                      "not_after": "2027-01-31T02:06:03Z"
                     },
                     {
                       "certificate": "public",
                       "days_remaining": 29,
                       "endpoint": "pq-only",
                       "fingerprints": [
-                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                        "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                        "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
                       ],
                       "hostname": "pq-only.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:40Z"
+                      "not_after": "2027-01-31T02:06:03Z"
                     },
                     {
                       "certificate": "public",
                       "days_remaining": 29,
                       "endpoint": "p384-only",
                       "fingerprints": [
-                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                        "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                        "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
                       ],
                       "hostname": "p384-only.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:40Z"
+                      "not_after": "2027-01-31T02:06:03Z"
                     },
                     {
                       "certificate": "public",
                       "days_remaining": 29,
                       "endpoint": "classical",
                       "fingerprints": [
-                        "92a32fa830a801c29c8a07a3abe9979bcf1f2f54b10708119335497085b0a65a",
-                        "783707a020963d18d3536c3c4fee700b8b4e387901d219baeb6e3b99407385ea"
+                        "9cb1203e2c31a32745926adc0feb3171d012915439c18d5a905af76ee6cd6028",
+                        "9cf4a8a716add6de7421e45d5181caffd1fe0930eeea9f0fa480cfce6330912f"
                       ],
                       "hostname": "classical.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:40Z"
+                      "not_after": "2027-01-31T02:06:03Z"
                     },
                     {
                       "certificate": "mldsa44",
                       "days_remaining": 29,
                       "endpoint": "mldsa44",
                       "fingerprints": [
-                        "3459965b976346fa4c4e45f1744ab869801b6bca0f18a58a17ea976667495c90",
-                        "d73bb8b36614835b739b1eafd8833d0e591c140e83a966d79982054a9c763546"
+                        "6c4171870983690179f47ecff8d77b22f3ea1a4bb40803c3843907d2f71054a5",
+                        "3c890a6de4f1c6f3dd2950c7f7ecd9b869985dbe4ed8a94c128758297e4da3b3"
                       ],
                       "hostname": "mldsa44.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:40Z"
+                      "not_after": "2027-01-31T02:06:04Z"
                     },
                     {
                       "certificate": "mldsa65",
                       "days_remaining": 29,
                       "endpoint": "mldsa65",
                       "fingerprints": [
-                        "c3e2e93a028da1cc44662fa3b6348b188227d52d168d56a5c4aff95822fc4ff7",
-                        "1cdcc1223a76da655919bd1500f53c624279345fc6d4619facf5d215fe53e53c"
+                        "24fb279b0eb180b51a34059f488b7fdfe82de428125c88083459053319a26830",
+                        "76cbb39d76761f56837f0fb8f871108851a29bceaf798a9f2c6c6f8af5cde62e"
                       ],
                       "hostname": "mldsa65.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:40Z"
+                      "not_after": "2027-01-31T02:06:04Z"
                     },
                     {
                       "certificate": "mldsa87",
                       "days_remaining": 29,
                       "endpoint": "mldsa87",
                       "fingerprints": [
-                        "32bdb9e363247b7e7fe0911855ec39db4e793d8d1e64b5355fd07c1350a648dd",
-                        "0f565f00d23dfd929a97725de4d227931dbecfc11b1c962117593c559d78e5ed"
+                        "ec7d9bb6a4697725eb665310bd4d7853e3d9475a82cdefde761f7a4a298cb1b0",
+                        "af7ddff3740416770d457348782a885a22a2c53d21cf13dd332d7aabe41b5ab6"
                       ],
                       "hostname": "mldsa87.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:40Z"
+                      "not_after": "2027-01-31T02:06:05Z"
                     },
                     {
                       "certificate": "mixed",
                       "days_remaining": 29,
                       "endpoint": "mixed",
                       "fingerprints": [
-                        "9a1e3fe2b8dfc6134120f6f5e96c09877db0ebf38261c0945c4288227e469547",
-                        "5135f0af049986290d7d5de1440d84f6a362c923211845d688a446d7326e0fba"
+                        "381af67528f391764f326945c689e6126c757e2a1cf3752c4861a20f71528233",
+                        "52f1e95dbe7b2d0a5cead8ba2cb63d69655d855b9fe210700295aea152788520"
                       ],
                       "hostname": "mixed.lab.postquantumindex.org",
-                      "not_after": "2027-01-30T23:27:41Z"
+                      "not_after": "2027-01-31T02:06:05Z"
                     }
                   ],
                   "endpoints": [
@@ -5110,12 +5120,12 @@
                     },
                     {
                       "checks": [
-                        "C4",
+                        "C6",
                         "A1"
                       ],
                       "endpoint": "p384-only",
                       "hostname": "p384-only.lab.postquantumindex.org",
-                      "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. C4.",
+                      "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. Completing passes C6; classical.fallback_exercised is false for hybrid or ML-KEM and true for secp384r1.",
                       "state": {
                         "detail": "TLS 1.3 X25519MLKEM768 sig=ecdsa_secp384r1_sha384",
                         "ok": true
@@ -5128,7 +5138,7 @@
                       ],
                       "endpoint": "classical",
                       "hostname": "classical.lab.postquantumindex.org",
-                      "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group; picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures.",
+                      "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group, and writes the offered order and chosen group to check_notes.C4; picking X25519 or P-256 when P-384 was offered fails C4.",
                       "state": {
                         "detail": "TLS 1.3 sig=ecdsa_secp384r1_sha384",
                         "ok": true
@@ -5191,9 +5201,9 @@
                       }
                     }
                   ],
-                  "last_self_probe": "2026-12-31T23:27:45Z",
+                  "last_self_probe": "2027-01-01T02:06:12Z",
                   "service": "pq-lab",
-                  "time": "2026-12-31T23:27:45Z"
+                  "time": "2027-01-01T02:06:12Z"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/StatusJson"
@@ -5258,15 +5268,15 @@
               "application/json": {
                 "example": {
                   "arch": "x86_64",
-                  "build_time": "2026-12-31T23:07:23Z",
-                  "commit": "3c392a206fcc8588f596b4141ac88d3eb10057ba",
+                  "build_time": "2027-01-01T01:58:22Z",
+                  "commit": "9944cf23bf5ad5e9e693df2973b164ec9beb684f",
                   "os": "Debian GNU/Linux 13 (trixie)",
                   "service": "pq-lab",
-                  "tag": "lab-v0.2.0",
+                  "tag": "lab-v0.2.1",
                   "tls_library": "OpenSSL",
                   "tls_library_full": "OpenSSL 3.5.10 1 Dec 2026",
                   "tls_library_version": "OpenSSL 3.5.10",
-                  "version": "0.2.0"
+                  "version": "0.2.1"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/VersionJson"

@@ -102,11 +102,12 @@ if ! kill -0 $PID 2>/dev/null; then
   exit 1
 fi
 python3 - "$IP" "$PORT" <<'PY'
-import socket, sys
+import socket, sys, time
 ip, port = sys.argv[1], int(sys.argv[2])
 for _ in range(360):
     s = socket.create_connection((ip, port), timeout=3)
     s.close()
+    time.sleep(0.01)
 PY
 {
   printf 'GET /hello.json HTTP/1.1\r\nHost: hello.lab.postquantumindex.org\r\nConnection: close\r\n\r\n'

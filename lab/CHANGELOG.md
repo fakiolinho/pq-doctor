@@ -3,6 +3,22 @@
 Behaviour changes, newest first. A behaviour change is a new hostname or an
 entry here, never silent.
 
+## 0.2.1
+
+- C4 is reported only on `classical`; `p384-only` and every other host no
+  longer report it. On `classical`, `check_notes.C4` records the client's
+  `supported_groups` order and the group chosen.
+- Added check C6 (interim path) for `p384-only`: client completes against a
+  server offering only P-384 or RSA >=3072-bit signature schemes and only
+  hybrid, ML-KEM or secp384r1 groups. A completed handshake passes; a client
+  that gets `handshake_failure` fails. The profile now has 23 checks.
+- On `p384-only`, `classical.fallback_exercised` is false when a hybrid or
+  ML-KEM group was negotiated and true when secp384r1 was negotiated.
+- Captures in `lab/examples/` and `lab/ACCEPTANCE.md` are marked as local
+  build captures until the owner deploys and they are rerun against the live
+  hostnames. Java 26 on the ML-DSA hosts is recorded as A2 fail with the
+  named alert.
+
 ## 0.2.0
 
 - Public leaf certificate is ECDSA on secp384r1 (P-384) for the base and

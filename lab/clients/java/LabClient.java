@@ -52,12 +52,19 @@ public class LabClient {
                 System.out.println(line);
             }
         } catch (Exception e) {
-            System.out.println("ERROR " + e.getClass().getName() + ": " + e.getMessage());
+            String message = String.valueOf(e.getMessage());
             Throwable c = e.getCause();
-            while (c != null) {
-                System.out.println("CAUSE " + c.getClass().getName() + ": " + c.getMessage());
+            while (message.indexOf("handshake_failure") < 0 && c != null) {
+                message += " " + String.valueOf(c.getMessage());
                 c = c.getCause();
             }
+            String alert = message.indexOf("handshake_failure") >= 0 ? "handshake_failure" : "unknown";
+            String check = "handshake";
+            if (sni.startsWith("mldsa")) check = "A2";
+            else if (sni.startsWith("mixed")) check = "A3";
+            else if (sni.startsWith("pq-only")) check = "K2";
+            System.out.println(check + "=fail alert=" + alert + " (40)");
+            System.err.println("ERROR " + e.getClass().getName() + ": " + e.getMessage());
             System.exit(1);
         }
     }

@@ -85,9 +85,9 @@
         "MLKEM1024",
         "secp384r1"
       ],
-      "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. C4.",
+      "purpose": "Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. Completing passes C6; classical.fallback_exercised is false for hybrid or ML-KEM and true for secp384r1.",
       "checks": [
-        "C4",
+        "C6",
         "A1"
       ],
       "signature_algorithms": [
@@ -115,7 +115,7 @@
         "secp256r1",
         "secp384r1"
       ],
-      "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group; picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures.",
+      "purpose": "Classical groups only, negative control. Reports the chosen group in negotiated.group and classical.negotiated_group, and writes the offered order and chosen group to check_notes.C4; picking X25519 or P-256 when P-384 was offered fails C4.",
       "checks": [
         "C4",
         "A1"

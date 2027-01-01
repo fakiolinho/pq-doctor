@@ -209,6 +209,7 @@ def main() -> int:
             assert "not_triggered" in html or "K3" in html
             assert "360 connections" in html and "Retry-After" in html
             assert "p384-only.lab.postquantumindex.org" in html
+            assert "C6" in html and "Interim path" in html
             assert "Without the hybrid your client would fall back to" in js_text
             assert "Classical signature schemes your client accepts:" in js_text
             assert "NIST timelines" in html and "nist-catalog-version" in html
@@ -220,6 +221,9 @@ def main() -> int:
             for hn in ("hello.lab.postquantumindex.org", "mldsa87.lab.postquantumindex.org", "mixed.lab.postquantumindex.org"):
                 assert hn in llms
             assert "own handshake" in llms and "360 connections" in llms
+            assert "C6" in llms and "p384-only" in llms
+            assert "check_notes.C4" in llms
+            assert "fallback_exercised" in llms
             # direct root PEM download
             st, h, body = openssl_request(port, "lab.postquantumindex.org", pub, "/roots/mldsa65.pem", groups="X25519MLKEM768")
             assert st == 200 and body.startswith(b"-----BEGIN CERTIFICATE-----")
@@ -298,7 +302,7 @@ def main() -> int:
             # Classical tier object: negotiated group, server signature, fallback, offers.
             st, _, body = openssl_request(
                 port, "classical.lab.postquantumindex.org", pub, "/hello.json",
-                groups="X25519",
+                groups="X25519:secp256r1:secp384r1",
             )
             d = json.loads(body)
             assert d["classical"]["negotiated_group"]["identifier"] == "X25519", d["classical"]
@@ -307,6 +311,11 @@ def main() -> int:
             assert d["classical"]["server_signature"]["status"] == "acceptable"
             assert d["classical"]["client_fallback"]["identifier"] == "X25519"
             assert d["checks"].get("C4") == "fail", d["checks"]
+            assert "C6" not in d["checks"], d["checks"]
+            assert "fallback_exercised" not in d["classical"], d["classical"]
+            note = d["check_notes"].get("C4", "")
+            assert "client supported_groups order: X25519, secp256r1, secp384r1" in note, note
+            assert "group chosen: X25519" in note, note
             assert d["classical"]["nist_catalog"]["dataset_version"] == "0.1.0"
             assert len(d["classical"]["nist_catalog"]["sha256"]) == 64
             assert d["classical"]["as_of"]
@@ -321,15 +330,41 @@ def main() -> int:
             d = json.loads(body)
             assert d["classical"]["negotiated_group"]["identifier"] == "secp384r1", d["classical"]
             assert d["checks"].get("C4") == "pass", d["checks"]
-            # p384-only host completes with P-384/ML-KEM groups and reports C4 pass.
+            assert "group chosen: secp384r1" in d["check_notes"].get("C4", ""), d["check_notes"]
+            # p384-only host completes with hybrid groups and reports C6 pass,
+            # not C4, with fallback_exercised false.
             st, _, body = openssl_request(
                 port, "p384-only.lab.postquantumindex.org", pub, "/hello.json",
                 groups="X25519MLKEM768",
             )
             assert st == 200, st
             d = json.loads(body)
-            assert d["checks"].get("C4") == "pass", d["checks"]
+            assert d["checks"].get("C6") == "pass", d["checks"]
+            assert "C4" not in d["checks"], d["checks"]
             assert d["classical"]["negotiated_group"]["identifier"] == "X25519MLKEM768"
+            assert d["classical"]["fallback_exercised"] is False, d["classical"]
+            assert "C4" not in d["check_notes"], d["check_notes"]
+            # p384-only with only secp384r1 exercises the classical fallback.
+            st, _, body = openssl_request(
+                port, "p384-only.lab.postquantumindex.org", pub, "/hello.json",
+                groups="secp384r1",
+            )
+            assert st == 200, st
+            d = json.loads(body)
+            assert d["checks"].get("C6") == "pass", d["checks"]
+            assert "C4" not in d["checks"], d["checks"]
+            assert d["classical"]["negotiated_group"]["identifier"] == "secp384r1"
+            assert d["classical"]["fallback_exercised"] is True, d["classical"]
+            # Other hosts do not report C4 or C6 and omit fallback_exercised.
+            for sni, groups in (
+                ("hello.lab.postquantumindex.org", "X25519MLKEM768"),
+                ("pq-only.lab.postquantumindex.org", "X25519MLKEM768"),
+            ):
+                st, _, body = openssl_request(port, sni, pub, "/hello.json", groups=groups)
+                assert st == 200, (sni, st)
+                other = json.loads(body)
+                assert "C4" not in other["checks"] and "C6" not in other["checks"], other["checks"]
+                assert "fallback_exercised" not in other["classical"], other["classical"]
             # A classical-only offer is rejected by pq-only with handshake_failure.
             req = b"GET /hello.json HTTP/1.1\r\nHost: pq-only.lab.postquantumindex.org\r\nConnection: close\r\n\r\n"
             proc = subprocess.run(

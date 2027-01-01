@@ -5,7 +5,8 @@ Public endpoints for testing post-quantum TLS handshakes. One Rust binary
 Owner: HelloWorld PC.
 
 Anyone can run the profile's client-side checks without building a server:
-**K1, K2, K3, K4** (key exchange) and **A1, A2, A3, A6** (authentication).
+**K1, K2, K3, K4** (key exchange), **C4, C6** (classical fallback preference
+and interim path) and **A1, A2, A3, A6** (authentication).
 Mutual TLS (A5) is the next milestone after lab-v0.2.0.
 
 - Landing page and docs: <https://lab.postquantumindex.org/> (the landing page shows your browser's own K1/A1 result first)
@@ -32,8 +33,8 @@ TLS 1.3 only on every hostname. Unknown or missing SNI receives a fatal
 | `lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Front door: landing page, docs, API description. Same groups as hello. | K1, K3, A1 |
 | `hello.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, X25519, secp256r1, secp384r1 | Reads back what the client offered. Server prefers hybrids. | K1, K3, A1 |
 | `pq-only.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024 | Only PQ and hybrid groups; a classical-only client gets `handshake_failure`. | K2, A1 |
-| `p384-only.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, secp384r1 | Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. A client that cannot complete here has no acceptable classical fallback. | C4, A1 |
-| `classical.lab.postquantumindex.org` | public CA | X25519, secp256r1, secp384r1 | Classical-only negative control; reports the chosen group in `negotiated.group` and `classical.negotiated_group`. Picking X25519 or P-256 when P-384 was offered is the behaviour C4 measures. | C4, A1 |
+| `p384-only.lab.postquantumindex.org` | public CA | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM768, MLKEM1024, secp384r1 | Interim path: only hybrid, ML-KEM and secp384r1 groups, and only P-384 and RSA >=3072-bit signature schemes. Completing passes C6; `classical.fallback_exercised` is false for hybrid or ML-KEM and true for secp384r1. | C6, A1 |
+| `classical.lab.postquantumindex.org` | public CA | X25519, secp256r1, secp384r1 | Classical-only negative control; reports the chosen group in `negotiated.group` and `classical.negotiated_group`, and writes the offered order and chosen group to `check_notes.C4`. Picking X25519 or P-256 when P-384 was offered fails C4. | C4, A1 |
 | `mldsa44.lab.postquantumindex.org` | test CA | hello groups | All ML-DSA-44 chain. | A1, A2, A6 |
 | `mldsa65.lab.postquantumindex.org` | test CA | hello groups | All ML-DSA-65 chain (CertificateVerify ML-DSA-65). | A1, A2, A6 |
 | `mldsa87.lab.postquantumindex.org` | test CA | SecP384r1MLKEM1024, MLKEM1024 | All ML-DSA-87 chain, CNSA 2.0 shape. | A1, A2, A6, K4 |
@@ -58,8 +59,9 @@ only a classical key share. Check IDs and pass conditions are defined in
 and `/llms.txt` state which host and client behaviour triggers each check.
 K1/K2/K3/K4 are not all answered by every host: K4 exists only on `mldsa87`,
 and K3 needs the classical-only key-share behaviour on `hello`/`lab`. C4 is
-the classical fallback preference check on `classical`; `p384-only` is the
-interim-path host.
+reported only on `classical` (with the offer order and chosen group in
+`check_notes.C4`); C6 is reported only on `p384-only` (a completed handshake
+passes; a client that gets `handshake_failure` fails).
 K2: Server: accepts a ClientHello that offers only post-quantum groups.
 Client: completes against a server that accepts only post-quantum groups.
 `pq_only_offer` records whether the client's own ClientHello offered only
@@ -169,7 +171,7 @@ groups.
 `lab/scripts/capture_examples.sh` refreshes the real captured response
 examples under `lab/examples/`. `lab/scripts/capture_clients.sh` reproduces
 the per-hostname client captures (OpenSSL 3.5 s_client in Debian 13,
-pq-doctor, Go 1.27 and Java 21, plus the expected failures). See
+pq-doctor, Go 1.28rc1 and Java 26, plus the expected failures). See
 [`lab/examples/README.md`](examples/README.md).
 
 ## Certificates

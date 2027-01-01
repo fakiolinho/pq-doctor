@@ -478,7 +478,7 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PQ LAB — Post-Quantum Index</title>
-<meta name="description" content="Public endpoints for testing post-quantum TLS handshakes: K1–K4 key exchange, A1–A3/A6 authentication, ML-DSA and mixed certificate chains.">
+<meta name="description" content="Public endpoints for testing post-quantum TLS handshakes: K1–K4 key exchange, C4/C6 classical paths, A1–A3/A6 authentication, ML-DSA and mixed certificate chains.">
 <meta name="theme-color" content="#030712">
 <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/landing.css">
@@ -506,7 +506,7 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
 <main class="wrap" id="main">
   <div class="eyebrow">PQ LAB v1</div>
   <h1>Test post-quantum TLS from your client</h1>
-  <p class="lede">Public endpoints for the profile's client-side checks: K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication). Mutual TLS (A5) is the next milestone after lab-v0.2.0. Front door: <strong>{hostname}</strong>. Port 80 is closed by design — use <code>https://</code>.</p>
+  <p class="lede">Public endpoints for the profile's client-side checks: K1, K2, K3, K4 (key exchange), C4, C6 (classical fallback and interim path) and A1, A2, A3, A6 (authentication). Mutual TLS (A5) is the next milestone after lab-v0.2.0. Front door: <strong>{hostname}</strong>. Port 80 is closed by design — use <code>https://</code>.</p>
 
   <section class="card result" aria-live="polite">
     <h2 style="margin-top:0">Your handshake</h2>
@@ -516,7 +516,7 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
   </section>
 
   <h2 id="checks">What each check means</h2>
-  <p class="lede">K1–K4 are not all answered by every host, and K3 needs a specific client behaviour. The <a href="https://postquantumindex.org/profile/" target="_blank" rel="noopener">profile page</a> defines the checks; dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401" target="_blank" rel="noopener">10.5281/zenodo.25835401</a>.</p>
+  <p class="lede">K1–K4 are not all answered by every host, K3 needs a specific client behaviour, C4 is reported only on <code>classical</code> and C6 only on <code>p384-only</code>. The <a href="https://postquantumindex.org/profile/" target="_blank" rel="noopener">profile page</a> defines the checks; dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401" target="_blank" rel="noopener">10.5281/zenodo.25835401</a>.</p>
   {check_guides}
 
   <h2 id="hosts">Hostname table</h2>
@@ -614,7 +614,7 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
 pub fn llms_txt() -> String {
     let mut out = String::new();
     out.push_str("# PQ LAB v1\n\n");
-    out.push_str("Public endpoints for testing post-quantum TLS handshakes, owned by HelloWorld PC and part of the Post-Quantum Index. Run the profile client-side checks K1, K2, K3, K4 (key exchange) and A1, A2, A3, A6 (authentication); mutual TLS (A5) is the next milestone after lab-v0.2.0. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design.\n\n");
+    out.push_str("Public endpoints for testing post-quantum TLS handshakes, owned by HelloWorld PC and part of the Post-Quantum Index. Run the profile client-side checks K1, K2, K3, K4 (key exchange), C4, C6 (classical fallback and interim path) and A1, A2, A3, A6 (authentication); mutual TLS (A5) is the next milestone after lab-v0.2.0. TLS 1.3 only; HTTP/1.1 only (HTTP/2 is not served); port 80 is closed by design.\n\n");
     out.push_str("## The nine hostnames and the checks they answer\n\n");
     for h in &shared::shared().hostnames {
         out.push_str(&format!(
@@ -640,8 +640,8 @@ pub fn llms_txt() -> String {
     out.push_str("- `negotiated` — `tls_version` (1.3), `group`, `cipher_suite`, `hello_retry_request`, `server_signature_algorithm`.\n");
     out.push_str("- `client_hello` — `supported_groups`, `key_share_groups`, `signature_algorithms`, `signature_algorithms_cert` (or null), `supported_versions`, `cipher_suites`, `alpn`; read from the first TLS record. Code points are written `Name (0xhex)`.\n");
     out.push_str("- `pq_only_offer` — true when the caller's `supported_groups` contained at least one group and every group was PQ/hybrid; false for a mixed offer.\n");
-    out.push_str("- `classical` — NIST classical-tier view: `negotiated_group` (`identifier`, `status`, `changes_on`, `classical_component`), `server_signature` (`identifier`, `status`, `changes_on`), `client_fallback` (first classical group in `supported_groups` with its tier, or null), `client_signature_offers` (each offered scheme with `status`, `changes_on` and the sign-timeline note), `nist_catalog` (`dataset_version`, `sha256`), and `as_of` (today UTC). Unknown code points report `unknown_identifier`, never a status.\n");
-    out.push_str(&format!("- `checks` — pass, fail, not_applicable or not_triggered, plus `check_notes` with a one-line reason when a check is not_triggered (K3). K2: {}\n", shared::K2_SENTENCE));
+    out.push_str("- `classical` — NIST classical-tier view: `negotiated_group` (`identifier`, `status`, `changes_on`, `classical_component`), `server_signature` (`identifier`, `status`, `changes_on`), `client_fallback` (first classical group in `supported_groups` with its tier, or null), `fallback_exercised` (on p384-only only: false when a hybrid or ML-KEM group was negotiated, true when secp384r1 was negotiated), `client_signature_offers` (each offered scheme with `status`, `changes_on` and the sign-timeline note), `nist_catalog` (`dataset_version`, `sha256`), and `as_of` (today UTC). Unknown code points report `unknown_identifier`, never a status.\n");
+    out.push_str(&format!("- `checks` — only the checks that hostname reports: K1/K3/A1 on lab and hello; K2/A1 on pq-only; C6/A1 on p384-only; C4/A1 on classical; A1/A2/A6 on mldsa44/65/87; A1/A3 on mixed. `check_notes` carries a one-line reason when a check is not_triggered (K3) and, on classical, the client's `supported_groups` order and the group chosen for C4. K2: {}\n", shared::K2_SENTENCE));
     out.push_str("- `chain` — `kind` (public, mldsa44, mldsa65, mldsa87, mixed) and SHA-256 fingerprints of the served chain, leaf first.\n");
     out.push_str("\n## Test roots\n\n");
     out.push_str("Roots and SHA-256 fingerprints: https://lab.postquantumindex.org/roots/ ; individual PEM files: /roots/mldsa44.pem, /roots/mldsa65.pem, /roots/mldsa87.pem, /roots/classical.pem. `/roots/` also publishes the key type of every root and intermediate: classical root/intermediate EC P-384 (secp384r1), mldsa44 root/intermediate ML-DSA-44, mldsa65 root/intermediate ML-DSA-65, mldsa87 root/intermediate ML-DSA-87; the public leaf is EC P-384 and the mixed leaf is ML-DSA-65 under the classical test CA. The SHA-256 is over the DER-encoded certificate, not the PEM text; reproduce one with `openssl x509 -in <file>.pem -outform DER | openssl dgst -sha256 -r` (the first hex token is the fingerprint). Critical nameConstraints permit only names under lab.postquantumindex.org. Never add a test root to a system trust store.\n\n");

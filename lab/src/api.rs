@@ -89,6 +89,10 @@ pub struct ClassicalJson {
     pub negotiated_group: ClassicalGroupTier,
     pub server_signature: ClassicalSignatureTier,
     pub client_fallback: Option<ClassicalGroupTier>,
+    /// Present on p384-only: false when a hybrid or ML-KEM group was
+    /// negotiated, true when secp384r1 was negotiated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fallback_exercised: Option<bool>,
     pub client_signature_offers: Vec<ClientSignatureOffer>,
     pub nist_catalog: NistCatalogRef,
     pub as_of: String,
@@ -192,15 +196,36 @@ pub fn evaluate_checks(
                 }
             }
             "C4" => {
-                if host_id == "classical" {
-                    if matches!(negotiated_name, "secp384r1" | "secp521r1") {
-                        CheckStatus::Pass
-                    } else {
-                        CheckStatus::Fail
-                    }
-                } else {
-                    CheckStatus::Pass
+                // C4 is reported only on the classical-only control host.
+                if host_id != "classical" {
+                    continue;
                 }
+                let status = if matches!(negotiated_name, "secp384r1" | "secp521r1") {
+                    CheckStatus::Pass
+                } else {
+                    CheckStatus::Fail
+                };
+                let offered = if groups.is_empty() {
+                    "none".to_string()
+                } else {
+                    groups.join(", ")
+                };
+                check_notes.insert(
+                    "C4".to_string(),
+                    format!(
+                        "client supported_groups order: {offered}; group chosen: {negotiated_name}"
+                    ),
+                );
+                status
+            }
+            "C6" => {
+                // C6 is reported only on p384-only. A completed handshake is
+                // the pass; a client that gets handshake_failure receives no
+                // JSON and fails the check in the profile run.
+                if host_id != "p384-only" {
+                    continue;
+                }
+                CheckStatus::Pass
             }
             "A2" | "A6" | "A3" => CheckStatus::Pass,
             _ => CheckStatus::NotApplicable,
@@ -280,19 +305,25 @@ fn disallowed_date(identifier: &str, as_of: &str) -> Option<String> {
 }
 
 fn classical_json(
+    host_id: &str,
     client_groups: &[u16],
     client_sig_algs: &[u16],
     negotiated_group: Option<u16>,
     server_sig_name: &str,
-    leaf_key_bits: u32,
-    leaf_key_curve: Option<&str>,
+    leaf_key: (u32, Option<&str>),
     as_of: &str,
 ) -> ClassicalJson {
     use pq_doctor::parser::{group_name, is_grease, signature_scheme_name};
+    let (leaf_key_bits, leaf_key_curve) = leaf_key;
 
     let negotiated_identifier = negotiated_group
         .map(group_name)
         .unwrap_or_else(|| "unknown".to_string());
+    let fallback_exercised = if host_id == "p384-only" {
+        Some(negotiated_identifier == "secp384r1")
+    } else {
+        None
+    };
     let negotiated_group = group_tier(&negotiated_identifier, as_of);
 
     let server_params = signature_params(server_sig_name, leaf_key_bits, leaf_key_curve);
@@ -347,6 +378,7 @@ fn classical_json(
         negotiated_group,
         server_signature,
         client_fallback,
+        fallback_exercised,
         client_signature_offers,
         nist_catalog,
         as_of: as_of.to_string(),
@@ -407,12 +439,12 @@ pub fn build_handshake(
     let pq_only_offer = pq_only_offer(&groups);
     let as_of = pq_doctor::nist::current_as_of();
     let classical = classical_json(
+        &host.id,
         &ch.groups,
         &ch.sig_algs,
         wire.group,
         &tls.sigalg_name,
-        tls.leaf_key_bits,
-        tls.leaf_key_curve.as_deref(),
+        (tls.leaf_key_bits, tls.leaf_key_curve.as_deref()),
         &as_of,
     );
     let (checks, check_notes) = evaluate_checks(
@@ -591,12 +623,12 @@ mod tests {
     fn classical_tiers_use_pq_doctor_and_unknown_identifiers() {
         let as_of = "2027-01-01";
         let classical = classical_json(
+            "base",
             &[0x11ec, 0x001d],
             &[0x0503, 0x0403, 0x0905, 0x1234],
             Some(0x11ec),
             "ecdsa_secp384r1_sha384",
-            384,
-            Some("P-384"),
+            (384, Some("P-384")),
             as_of,
         );
         assert_eq!(classical.negotiated_group.identifier, "X25519MLKEM768");
@@ -640,12 +672,12 @@ mod tests {
         assert_eq!(classical.as_of, as_of);
 
         let unknown_group = classical_json(
+            "base",
             &[0x1234],
             &[],
             Some(0x1234),
             "ecdsa_secp384r1_sha384",
-            384,
-            Some("P-384"),
+            (384, Some("P-384")),
             as_of,
         );
         assert_eq!(unknown_group.negotiated_group.status, "unknown_identifier");
@@ -656,11 +688,104 @@ mod tests {
     }
 
     #[test]
+    fn c4_only_on_classical_with_notes_and_c6_only_on_p384_only() {
+        let groups = labels(&["X25519", "secp256r1", "secp384r1"]);
+        let shares = labels(&["X25519"]);
+        let c4 = vec!["C4".to_string()];
+        let (classical_checks, classical_notes) =
+            evaluate_checks("classical", &c4, &groups, &shares, false, false, "X25519");
+        assert_eq!(classical_checks["C4"], CheckStatus::Fail);
+        let note = &classical_notes["C4"];
+        assert!(note.contains("X25519, secp256r1, secp384r1"), "{note}");
+        assert!(note.contains("group chosen: X25519"), "{note}");
+
+        let (classical_p384_checks, classical_p384_notes) = evaluate_checks(
+            "classical",
+            &c4,
+            &groups,
+            &shares,
+            false,
+            false,
+            "secp384r1",
+        );
+        assert_eq!(classical_p384_checks["C4"], CheckStatus::Pass);
+        assert!(classical_p384_notes["C4"].contains("group chosen: secp384r1"));
+
+        for host in ["base", "hello", "pq-only", "p384-only", "mldsa44", "mixed"] {
+            let (reported, _) =
+                evaluate_checks(host, &c4, &groups, &shares, false, false, "X25519MLKEM768");
+            assert!(!reported.contains_key("C4"), "{host} reported C4");
+        }
+
+        let c6 = vec!["C6".to_string()];
+        let (p384_checks, _) = evaluate_checks(
+            "p384-only",
+            &c6,
+            &labels(&["X25519MLKEM768"]),
+            &shares,
+            true,
+            false,
+            "X25519MLKEM768",
+        );
+        assert_eq!(p384_checks["C6"], CheckStatus::Pass);
+        for host in ["base", "hello", "pq-only", "classical", "mldsa44", "mixed"] {
+            let (reported, _) =
+                evaluate_checks(host, &c6, &groups, &shares, false, false, "X25519MLKEM768");
+            assert!(!reported.contains_key("C6"), "{host} reported C6");
+        }
+    }
+
+    #[test]
+    fn fallback_exercised_is_reported_only_on_p384_only() {
+        let hybrid = classical_json(
+            "p384-only",
+            &[0x11ec],
+            &[],
+            Some(0x11ec),
+            "ecdsa_secp384r1_sha384",
+            (384, Some("P-384")),
+            "2027-01-01",
+        );
+        assert_eq!(hybrid.fallback_exercised, Some(false));
+        let p384 = classical_json(
+            "p384-only",
+            &[0x0018],
+            &[],
+            Some(0x0018),
+            "ecdsa_secp384r1_sha384",
+            (384, Some("P-384")),
+            "2027-01-01",
+        );
+        assert_eq!(p384.fallback_exercised, Some(true));
+        let pure_mlkem = classical_json(
+            "p384-only",
+            &[0x0201],
+            &[],
+            Some(0x0201),
+            "ecdsa_secp384r1_sha384",
+            (384, Some("P-384")),
+            "2027-01-01",
+        );
+        assert_eq!(pure_mlkem.fallback_exercised, Some(false));
+        let other = classical_json(
+            "base",
+            &[0x11ec],
+            &[],
+            Some(0x11ec),
+            "ecdsa_secp384r1_sha384",
+            (384, Some("P-384")),
+            "2027-01-01",
+        );
+        assert_eq!(other.fallback_exercised, None);
+    }
+
+    #[test]
     fn k2_sentence_is_identical_in_checks_yaml_landing_llms_and_openapi() {
         let sentence = crate::shared::K2_SENTENCE;
         let checks = include_str!("../../index/profile/checks.yaml");
+        let escaped = sentence.replace('\'', "''");
         assert!(
-            checks.contains(sentence),
+            checks.contains(sentence) || checks.contains(&escaped),
             "checks.yaml lacks the K2 sentence"
         );
         let guide = crate::shared::CHECK_GUIDES
