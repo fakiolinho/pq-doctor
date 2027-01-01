@@ -309,11 +309,11 @@
       "chain_pem_sha256": "92ecb831a6fbeb5716115640ecec1054c335499f97d26364609d5975e0ef0cd1"
     }
   },
-  "measured_at": "2027-01-01T05:25:53Z",
+  "measured_at": "2027-01-01T07:40:50Z",
   "profile_checks_version": "1.1",
   "case_key": "go/1.23/client/default/alpine",
   "c4_classical_fallback": {
-    "result": "fail",
+    "result": "could_not_test",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
@@ -329,6 +329,21 @@
           "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
           "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/openssl-run3.server.log"
         ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "could_not_test",
+        "evidence": [
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.server.log",
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.stdout.txt",
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.stderr.txt",
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.server.log",
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.stdout.txt",
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.stderr.txt",
+          "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.server.log"
+        ]
       }
     ],
     "repeats": 3,
@@ -343,6 +358,15 @@
       "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
       "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
       "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/openssl-run3.server.log",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.stdout.txt",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.stderr.txt",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.server.log",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.stdout.txt",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.stderr.txt",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.server.log",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.stdout.txt",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.stderr.txt",
+      "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.server.log",
       "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/controls/controls.json"
     ],
     "runs": {
@@ -350,6 +374,8 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/openssl-run1.stdout.txt",
@@ -425,6 +451,8 @@
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/openssl-run2.stdout.txt",
@@ -500,6 +528,8 @@
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
@@ -572,14 +602,89 @@
             "SecP521r1"
           ]
         }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
+          "client_exit_code": 124,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+          "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "trust_error",
+          "selected_group": "",
+          "supported_groups": []
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
+          "client_exit_code": 124,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+          "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "trust_error",
+          "selected_group": "",
+          "supported_groups": []
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
+          "client_exit_code": 124,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/go-1.23-client-default-alpine/c4/C4/go-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+          "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "trust_error",
+          "selected_group": "",
+          "supported_groups": []
+        }
       ]
     },
+    "reason": "certificate could not be verified: reference handshake timed out after 40s",
     "selected_group": "X25519",
     "selected_groups": [
       "X25519",
       "X25519",
-      "X25519"
+      "X25519",
+      "",
+      "",
+      ""
     ],
+    "peer_selected_groups": {
+      "openssl": [
+        "X25519",
+        "X25519",
+        "X25519"
+      ],
+      "go": [
+        "",
+        "",
+        ""
+      ]
+    },
     "supported_groups": [
       "X25519Kyber768Draft00",
       "X25519",
@@ -590,9 +695,14 @@
     "reference_server": {
       "groups": "X25519:secp256r1:secp384r1",
       "certificate": "EC P-384",
-      "mode": "classical-only"
+      "mode": "classical-only",
+      "peers": [
+        "openssl",
+        "go"
+      ]
     },
-    "preference_only": true
+    "preference_only": true,
+    "evidence_commit": "69e24c7d"
   },
   "c6_interim_path": {
     "result": "pass",
