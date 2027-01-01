@@ -180,3 +180,9 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T09:15:39Z **RERUN** product `aws-lc`: 1/1 rows rerun (1/126 rows in rerun queue).
 - 2027-01-01T09:17:07Z **RERUN** product `boringssl`: 1/1 rows rerun (2/126 rows in rerun queue).
 - 2027-01-01T09:18:33Z **RERUN** product `bun`: 3/3 rows rerun (5/126 rows in rerun queue).
+- 2027-01-01T09:22:39Z **RERUN** controls q2: running.
+- 2027-01-01T09:23:50Z **RERUN** controls q2: passed {"A5": true, "A6": true, "K2": true, "K3": true}
+- 2027-01-01T09:23:50Z **RERUN** controls q3: running.
+- 2027-01-01T09:24:04Z **RERUN** controls q3: passed {"A3": true}
+- 2027-01-01T09:24:04Z **RERUN** controls q4: running.
+- 2027-01-01T09:24:32Z **RERUN** controls q4: passed {"C4": true, "C6": true}
