@@ -1,5 +1,5 @@
 // One HTTPS GET using rustls with its default provider and the test CA.
-use rustls::pki_types::ServerName;
+use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use std::env;
 use std::fs::File;
@@ -33,9 +33,24 @@ fn main() {
     for cert in rustls_pemfile::certs(&mut reader) {
         roots.add(cert.expect("certificate")).expect("add certificate");
     }
-    let config = ClientConfig::builder()
-        .with_root_certificates(roots)
-        .with_no_client_auth();
+    let builder = ClientConfig::builder().with_root_certificates(roots);
+    let config = if let (Ok(cert_path), Ok(key_path)) =
+        (env::var("PQ_CLIENT_CERT"), env::var("PQ_CLIENT_KEY"))
+    {
+        let mut cert_reader = BufReader::new(File::open(&cert_path).expect("open client cert"));
+        let certs: Vec<CertificateDer<'static>> = rustls_pemfile::certs(&mut cert_reader)
+            .collect::<Result<_, _>>()
+            .expect("parse client cert");
+        let mut key_reader = BufReader::new(File::open(&key_path).expect("open client key"));
+        let key = rustls_pemfile::private_key(&mut key_reader)
+            .expect("parse client key")
+            .expect("no client key in file");
+        builder
+            .with_client_auth_cert(certs, key)
+            .expect("load client certificate/key")
+    } else {
+        builder.with_no_client_auth()
+    };
     let connection = ClientConnection::new(
         Arc::new(config),
         ServerName::try_from(host.to_string()).expect("server name"),

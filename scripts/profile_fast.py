@@ -897,6 +897,7 @@ def process_row(
     start_limit_override: float | None = None,
     v2_root: Path | None = None,
     p11_root: Path | None = None,
+    reuse_existing_unforced: bool = False,
 ) -> None:
     key = str(row["key"])
     slug = key.replace("/", "-")
@@ -916,14 +917,33 @@ def process_row(
     p11_dir = p11_root / slug
     existing_v2, existing_p11 = latest_existing_evidence(slug)
     provs = row_provenance(prep, product, case, key)
-    v2_ok = _v2_reusable(existing_v2, provs) if not force else {cid: False for cid in ("K2", "K3", "A5", "A6")}
-    p11_ok = _p11_reusable(existing_p11, provs) if not force else {cid: False for cid in ("A3", "C4", "C6")}
-    if force_checks:
-        for cid in force_checks:
-            if cid in v2_ok:
-                v2_ok[cid] = False
-            if cid in p11_ok:
-                p11_ok[cid] = False
+    forced = set(force_checks or set())
+    if reuse_existing_unforced:
+        v2_ok = {
+            cid: (cid not in forced and isinstance(existing_v2.get(field), dict))
+            for cid, field in V2_FIELDS.items()
+        }
+        cases_existing = existing_v2.get("signature_cases") if isinstance(existing_v2.get("signature_cases"), dict) else {}
+        v2_ok["A6"] = (
+            "A6" not in forced
+            and all(
+                isinstance(cases_existing.get(name), dict) and cases_existing[name].get("a6_measured") is True
+                for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")
+            )
+        )
+        p11_ok = {
+            cid: (cid not in forced and isinstance(existing_p11.get(field), dict))
+            for cid, field in P11_FIELDS.items()
+        }
+    else:
+        v2_ok = _v2_reusable(existing_v2, provs) if not force else {cid: False for cid in ("K2", "K3", "A5", "A6")}
+        p11_ok = _p11_reusable(existing_p11, provs) if not force else {cid: False for cid in ("A3", "C4", "C6")}
+        if force_checks:
+            for cid in force_checks:
+                if cid in v2_ok:
+                    v2_ok[cid] = False
+                if cid in p11_ok:
+                    p11_ok[cid] = False
     missing_v2 = [cid for cid in ("K2", "K3", "A5", "A6") if not v2_ok[cid]]
     missing_p11 = [cid for cid in ("A3", "C4", "C6") if not p11_ok[cid]]
     reused = [cid for cid in CHECKS if cid not in missing_v2 and cid not in missing_p11]
@@ -953,6 +973,7 @@ def process_row(
                 stored, product=product, case=case,
                 subject_image_digest=prep.subject_digests[key],
                 peer_versions=prep.peer_versions, controls_ref=prep.controls_ref,
+                only_checks=set(missing_v2) if reuse_existing_unforced else None,
             )
             write_json(v2_dir / "profile-checks.json", stored)
         if missing_p11:
@@ -973,6 +994,7 @@ def process_row(
                 subject_image_digest=prep.subject_digests[key],
                 peer_versions=prep.peer_versions, controls_ref=prep.controls_ref,
                 evidence_root=p11_root,
+                only_checks=set(missing_p11) if reuse_existing_unforced else None,
             )
     except Exception as exc:  # noqa: BLE001
         outcome["ok"] = False
@@ -997,6 +1019,7 @@ def worker_loop(
     error_lock: threading.Lock,
     force: bool,
     stop_event: threading.Event | None = None,
+    reuse_existing_unforced: bool = False,
 ) -> None:
     lab_out = prep.out_dir / "labs" / f"worker-{worker_id}"
     lab_out.mkdir(parents=True, exist_ok=True)
@@ -1022,6 +1045,7 @@ def worker_loop(
                     force=force, results_queue=results_queue, error_lock=error_lock,
                     force_checks=force_checks, start_limit_override=start_override,
                     v2_root=task_v2_root, p11_root=task_p11_root,
+                    reuse_existing_unforced=reuse_existing_unforced,
                 )
             finally:
                 lab.stop_persistent_client()
@@ -1058,6 +1082,8 @@ def main() -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--rows", default="", help="comma-separated exact row keys (default all client rows)")
     parser.add_argument("--rows-file", type=Path, default=None)
+    parser.add_argument("--cells-file", type=Path, default=None,
+                        help="JSON object mapping row key to list of affected checks to rerun; other checks are reused")
     parser.add_argument("--no-batch-commit", action="store_true")
     parser.add_argument("--batch-rows", type=int, default=25)
     parser.add_argument("--batch-seconds", type=int, default=600)
@@ -1068,9 +1094,20 @@ def main() -> int:
         only_rows = {s.strip() for s in args.rows.split(",") if s.strip()}
     if args.rows_file:
         only_rows = {line.strip() for line in args.rows_file.read_text(encoding="utf-8").splitlines() if line.strip()}
+    cells_spec: dict[str, set[str]] = {}
+    if args.cells_file:
+        raw_spec = json.loads(args.cells_file.read_text(encoding="utf-8"))
+        if not isinstance(raw_spec, dict):
+            raise SystemExit("--cells-file must be a JSON object of row key -> check list")
+        cells_spec = {str(k): {str(c).upper() for c in (v or [])} for k, v in raw_spec.items()}
+        if only_rows is not None:
+            cells_spec = {k: v for k, v in cells_spec.items() if k in only_rows}
+        only_rows = set(cells_spec)
     rows = selected_case_rows(only_rows)
     if not rows:
         raise SystemExit("no client-tls client rows selected")
+    if cells_spec:
+        rows = [r for r in rows if str(r.get("key")) in cells_spec]
     rows = interleave_rows(rows)
     case_map = {}
     for product in lib.load_products():
@@ -1101,10 +1138,16 @@ def main() -> int:
     explanations = read_json(OVERLAY_DIR / "health-gate-explanations.json")
     health_evaluations: list[dict[str, Any]] = []
 
+    if cells_spec:
+        write_json(prep.out_dir / "rerun-plan.json", {
+            "generated_at": now(),
+            "affected_cells": {key: sorted(value) for key, value in sorted(cells_spec.items())},
+        })
     task_queue: "queue.Queue[tuple[Any, ...]]" = queue.Queue()
     for row in rows:
         product, case = case_map[str(row["key"])]
-        task_queue.put((row, product, case, None, None, prep.v2_root, prep.p11_root))
+        force_checks = cells_spec.get(str(row["key"])) if cells_spec else None
+        task_queue.put((row, product, case, force_checks, None, prep.v2_root, prep.p11_root))
     results_queue: "queue.Queue[dict[str, Any]]" = queue.Queue()
     error_lock = threading.Lock()
     stop_event = threading.Event()
@@ -1114,7 +1157,7 @@ def main() -> int:
     for idx in range(workers):
         t = threading.Thread(
             target=worker_loop,
-            args=(prep, idx, task_queue, results_queue, error_lock, args.force, stop_event),
+            args=(prep, idx, task_queue, results_queue, error_lock, args.force, stop_event, bool(cells_spec)),
             name=f"profile-worker-{idx}",
             daemon=True,
         )
@@ -1211,7 +1254,7 @@ def main() -> int:
         for idx in range(retry_workers):
             t = threading.Thread(
                 target=worker_loop,
-                args=(prep, idx, retry_queue, retry_results_queue, error_lock, False),
+                args=(prep, idx, retry_queue, retry_results_queue, error_lock, False, None, bool(cells_spec)),
                 name=f"profile-retry-{retry_round}-{idx}",
                 daemon=True,
             )
@@ -1304,6 +1347,7 @@ def main() -> int:
         "health_gate": final_health,
         "start_limit_report": start_report,
         "failed_rows": [item["key"] for item in failed],
+        "rerun_affected_cells_only": bool(cells_spec),
         "completed_at": now(),
     }
     resource_stop.set()

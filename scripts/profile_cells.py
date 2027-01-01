@@ -340,6 +340,7 @@ def attach_v2_provenance(
     subject_image_digest: str,
     peer_versions: dict[str, str] | None = None,
     controls_ref: dict[str, Any] | None = None,
+    only_checks: set[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     require_clean_harness()
     provs = {
@@ -351,6 +352,8 @@ def attach_v2_provenance(
     }
     commit = provs["K2"]["harness_commit"]
     for check_id, field in (("K2", "pq_only_handshake"), ("K3", "retry_handshake"), ("A5", "mtls_handshake")):
+        if only_checks is not None and check_id not in only_checks:
+            continue
         payload = stored.get(field)
         if isinstance(payload, dict):
             payload["cell_provenance"] = provs[check_id]
@@ -359,7 +362,7 @@ def attach_v2_provenance(
             if controls_ref:
                 payload["controls_provenance"] = controls_ref
     cases = stored.get("signature_cases")
-    if isinstance(cases, dict):
+    if isinstance(cases, dict) and (only_checks is None or "A6" in only_checks):
         for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
             payload = cases.get(name)
             if isinstance(payload, dict):
@@ -380,6 +383,7 @@ def attach_p11_provenance(
     peer_versions: dict[str, str] | None = None,
     controls_ref: dict[str, Any] | None = None,
     evidence_root: Path | None = None,
+    only_checks: set[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     require_clean_harness()
     base_root = Path(evidence_root) if evidence_root is not None else mp11.EVIDENCE_ROOT
@@ -394,6 +398,8 @@ def attach_p11_provenance(
     }
     commit = provs["A3"]["harness_commit"]
     for check_id, field in (("A3", "a3_p384_chain"), ("C4", "c4_classical_fallback"), ("C6", "c6_interim_path")):
+        if only_checks is not None and check_id not in only_checks:
+            continue
         payload = data.get(field)
         if isinstance(payload, dict):
             payload["cell_provenance"] = provs[check_id]

@@ -209,28 +209,71 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
     selected_groups: list[str] = []
     supported: list[str] = []
     per_peer: dict[str, Any] = {}
+    key_shares_by_peer: dict[str, list[list[str]]] = {}
+    attempts_by_peer: dict[str, list[dict[str, Any]]] = {}
+    server_groups = [mpc.canonical_group(item) for item in C4_GROUPS.split(":")]
     for peer_row in peers:
         selected_for_peer: list[str] = []
+        shares_for_peer: list[list[str]] = []
+        attempts_for_peer: list[dict[str, Any]] = []
         for run_item in peer_row.get("runs") or []:
             trace = run_item.get("handshake_capture") or {}
             group = mpc.canonical_group(
-                str(run_item.get("group") or trace.get("selected_group") or "")
+                str(run_item.get("group") or run_item.get("negotiated_group") or trace.get("selected_group") or "")
             )
             selected_for_peer.append(group)
             selected_groups.append(group)
             hello = _client_hello(trace)
-            offered = [str(x) for x in (hello.get("supported_groups") or [])]
+            offered = [str(x) for x in (run_item.get("supported_groups") or hello.get("supported_groups") or [])]
+            offered = [mpc.canonical_group(x) for x in offered]
+            shares = [mpc.canonical_group(x) for x in (run_item.get("key_share_groups") or hello.get("key_share_groups") or [])]
+            hrr = run_item.get("hello_retry_request")
+            if hrr is None:
+                hrr = bool(trace.get("hello_retry_request"))
             if offered and not supported:
                 supported = offered
+            first_key_share = shares[0] if shares else ""
+            first_supported = next((item for item in shares if item in server_groups), "")
+            accepted_first = bool((not hrr) and first_supported and group == first_supported)
             run_item["selected_group"] = group
+            run_item["negotiated_group"] = group
             run_item["supported_groups"] = offered
+            run_item["key_share_groups"] = shares
+            run_item["hello_retry_request"] = bool(hrr)
+            run_item["first_key_share"] = first_key_share
+            run_item["first_supported_key_share"] = first_supported
+            run_item["reference_server_groups"] = server_groups
+            run_item["reference_server_accepted_first_key_share"] = accepted_first
+            run_item["selection_basis"] = "first key share"
+            shares_for_peer.append(shares)
+            attempts_for_peer.append({
+                "attempt": run_item.get("attempt"),
+                "supported_groups": offered,
+                "key_share_groups": shares,
+                "hello_retry_request": bool(hrr),
+                "negotiated_group": group,
+                "first_key_share": first_key_share,
+                "first_supported_key_share": first_supported,
+                "reference_server_accepted_first_key_share": accepted_first,
+                "selection_basis": "first key share",
+            })
         per_peer[peer_row["peer"]] = selected_for_peer
+        key_shares_by_peer[peer_row["peer"]] = shares_for_peer
+        attempts_by_peer[peer_row["peer"]] = attempts_for_peer
         peer_row["selected_groups"] = selected_for_peer
         peer_row["supported_groups"] = supported
+        peer_row["key_share_groups"] = shares_for_peer
+        peer_row["first_key_share_accepted"] = all(
+            bool(item.get("reference_server_accepted_first_key_share")) for item in peer_row.get("runs") or []
+        )
 
     def acceptable(run_item: dict[str, Any]) -> bool:
         group = str(run_item.get("selected_group") or "").lower()
-        return bool(run_item.get("response_ok")) and group in ("secp384r1", "secp521r1")
+        return (
+            bool(run_item.get("response_ok"))
+            and group in ("secp384r1", "secp521r1")
+            and bool(run_item.get("reference_server_accepted_first_key_share"))
+        )
 
     for peer_row in peers:
         _recompute_single_peer(peer_row, acceptable)
@@ -239,11 +282,21 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
         "selected_groups": selected_groups,
         "peer_selected_groups": per_peer,
         "supported_groups": supported,
+        "key_share_groups": next((v[0] for v in key_shares_by_peer.values() if v and v[0]), []),
+        "selection_basis": "first key share",
+        "server_groups": server_groups,
+        "reference_server_acceptance": {
+            peer: bool(all(bool(run_item.get("reference_server_accepted_first_key_share")) for run_item in (peer_row.get("runs") or [])))
+            for peer_row in peers
+            for peer in [peer_row.get("peer")]
+        },
+        "peer_attempts": attempts_by_peer,
         "reference_server": {
             "groups": C4_GROUPS,
             "certificate": "EC P-384",
             "mode": "classical-only",
             "peers": ["openssl", "go"],
+            "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
         },
         "preference_only": True,
     })

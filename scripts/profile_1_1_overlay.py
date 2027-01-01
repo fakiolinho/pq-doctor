@@ -418,6 +418,8 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "p256_ca_in_chain", "chrome_date", "public_web_endpoint", "changes_on",
         "as_of", "catalog_version", "mapping_note", "note",
         "selected_groups", "peer_selected_groups", "supported_groups", "preference_only", "reference_server",
+        "key_share_groups", "selection_basis", "server_groups", "reference_server_acceptance", "peer_attempts",
+        "hello_retry_request", "first_key_share",
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
         "ssh_host_key_tiers", "chosen_group", "evidence_commit", "parameter_sets",
         "cell_provenance", "controls_provenance", "attempt_attribution",
@@ -679,6 +681,16 @@ def extract_tls_alert_and_hello(evidence_paths: list[str]) -> tuple[str, bool, b
     return alert, hello, has_close, text
 
 
+def extract_client_error_capture(evidence_paths: list[str]) -> str:
+    for _, body in _read_new_evidence(evidence_paths):
+        for line in body.splitlines():
+            line = line.strip()
+            if not line or line.startswith(("attempt_id=", "Bun v", "Node.js v")):
+                continue
+            return line[:400]
+    return ""
+
+
 PROXY_ACCEPT_RE = re.compile(
     r"attempt_id=([^\s]+) proxy_accept client=(\S+) upstream=(\S+) "
     r"upstream_local=(\S+) client_hello_random=([0-9a-fA-F]*)"
@@ -753,7 +765,8 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
                 # inspect aggregate evidence; parameter-level entries share it
                 pass
             alert, hello, _, _ = extract_tls_alert_and_hello(list(payload.get("evidence") or []))
-            if not alert and not hello:
+            client_error = extract_client_error_capture(list(payload.get("evidence") or []))
+            if not alert and not hello and not client_error:
                 violations["fail_without_capture"].append({"row": key, "check": cid, "evidence": ", ".join(payload.get("evidence") or []) or "none"})
         # Gate d: each measured attempt carries an attempt id in both client and server captures.
         for cid in GATED_CHECKS:
@@ -1180,42 +1193,144 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         if dated_id in checks:
             checks[dated_id]["as_of"] = as_of
             checks[dated_id]["catalog_version"] = catalog_version
-    # R1: applies only when a handshake check failed with a capture from this run.
-    r1_candidates: list[tuple[str, dict[str, Any]]] = []
+    # R1: failed handshakes must be attributable to a named alert, with the
+    # subject's own alert or a received alert plus a clean client exit.
+    def _check_runs_for_r1(cid: str) -> list[tuple[str, dict[str, Any]]]:
+        raw_payloads: list[dict[str, Any]] = []
+        if cid in ("K2", "K3", "A5"):
+            field = {"K2": "pq_only_handshake", "K3": "retry_handshake", "A5": "mtls_handshake"}[cid]
+            payload = measurement.get(field)
+            if isinstance(payload, dict):
+                raw_payloads.append(payload)
+        elif cid in ("A3", "C6"):
+            field = {"A3": "a3_p384_chain", "C6": "c6_interim_path"}[cid]
+            payload = measurement.get(field)
+            if isinstance(payload, dict):
+                raw_payloads.append(payload)
+        elif cid == "A6":
+            for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
+                payload = (measurement.get("signature_cases") or {}).get(name)
+                if isinstance(payload, dict):
+                    raw_payloads.append(payload)
+        out: list[tuple[str, dict[str, Any]]] = []
+        for payload in raw_payloads:
+            runs_obj = payload.get("runs") if isinstance(payload.get("runs"), dict) else {}
+            for peer, items in runs_obj.items():
+                if not isinstance(items, list):
+                    continue
+                for run_item in items:
+                    if isinstance(run_item, dict):
+                        out.append((str(peer), run_item))
+        return out
+
+    def _clean_client_exit(run_item: dict[str, Any]) -> tuple[bool, str]:
+        phase = run_item.get("phase_timing") if isinstance(run_item.get("phase_timing"), dict) else {}
+        if str(phase.get("failure_phase") or "") in ("client_start", "tcp_connect", "tls_handshake"):
+            return False, "timeout/hang"
+        rc = run_item.get("client_exit_code")
+        if rc in (None, 0, 124):
+            return False, f"client exit code {rc}"
+        probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+        error_text = extract_client_error_capture([
+            str(probe.get("stderr") or ""),
+            str(probe.get("stdout") or ""),
+        ])
+        if not error_text:
+            return False, "no clear client error"
+        return True, error_text
+
+    failed_check_ids = []
+    failed_attempts: list[tuple[str, str, dict[str, Any]]] = []
     for cid in R1_HANDSHAKE_CHECKS:
         payload = checks.get(cid)
         if not isinstance(payload, dict) or payload.get("result") != "fail":
             continue
         if not evidence_commit_is_current(payload.get("evidence_commit")):
             continue
-        r1_candidates.append((cid, payload))
-    if not r1_candidates:
+        runs_for_check = _check_runs_for_r1(cid)
+        failed_runs = [(peer, run_item) for peer, run_item in runs_for_check if run_item.get("response_ok") is False]
+        if not failed_runs:
+            continue
+        failed_check_ids.append(cid)
+        for peer, run_item in failed_runs:
+            failed_attempts.append((cid, peer, run_item))
+    if not failed_attempts:
         checks["R1"] = empty_payload(
             "not_applicable", row,
-            reason="no handshake check failed with a capture from this run",
+            reason="no handshake check failed with a failed handshake attempt in this run",
         )
     else:
-        failed_cid, failed_payload = r1_candidates[0]
-        failed_evidence = [p for p in (failed_payload.get("evidence") or []) if "2026-12-30" not in str(p) and "2026-12-29" not in str(p)]
-        alert, hello, has_close, _ = extract_tls_alert_and_hello(failed_evidence)
-        if alert:
-            checks["R1"] = empty_payload(
-                "pass", row,
-                evidence=failed_evidence,
-                reason=f"{failed_cid} failed and peer sent TLS alert {alert}",
-            )
-        elif has_close:
-            checks["R1"] = empty_payload(
-                "fail", row,
-                evidence=failed_evidence,
-                reason=f"{failed_cid} failed with no named TLS alert (alert: none; peer closed/reset/timed out)",
-            )
+        subject_sent: list[dict[str, Any]] = []
+        received_clean: list[dict[str, Any]] = []
+        unclean: list[dict[str, Any]] = []
+        failed_evidence: list[str] = []
+        for cid in failed_check_ids:
+            payload = checks.get(cid) or {}
+            failed_evidence.extend(str(p) for p in (payload.get("evidence") or []))
+        for cid, peer, run_item in failed_attempts:
+            sender = run_item.get("alert_sender")
+            name = run_item.get("alert_name")
+            named = bool(name and str(name).lower() not in ("close_notify", "none", "alert"))
+            record = {
+                "check": cid,
+                "peer": peer,
+                "attempt": run_item.get("attempt"),
+                "attempt_id": run_item.get("attempt_id"),
+                "alert_sender": sender,
+                "alert_name": name,
+                "client_exit_code": run_item.get("client_exit_code"),
+            }
+            if sender == "subject" and named:
+                subject_sent.append(record)
+            elif sender == "reference" and named:
+                clean, detail = _clean_client_exit(run_item)
+                if clean:
+                    record["client_error"] = detail
+                    received_clean.append(record)
+                else:
+                    record["unclean_reason"] = detail
+                    unclean.append(record)
+            else:
+                if name == "close_notify":
+                    record["unclean_reason"] = "peer closed with close_notify (no named failure alert)"
+                elif not str(name or "").strip() or str(name) == "none":
+                    record["unclean_reason"] = "no named TLS alert captured"
+                else:
+                    record["unclean_reason"] = "alert sender not recorded"
+                unclean.append(record)
+        case_payload = {
+            "alert_cases": {
+                "subject_sent_named_alert": subject_sent,
+                "subject_received_named_alert_clean_exit": received_clean,
+                "unclean": unclean,
+            },
+            "subject_sent_named_alert_count": len(subject_sent),
+            "subject_received_named_alert_clean_exit_count": len(received_clean),
+        }
+        sent_names = sorted({str(item.get("alert_name")) for item in subject_sent})
+        recv_names = sorted({str(item.get("alert_name")) for item in received_clean})
+        unclean_reasons = sorted({str(item.get("unclean_reason")) for item in unclean})
+        reason = (
+            f"{'/'.join(failed_check_ids)} failed; subject sent named alert "
+            f"{', '.join(sent_names) or 'none'} ({len(subject_sent)} attempts); "
+            f"subject received named alert {', '.join(recv_names) or 'none'} and exited cleanly without hang "
+            f"({len(received_clean)} attempts)"
+        )
+        if unclean:
+            reason += f"; unclean attempts: {len(unclean)} ({'; '.join(unclean_reasons)})"
+        if not unclean:
+            result = "pass"
+        elif any("closed" in item or "timeout" in item or "hang" in item or "exit code" in item for item in unclean):
+            result = "fail"
         else:
-            checks["R1"] = empty_payload(
-                "not_tested", row,
-                evidence=failed_evidence,
-                reason=f"{failed_cid} failed but no named TLS alert was captured (alert: none)",
-            )
+            result = "not_tested"
+        checks["R1"] = empty_payload(
+            result, row,
+            evidence=failed_evidence,
+            reason=reason,
+            **case_payload,
+        )
+    # note: R1 result also records alert_sender/alert_name per attempt in measurement runs.
     # Levels unchanged: level 1 K1-K4, level 2 A1-A6; groups C/S/M sit beside.
     levels: dict[str, str] = {}
     for level in ("1", "2"):

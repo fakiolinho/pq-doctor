@@ -357,6 +357,9 @@ def canonical_group(name: str) -> str:
     return GROUP_CANONICAL.get(key, str(name or ""))
 
 
+A5_HARNESS_GAPS: dict[str, str] = {}
+SEED_ONLY_CLIENT_KEY_PRODUCTS = {"go", "bun", "boringssl"}
+
 A5_CLIENT_CAPABLE = {
     "openssl", "aws-lc", "curl", "libressl", "python", "node", "bun",
     "go", "ruby", "elixir", "erlang", "php", "perl", "wget", "dart",
@@ -887,9 +890,17 @@ class DockerLab:
         if current is None:
             raise RuntimeError("persistent client container is not running")
         name = str(current["name"])
-        run(["docker", "exec", "-u", "0", name, "sh", "-c",
-             "rm -rf /harness/tls && mkdir -p /harness/tls"], timeout=30)
-        run(["docker", "cp", f"{Path(tls_mount).resolve()}/.", f"{name}:/harness/tls"], timeout=30)
+        last_detail = ""
+        for _ in range(3):
+            run(["docker", "exec", "-u", "0", name, "sh", "-c",
+                 "rm -rf /harness/tls && mkdir -p /harness/tls"], timeout=30)
+            run(["docker", "cp", f"{Path(tls_mount).resolve()}/.", f"{name}:/harness/tls"], timeout=30)
+            check = run(["docker", "exec", name, "sh", "-c",
+                         "test -s /harness/tls/tls.crt && test -s /harness/tls/ca.crt"], check=False, timeout=20)
+            if check.returncode == 0:
+                return
+            last_detail = (check.stderr or check.stdout or "").strip()
+        raise RuntimeError(f"TLS material upload verification failed in {name}: {last_detail}")
 
     def stop_persistent_client(self) -> None:
         current = self.client_container
@@ -1347,6 +1358,154 @@ def convert_go_key(source: Path, dest: Path) -> Path:
     return dest
 
 
+GO_LOCAL_ALERT_MAP = {
+    "no key exchanges supported by both client and server": "handshake_failure",
+    "peer doesn't support any of the certificate's signature algorithms": "handshake_failure",
+    "client didn't provide a certificate": "certificate_required",
+    "bad record MAC": "bad_record_mac",
+    "unknown certificate authority": "unknown_ca",
+    "failed to verify certificate": "bad_certificate",
+    "no cipher suite supported by both client and server": "handshake_failure",
+    "no supported versions satisfy MinVersion and MaxVersion": "protocol_version",
+    "unexpected message": "unexpected_message",
+    "unrecognized name": "unrecognized_name",
+    "decode error": "decode_error",
+    "insufficient security": "insufficient_security",
+}
+
+
+def normalize_alert_name(raw: str) -> str:
+    text = str(raw or "").strip().lower()
+    text = text.replace("-", " ").replace("_", " ")
+    text = re.sub(r"\s+", " ", text).strip(" .,:;()")
+    for prefix in ("sslv3 alert ", "ssl/tls alert ", "ssl3 alert ", "tls alert ", "received fatal alert:", "received alert:", "alert "):
+        if text.startswith(prefix):
+            text = text[len(prefix):].strip()
+    if text.startswith("sslv3 alert "):
+        text = text[len("sslv3 alert "):].strip()
+    text = text.replace(" ", "_")
+    if text in ("handshake_failure", "certificate_required", "certificate_unknown", "bad_certificate",
+                "unknown_ca", "protocol_version", "decode_error", "unexpected_message",
+                "insufficient_security", "internal_error", "unrecognized_name", "bad_record_mac",
+                "close_notify", "user_canceled", "no_application_protocol", "access_denied",
+                "decrypt_error", "export_restriction", "record_overflow", "missing_extension",
+                "no_suitable_signature_algorithm"):
+        return text
+    return text
+
+
+def parse_openssl_trace_alerts(text: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for line in str(text or "").splitlines():
+        m = re.match(r"^(<<<|>>>)\s+TLS [^,]+, Alert(?: \[length [0-9a-fA-F]+\])?(?:,\s*(?:(?:fatal|warning)\s+)?([A-Za-z0-9_ -]+))?", line)
+        if not m:
+            continue
+        name = normalize_alert_name(m.group(2) or "")
+        if not name:
+            continue
+        out.append(("subject" if m.group(1) == "<<<" else "reference", name))
+    return out
+
+
+def parse_go_tls_alerts(text: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for line in str(text or "").splitlines():
+        m = re.search(r"remote error: tls:\s*(.+)", line, re.I)
+        if m:
+            name = normalize_alert_name(m.group(1))
+            if name:
+                out.append(("subject", name))
+            continue
+        m = re.search(r"local error: tls:\s*(.+)", line, re.I)
+        if m:
+            detail = m.group(1).strip().rstrip(".,")
+            mapped = ""
+            for key, value in GO_LOCAL_ALERT_MAP.items():
+                if key.lower() in detail.lower():
+                    mapped = value
+                    break
+            if mapped:
+                out.append(("reference", mapped))
+    return out
+
+
+def parse_client_alerts(text: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    patterns = (
+        r"received fatal alert:\s*([A-Za-z0-9_ -]+)",
+        r"(?:ssl/tls|sslv3|ssl3|tls) alert\s+([A-Za-z0-9_ -]+)",
+        r"SSLV3_ALERT_([A-Za-z0-9_ -]+)",
+        r"remote error: tls:\s*([A-Za-z0-9_ -]+)",
+        r"\balert\s+([a-z][a-z0-9_ ]{2,40}?)(?=[\s.,:;)]|$)",
+    )
+    for pat in patterns:
+        for m in re.finditer(pat, str(text or ""), re.I):
+            name = normalize_alert_name(m.group(1))
+            if name and name not in ("alert", "certificate"):
+                out.append(("reference", name))
+    return out
+
+
+def extract_alert_details(peer: str, server_log: str, stdout: str, stderr: str) -> tuple[str | None, str | None]:
+    candidates: list[tuple[str, str]] = []
+    if peer == "openssl":
+        candidates.extend(parse_openssl_trace_alerts(server_log))
+    else:
+        candidates.extend(parse_go_tls_alerts(server_log))
+    candidates.extend(parse_client_alerts((stderr or "") + "\n" + (stdout or "")))
+    for sender, name in candidates:
+        if name and name not in ("close_notify", "alert", "none"):
+            return sender, name
+    for sender, name in candidates:
+        if name:
+            return sender, name
+    return None, None
+
+
+def parse_proxy_client_hello(marker: str) -> tuple[list[str], list[str]]:
+    m = re.search(r"client_supported_groups=(\S*) client_key_share_groups=(\S*)", str(marker or ""))
+    if not m:
+        return [], []
+    def convert(value: str) -> list[str]:
+        out: list[str] = []
+        for token in value.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            try:
+                out.append(group_name(int(token, 16)))
+            except ValueError:
+                out.append(token)
+        return out
+    return convert(m.group(1)), convert(m.group(2))
+
+
+def parse_go_client_hello(text: str) -> tuple[list[str], bool]:
+    supported: list[str] = []
+    hrr = False
+    for line in str(text or "").splitlines():
+        m = re.search(r"client_hello supported_groups=(\S*) hello_retry_request=(true|false)", line)
+        if not m:
+            continue
+        if not supported:
+            supported = [canonical_group(item) for item in m.group(1).split(",") if item]
+        if m.group(2) == "true":
+            hrr = True
+    return supported, hrr
+
+
+def client_error_excerpt(stdout: str, stderr: str) -> str:
+    for text in (stderr, stdout):
+        for line in str(text or "").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith(("attempt_id=", "Bun v", "Node.js v")):
+                continue
+            return line[:400]
+    return ""
+
+
 def certificate_fingerprint(path: Path) -> str:
     proc = subprocess.run(
         ["openssl", "x509", "-in", str(path), "-outform", "DER"],
@@ -1396,6 +1555,9 @@ def run_handshake(
     slug = f"{check_id}-{peer}"
     check_dir = lab.out_dir / check_id
     check_dir.mkdir(parents=True, exist_ok=True)
+    if client_cert is not None and client_key is not None and client_command.startswith("deno run --allow-net "):
+        if "--allow-env" not in client_command:
+            client_command = client_command.replace("deno run --allow-net ", "deno run --allow-net --allow-env --allow-read ", 1)
     if CLIENT_PERSISTENT.get():
         tls_mount = client_mount_dir(lab.tmp_path / "client-tls", ca, client_cert, client_key)
     else:
@@ -1517,6 +1679,8 @@ def run_handshake(
         detail: dict[str, Any] = {}
         could_reason = ""
         capability_reason = ""
+        fail_reason = ""
+        trace: dict[str, Any] = {}
         if peer == "openssl":
             trace = parse_openssl_trace(server_log)
             group = trace["selected_group"]
@@ -1610,39 +1774,71 @@ def run_handshake(
                 client_hello_seen = bool(trace_capture.get("client_hellos"))
             else:
                 client_hello_seen = bool(re.search(r"request kex=", server_log))
+            client_err_line = client_error_excerpt(stdout, stderr) or client_error_line(stderr, stdout)
             if trust_line:
                 could_reason = f"certificate could not be verified: {trust_line}"
                 detail["failure_classification"] = "trust_error"
             elif rc == 124 or timeout_line:
                 could_reason = timeout_line or f"reference handshake timed out after {timeout}s"
                 detail["failure_classification"] = "timeout"
+            elif is_mtls and not response_ok and not alert_seen and not has_hello:
+                fail_reason = f"client error before TLS handshake: {client_err_line}"
+                detail["failure_classification"] = "client_certificate_refused" if runtime_cert_line else "client_certificate_handshake_error"
+                detail["runtime_error"] = runtime_cert_line or client_err_line
+            elif check_id.startswith("A6") and not response_ok and not alert_seen and not has_hello:
+                fail_reason = f"client error before TLS handshake: {client_err_line}"
+                detail["failure_classification"] = "client_trust_anchor_error"
+                detail["runtime_error"] = client_err_line
             elif socket_line:
                 could_reason = f"client error before TLS handshake: {socket_line}"
                 detail["failure_classification"] = "client_socket_error"
-            elif is_mtls and cert_req_line and harness_gap_on_cert_required:
-                could_reason = f"server reported certificate required with no client certificate sent: {cert_req_line}"
-                detail["failure_classification"] = "harness_gap_client_certificate"
             elif is_mtls and cert_req_line:
-                detail["failure_classification"] = "certificate_required"
-            elif is_mtls and runtime_cert_line and not client_hello_seen:
-                capability_reason = "harness cannot present a client certificate for this client"
-                detail["failure_classification"] = "runtime_client_certificate_unsupported"
-                detail["runtime_error"] = runtime_cert_line
-            elif is_mtls and not response_ok and not alert_seen and not has_hello:
-                could_reason = f"client error before TLS handshake: {client_error_line(stderr, stdout)}"
-                detail["failure_classification"] = "no_tls_handshake"
+                if client_cert is not None:
+                    fail_reason = f"client could not present a usable client certificate: {client_err_line}"
+                    detail["failure_classification"] = "client_certificate_not_used"
+                    detail["runtime_error"] = client_err_line
+                elif harness_gap_on_cert_required:
+                    could_reason = f"server reported certificate required with no client certificate sent: {cert_req_line}"
+                    detail["failure_classification"] = "harness_gap_client_certificate"
+                else:
+                    detail["failure_classification"] = "certificate_required"
             elif not response_ok and not alert_seen and not has_hello:
-                could_reason = f"client error before TLS handshake: {client_error_line(stderr, stdout)}"
+                could_reason = f"client error before TLS handshake: {client_err_line}"
                 detail["failure_classification"] = "no_tls_handshake"
             elif response_ok and ok is False:
                 detail["failure_classification"] = "handshake_algorithm_mismatch"
             elif hello_lacks_algorithm or alert_seen or has_hello:
                 detail["failure_classification"] = "captured_tls_failure"
             else:
-                could_reason = f"no captured TLS alert or hello: {client_error_line(stderr, stdout)}"
+                could_reason = f"no captured TLS alert or hello: {client_err_line}"
                 detail["failure_classification"] = "no_capture"
         outcome = "pass" if ok else ("not_tested" if capability_reason else ("could_not_test" if could_reason else "fail"))
-        reason = capability_reason or could_reason
+        reason = capability_reason or could_reason or fail_reason
+        # Per-attempt C4-required ClientHello/HRR/negotiated-group fields.
+        wire_supported, wire_shares = parse_proxy_client_hello(proxy_marker)
+        trace_supported: list[str] = []
+        trace_shares: list[str] = []
+        if peer == "openssl" and trace:
+            first_hello = trace["client_hellos"][0] if trace.get("client_hellos") else {}
+            trace_supported = [canonical_group(g) for g in (first_hello.get("supported_groups") or [])]
+            trace_shares = [canonical_group(g) for g in (first_hello.get("key_share_groups") or [])]
+        go_supported, go_hrr = parse_go_client_hello(server_log) if peer == "go" else ([], False)
+        supported_groups = wire_supported or trace_supported or go_supported
+        key_share_groups = wire_shares or trace_shares
+        if peer == "openssl":
+            hello_retry = bool(trace.get("hello_retry_request")) if trace else False
+        else:
+            hello_retry = go_hrr
+        detail["supported_groups"] = supported_groups
+        detail["key_share_groups"] = key_share_groups
+        detail["hello_retry_request"] = hello_retry
+        detail["negotiated_group"] = canonical_group(group)
+        if not response_ok:
+            alert_sender, alert_name = extract_alert_details(peer, server_log, stdout, stderr)
+        else:
+            alert_sender, alert_name = None, None
+        detail["alert_sender"] = alert_sender
+        detail["alert_name"] = alert_name
         if phase_info:
             detail["phase_timing"] = phase_info
         if reason and not first_reason:
@@ -1816,10 +2012,10 @@ def measure_row(
     try:
         client_command = client_command_for(product, case, str(result.get("key") or ""))
         mtls_dir = MTLS_DIR
-        go_client_key: Path | None = None
-        if str(product.get("id") or "") == "go":
-            go_client_key = lab.tmp_path / "go-client.key"
-            convert_go_key(mtls_dir / "client.key", go_client_key)
+        client_key_override: Path | None = None
+        if str(product.get("id") or "") in SEED_ONLY_CLIENT_KEY_PRODUCTS:
+            client_key_override = lab.tmp_path / "a5-client-seed-only.key"
+            convert_go_key(mtls_dir / "client.key", client_key_override)
         k2_peers: list[dict[str, Any]] = []
         k3_peers: list[dict[str, Any]] = []
         a5_peers: list[dict[str, Any]] = []
@@ -1930,14 +2126,14 @@ def measure_row(
         if "a5" in selected:
             if a5_override:
                 a5 = control_failure_payload(a5_override, result)
-            elif product.get("id") not in A5_CLIENT_CAPABLE:
+            elif str(product.get("id") or "") in A5_HARNESS_GAPS:
                 a5 = {
                     "result": "not_tested",
                     "evidence": [],
                     "peers": [],
                     "repeats": 0,
                     "controls_passed": None,
-                    "reason": "harness cannot present a client certificate for this client",
+                    "reason": A5_HARNESS_GAPS[str(product.get("id") or "")],
                 }
             else:
                 a5_peers = [
@@ -1946,14 +2142,14 @@ def measure_row(
                         client_command=client_command, cert_dir=mtls_dir,
                         ca=mtls_dir / "ca.crt", mode="mtls", server_cert="server.crt",
                         server_key="server.key", client_cert=mtls_dir / "client.crt",
-                        client_key=go_client_key or (mtls_dir / "client.key"), repeats=repeats,
+                        client_key=client_key_override or (mtls_dir / "client.key"), repeats=repeats,
                     ),
                     run_handshake(
                         lab, check_id="A5", peer="go", client_image=image,
                         client_command=client_command, cert_dir=mtls_dir,
                         ca=mtls_dir / "ca.crt", mode="mtls", server_cert="server.crt",
                         server_key="server.key", client_cert=mtls_dir / "client.crt",
-                        client_key=go_client_key or (mtls_dir / "client.key"), repeats=repeats,
+                        client_key=client_key_override or (mtls_dir / "client.key"), repeats=repeats,
                     ),
                 ]
                 a5_cert = certificate_record(mtls_dir / "client.crt", mtls_dir / "ca.crt", "ML-DSA-65 client certificate")
