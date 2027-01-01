@@ -40,3 +40,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T02:47:34Z **Q2** product `dart`: 3/3 rows measured (20/126 rows in queue).
 - 2027-01-01T02:47:37Z **Q2** product `deno`: 7/7 rows measured (27/126 rows in queue).
 - 2027-01-01T02:57:41Z **Q2** product `dotnet`: 0/4 rows measured; failures: `dotnet/8/client/default/debian12` (ient X25519MLKEM768 /tls/mldsa44/ca.crt)\\nkill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true\\n# negative: known classical-only pair must not negotia); `dotnet/11/client/default/ubuntu2604` (timeout after 600s); `dotnet/10/client/default/ubuntu2604` (timeout after 600s); `dotnet/10/client/default/ubuntu2404` (timeout after 600s) (31/126 rows in queue).
+- 2027-01-01T02:57:45Z **Q2** product `elixir`: 5/5 rows measured (36/126 rows in queue).
