@@ -119,3 +119,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:43:16Z **Q4** product `wolfssl`: 2/2 rows measured (134/134 rows in queue).
 - 2027-01-01T05:44:40Z **Q5** started: 22 server products with no certificate supplied.
 - 2027-01-01T05:44:57Z **Q5** product `apache-httpd`: no-cert run generated no certificate (1/22 products).
+- 2027-01-01T05:45:17Z **Q5** product `caddy`: no-cert run generated no certificate (2/22 products).
