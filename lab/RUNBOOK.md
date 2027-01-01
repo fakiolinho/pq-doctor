@@ -218,6 +218,27 @@ release is actually good, verify it the same way instead. Only after the
 service is in a known-good state, remove the backup with
 `rm -rf /var/lib/pq-lab/deploy-backup` so the next deploy can proceed.
 
+##### Empty backup folder after a failed bundle verification
+
+The deploy verifies the bundle checksum before creating
+`/var/lib/pq-lab/deploy-backup`. An older deploy that failed checksum
+verification could leave an **empty** backup folder; the live service was not
+touched. Confirm the folder is empty and the service is healthy, then remove
+just that empty folder on the server:
+
+```sh
+ssh root@46.62.168.183 'set -e
+test -d /var/lib/pq-lab/deploy-backup
+test -z "$(find /var/lib/pq-lab/deploy-backup -mindepth 1 -print -quit)"
+rmdir /var/lib/pq-lab/deploy-backup
+curl -fsS https://lab.postquantumindex.org/readyz >/dev/null
+curl -fsS https://lab.postquantumindex.org/version'
+```
+
+If `find` prints anything, do **not** delete it: follow the manual rollback
+steps above first, then remove the backup only after `/readyz` and `/version`
+confirm the service is in a known-good state.
+
 The deploy job uses the release artifact built in the same workflow run, so
 the live `/version` commit always matches the merged `main` commit. The
 workflow takes roughly the CI build/test time (a few minutes), then the live
