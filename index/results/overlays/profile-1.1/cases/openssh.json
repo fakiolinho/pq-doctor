@@ -350,7 +350,7 @@
           "peers": [
             {
               "result": "pass",
-              "stack": "unrecorded"
+              "stack": "SSH server"
             }
           ],
           "repeats": 1,
@@ -379,19 +379,27 @@
           "result": "not_applicable"
         },
         "S3": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-29/openssh-10-server-default-alpine-test.json"
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/control.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/control.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/mldsa-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/mldsa-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/mldsa-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/mldsa-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/mldsa-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/mldsa-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-10-server-default-alpine-test/ssh-s3/server.log"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "result": "pass",
+              "stack": "OpenSSH 10.6 reference client"
             }
           ],
-          "reason": "no composite ML-DSA SSH user-authentication transcript stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "reason": "",
+          "repeats": 3,
+          "result": "pass"
         }
       },
       "key": "openssh/10/server/default/alpine-test",
@@ -746,10 +754,9 @@
           "peers": [
             {
               "result": "fail",
-              "stack": "unrecorded"
+              "stack": "SSH server"
             }
           ],
-          "reason": "no composite ML-DSA host key type offered",
           "repeats": 1,
           "result": "fail",
           "ssh_host_keys": [
@@ -775,19 +782,21 @@
           "result": "not_applicable"
         },
         "S3": {
-          "controls_passed": null,
+          "controls_passed": false,
           "evidence": [
-            "index/results/raw/2026-12-29/openssh-8.8-server-default-alpine-test.json"
+            "index/results/evidence/profile-1.1/openssh-8.8-server-default-alpine-test/ssh-s3/control.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-8.8-server-default-alpine-test/ssh-s3/control.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-8.8-server-default-alpine-test/ssh-s3/server.log"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "result": "could_not_test",
+              "stack": "OpenSSH 10.6 reference client"
             }
           ],
-          "reason": "no composite ML-DSA SSH user-authentication transcript stored",
+          "reason": "classical-key control login failed (exit 255)",
           "repeats": 1,
-          "result": "not_tested"
+          "result": "could_not_test"
         }
       },
       "key": "openssh/8.8/server/default/alpine-test",
@@ -1145,10 +1154,9 @@
           "peers": [
             {
               "result": "fail",
-              "stack": "unrecorded"
+              "stack": "SSH server"
             }
           ],
-          "reason": "no composite ML-DSA host key type offered",
           "repeats": 1,
           "result": "fail",
           "ssh_host_keys": [
@@ -1174,19 +1182,27 @@
           "result": "not_applicable"
         },
         "S3": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-29/openssh-9.0-server-default-alpine-test.json"
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/control.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/control.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/mldsa-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/mldsa-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/mldsa-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/mldsa-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/mldsa-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/mldsa-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.0-server-default-alpine-test/ssh-s3/server.log"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "result": "fail",
+              "stack": "OpenSSH 10.6 reference client"
             }
           ],
-          "reason": "no composite ML-DSA SSH user-authentication transcript stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "reason": "composite ML-DSA user-key login was rejected",
+          "repeats": 3,
+          "result": "fail"
         }
       },
       "key": "openssh/9.0/server/default/alpine-test",
@@ -1544,10 +1560,9 @@
           "peers": [
             {
               "result": "fail",
-              "stack": "unrecorded"
+              "stack": "SSH server"
             }
           ],
-          "reason": "no composite ML-DSA host key type offered",
           "repeats": 1,
           "result": "fail",
           "ssh_host_keys": [
@@ -1573,19 +1588,27 @@
           "result": "not_applicable"
         },
         "S3": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-29/openssh-9.1-server-default-alpine-test.json"
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/control.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/control.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/mldsa-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/mldsa-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/mldsa-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/mldsa-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/mldsa-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/mldsa-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.1-server-default-alpine-test/ssh-s3/server.log"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "result": "fail",
+              "stack": "OpenSSH 10.6 reference client"
             }
           ],
-          "reason": "no composite ML-DSA SSH user-authentication transcript stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "reason": "composite ML-DSA user-key login was rejected",
+          "repeats": 3,
+          "result": "fail"
         }
       },
       "key": "openssh/9.1/server/default/alpine-test",
@@ -1943,10 +1966,9 @@
           "peers": [
             {
               "result": "fail",
-              "stack": "unrecorded"
+              "stack": "SSH server"
             }
           ],
-          "reason": "no composite ML-DSA host key type offered",
           "repeats": 1,
           "result": "fail",
           "ssh_host_keys": [
@@ -1972,19 +1994,27 @@
           "result": "not_applicable"
         },
         "S3": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-29/openssh-9.3-server-default-alpine-test.json"
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/control.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/control.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/mldsa-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/mldsa-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/mldsa-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/mldsa-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/mldsa-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/mldsa-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.3-server-default-alpine-test/ssh-s3/server.log"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "result": "fail",
+              "stack": "OpenSSH 10.6 reference client"
             }
           ],
-          "reason": "no composite ML-DSA SSH user-authentication transcript stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "reason": "composite ML-DSA user-key login was rejected",
+          "repeats": 3,
+          "result": "fail"
         }
       },
       "key": "openssh/9.3/server/default/alpine-test",
@@ -2342,10 +2372,9 @@
           "peers": [
             {
               "result": "fail",
-              "stack": "unrecorded"
+              "stack": "SSH server"
             }
           ],
-          "reason": "no composite ML-DSA host key type offered",
           "repeats": 1,
           "result": "fail",
           "ssh_host_keys": [
@@ -2371,19 +2400,27 @@
           "result": "not_applicable"
         },
         "S3": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-29/openssh-9.6-server-default-alpine-test.json"
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/control.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/control.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/mldsa-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/mldsa-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/mldsa-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/mldsa-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/mldsa-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/mldsa-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.6-server-default-alpine-test/ssh-s3/server.log"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "result": "fail",
+              "stack": "OpenSSH 10.6 reference client"
             }
           ],
-          "reason": "no composite ML-DSA SSH user-authentication transcript stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "reason": "composite ML-DSA user-key login was rejected",
+          "repeats": 3,
+          "result": "fail"
         }
       },
       "key": "openssh/9.6/server/default/alpine-test",
@@ -2741,10 +2778,9 @@
           "peers": [
             {
               "result": "fail",
-              "stack": "unrecorded"
+              "stack": "SSH server"
             }
           ],
-          "reason": "no composite ML-DSA host key type offered",
           "repeats": 1,
           "result": "fail",
           "ssh_host_keys": [
@@ -2770,19 +2806,27 @@
           "result": "not_applicable"
         },
         "S3": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-29/openssh-9.7-server-default-alpine-test.json"
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/control.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/control.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/mldsa-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/mldsa-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/mldsa-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/mldsa-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/mldsa-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/mldsa-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.7-server-default-alpine-test/ssh-s3/server.log"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "result": "fail",
+              "stack": "OpenSSH 10.6 reference client"
             }
           ],
-          "reason": "no composite ML-DSA SSH user-authentication transcript stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "reason": "composite ML-DSA user-key login was rejected",
+          "repeats": 3,
+          "result": "fail"
         }
       },
       "key": "openssh/9.7/server/default/alpine-test",
@@ -3140,10 +3184,9 @@
           "peers": [
             {
               "result": "fail",
-              "stack": "unrecorded"
+              "stack": "SSH server"
             }
           ],
-          "reason": "no composite ML-DSA host key type offered",
           "repeats": 1,
           "result": "fail",
           "ssh_host_keys": [
@@ -3169,19 +3212,27 @@
           "result": "not_applicable"
         },
         "S3": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-29/openssh-9.9-server-default-alpine-test.json"
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/control.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/control.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/mldsa-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/mldsa-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/mldsa-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/mldsa-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/mldsa-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/mldsa-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/openssh-9.9-server-default-alpine-test/ssh-s3/server.log"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "result": "fail",
+              "stack": "OpenSSH 10.6 reference client"
             }
           ],
-          "reason": "no composite ML-DSA SSH user-authentication transcript stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "reason": "composite ML-DSA user-key login was rejected",
+          "repeats": 3,
+          "result": "fail"
         }
       },
       "key": "openssh/9.9/server/default/alpine-test",
