@@ -39,6 +39,8 @@ MUST_EXIST = [
     "lab/scripts/test_check_lab_pr_gate.py",
     "lab/scripts/review_diff.sh",
     "lab/scripts/review_diff_table.py",
+    "lab/scripts/deploy_bundle.sh",
+    "lab/scripts/deploy_remote.sh",
 ]
 
 
@@ -52,6 +54,9 @@ def main() -> int:
             errors.append(f"missing deploy file: {rel}")
 
     workflow = (ROOT / ".github/workflows/lab.yml").read_text(encoding="utf-8")
+    deploy_bundle = (ROOT / "lab/scripts/deploy_bundle.sh").read_text(encoding="utf-8")
+    deploy_remote = (ROOT / "lab/scripts/deploy_remote.sh").read_text(encoding="utf-8")
+    deploy_text = workflow + "\n" + deploy_bundle + "\n" + deploy_remote
     for needle, why in [
         ("branches: [main]", "Lab workflow must run on pushes to main"),
         ("deploy:", "Lab workflow must have a deploy job"),
@@ -88,16 +93,23 @@ def main() -> int:
         ("pq-doctor must not be in the deploy bundle", "deploy must keep pq-doctor out of the server bundle"),
         ("pq-doctor-linux-x86_64", "deploy verification must use the release pq-doctor binary"),
     ]:
-        if needle not in workflow:
-            errors.append(f"lab.yml: missing {why} ({needle})")
+        if needle not in deploy_text:
+            errors.append(f"lab deploy files: missing {why} ({needle})")
     if "if: always()" not in workflow:
         errors.append("lab.yml: firewall restore must run even on failure")
+    if 'awk \'$2=="pq-lab-linux-x86_64"{print $1}\'' not in deploy_bundle:
+        errors.append("deploy_bundle.sh must select only the pq-lab-linux-x86_64 hash")
+    if "expected exactly one 64-character" not in deploy_bundle:
+        errors.append("deploy_bundle.sh must fail when the selected hash is not exactly one 64-character hash")
+    if deploy_remote.index("deploy_bundle.sh") > deploy_remote.index("mkdir -p \"$BACKUP\""):
+        errors.append("deploy_remote.sh must verify the bundle before creating the backup folder")
     runbook = (ROOT / "lab/RUNBOOK.md").read_text(encoding="utf-8")
     for needle, why in [
         ("lab/<topic>", "document the lab/<topic> branch pattern"),
         ("previous deploy was never verified", "document manual recovery from a leftover deploy backup"),
         ("required reviewer", "recommend a required reviewer on the lab-production environment"),
         ("does not restore", "state exactly what rollback does not restore"),
+        ("Empty backup folder after a failed bundle verification", "document recovery from an empty backup folder after failed verification"),
     ]:
         if needle not in runbook:
             errors.append(f"lab/RUNBOOK.md must {why} ({needle})")

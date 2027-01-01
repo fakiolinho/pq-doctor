@@ -160,6 +160,121 @@ jobs:
       - name: PR-only gate unit tests
         run: python3 lab/scripts/test_check_lab_pr_gate.py
 
+  deploy-path:
+    name: Lab deploy path (no SSH, no secrets)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - name: Install Debian 13 OpenSSL 3.5 and Rust
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev git curl ca-certificates python3 openssl
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Mark workspace safe for gitoxide
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          lookup-only: true
+      - name: Build release artifacts
+        run: |
+          set -euo pipefail
+          cargo build --release -p pq-lab -p pq-doctor --locked
+          mkdir -p dist
+          cp target/release/pq-lab dist/pq-lab-linux-x86_64
+          cp target/release/pq-doctor dist/pq-doctor-linux-x86_64
+          strip dist/pq-lab-linux-x86_64 dist/pq-doctor-linux-x86_64 || true
+          (cd dist && sha256sum pq-lab-linux-x86_64 pq-doctor-linux-x86_64 > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
+      - name: Build bundle and run server-side stage/verify without SSH
+        run: |
+          set -euo pipefail
+          # Regression: old first-column rule gives two hashes and fails exact-one validation.
+          test "$(awk '{print $1}' dist/SHA256SUMS | wc -l)" -gt 1
+          new_hash="$(bash lab/scripts/deploy_bundle.sh hash dist/SHA256SUMS)"
+          test "${#new_hash}" -eq 64
+          STAGE="$(mktemp -d)"
+          bash lab/scripts/deploy_bundle.sh bundle dist "$STAGE" "$RUNNER_TEMP/pq-lab-bundle.tgz"
+          mkdir -p /usr/local/bin /etc/pq-lab/roots
+          printf 'old\n' > /usr/local/bin/pq-lab
+          printf '{}\n' > /etc/pq-lab/hostnames.json
+          printf 'oldroot\n' > /etc/pq-lab/roots/root.pem
+          COMMIT=test-deploy-path DEPLOY_BUNDLE="$RUNNER_TEMP/pq-lab-bundle.tgz" \
+            DEPLOY_BUNDLE_SCRIPT="$PWD/lab/scripts/deploy_bundle.sh" DEPLOY_VERIFY_ONLY=1 DEPLOY_KEEP_BUNDLE=1 \
+            bash lab/scripts/deploy_remote.sh
+          test ! -e /var/lib/pq-lab/deploy-backup
+          # Negative: a mismatched bundle must fail before creating any backup folder.
+          BAD="$RUNNER_TEMP/bad-bundle.tgz"
+          tar -xzf "$RUNNER_TEMP/pq-lab-bundle.tgz" -C "$STAGE"
+          printf '0000000000000000000000000000000000000000000000000000000000000000  pq-lab\n' > "$STAGE/SHA256SUMS"
+          tar -czf "$BAD" -C "$STAGE" .
+          if COMMIT=test-deploy-path DEPLOY_BUNDLE="$BAD" \
+            DEPLOY_BUNDLE_SCRIPT="$PWD/lab/scripts/deploy_bundle.sh" DEPLOY_VERIFY_ONLY=1 DEPLOY_KEEP_BUNDLE=1 \
+            bash lab/scripts/deploy_remote.sh >/tmp/bad.out 2>&1; then
+            echo "expected bad bundle verification to fail" >&2
+            exit 1
+          fi
+          test ! -e /var/lib/pq-lab/deploy-backup
+          echo "deploy path verified; backup absent on success and failure"
+
+          # Full deploys with stubs: provision failure, readiness failure, reissue failure.
+          mkdir -p /etc/pq-lab/public /etc/pq-lab/roots /usr/local/bin
+          printf '{}\n' > /etc/pq-lab/hostnames.json
+          printf 'oldroot\n' > /etc/pq-lab/roots/root.pem
+          printf 'old-binary\n' > /usr/local/bin/pq-lab
+          printf 'base_domain = "lab.test"\n' > /etc/pq-lab/config.toml
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \
+            -keyout /etc/pq-lab/public/key.pem -out /etc/pq-lab/public/fullchain.pem \
+            -days 1 -subj /CN=test-lab >/dev/null 2>&1
+          mkdir -p /tmp/test-stubs
+          printf '#!/bin/sh\nexit 0\n' > /tmp/test-stubs/systemctl
+          printf '#!/bin/sh\nexit 0\n' > /tmp/test-stubs/sleep
+          printf '#!/bin/sh\nexit 1\n' > /tmp/test-stubs/curl
+          chmod +x /tmp/test-stubs/*
+          export PATH="/tmp/test-stubs:$PATH"
+          make_test_bundle() {
+            local provision_exit="$1" reissue_exit="$2" out="$3"
+            rm -rf /tmp/test-bundle-stage && mkdir /tmp/test-bundle-stage
+            tar -xzf "$RUNNER_TEMP/pq-lab-bundle.tgz" -C /tmp/test-bundle-stage
+            printf '#!/bin/sh\nexit %s\n' "$provision_exit" > /tmp/test-bundle-stage/provision.sh
+            printf '#!/bin/sh\nexit %s\n' "$reissue_exit" > /tmp/test-bundle-stage/issue-public-cert.sh
+            tar -czf "$out" -C /tmp/test-bundle-stage .
+          }
+          run_full_deploy() {
+            local bundle="$1" expected_rc="$2"
+            set +e
+            COMMIT=test-deploy-path DEPLOY_BUNDLE="$bundle" \
+              DEPLOY_BUNDLE_SCRIPT="$PWD/lab/scripts/deploy_bundle.sh" \
+              DEPLOY_BACKUP=/var/lib/pq-lab/deploy-backup \
+              bash lab/scripts/deploy_remote.sh >/tmp/full-deploy-${expected_rc}.out 2>&1
+            rc=$?
+            set -e
+            test "$rc" -eq "$expected_rc" || { cat /tmp/full-deploy-${expected_rc}.out >&2; echo "expected exit $expected_rc got $rc" >&2; exit 1; }
+            test "$(cat /usr/local/bin/pq-lab)" = "old-binary"
+            test "$(cat /etc/pq-lab/hostnames.json)" = "{}"
+            test "$(cat /etc/pq-lab/roots/root.pem)" = "oldroot"
+            test ! -e /var/lib/pq-lab/deploy-backup
+          }
+          # Provision fails -> rollback restores old files byte for byte.
+          make_test_bundle 1 0 /tmp/test-provision-fail.tgz
+          run_full_deploy /tmp/test-provision-fail.tgz 1
+          # Provision succeeds, readiness fails -> rollback restores old files.
+          make_test_bundle 0 0 /tmp/test-readiness-fail.tgz
+          run_full_deploy /tmp/test-readiness-fail.tgz 1
+          # Reissue fails (P-256 leaf) -> no backup folder created.
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+            -keyout /etc/pq-lab/public/key.pem -out /etc/pq-lab/public/fullchain.pem \
+            -days 1 -subj /CN=test-lab-p256 >/dev/null 2>&1
+          make_test_bundle 0 1 /tmp/test-reissue-fail.tgz
+          run_full_deploy /tmp/test-reissue-fail.tgz 1
+          echo "deploy rollback and failure paths verified"
+
   review-diff:
     name: Lab behaviour diff (review artifact)
     if: github.event_name == 'pull_request'
@@ -393,79 +508,11 @@ jobs:
           test "$(cat dist/COMMIT)" = "$COMMIT"
           (cd dist && sha256sum -c SHA256SUMS)
           STAGE="$(mktemp -d)"
-          install -m 0755 dist/pq-lab-linux-x86_64 "$STAGE/pq-lab"
-          printf '%s  pq-lab\n' "$(awk '{print $1}' dist/SHA256SUMS)" > "$STAGE/SHA256SUMS"
-          cp lab/hostnames.json lab/config.example.toml "$STAGE/"
-          mkdir -p "$STAGE/roots"
-          cp lab/testca/roots/*.pem "$STAGE/roots/"
-          cp lab/deploy/provision.sh lab/deploy/certbot-deploy.sh \
-             lab/deploy/issue-public-cert.sh "$STAGE/"
-          cp lab/testca/issue-leaves.sh "$STAGE/"
-          cp lab/scripts/self-probe.py lab/scripts/self-probe.sh \
-             lab/scripts/renew-leaves.sh "$STAGE/"
-          cp lab/deploy/*.service lab/deploy/*.timer "$STAGE/"
-          if [ -e "$STAGE/pq-doctor" ] || [ -e "$STAGE/pq-doctor-linux-x86_64" ]; then
-            echo "error: pq-doctor must not be in the deploy bundle" >&2
-            exit 1
-          fi
-          COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/pq-lab-bundle.tgz" -C "$STAGE" .
+          bash lab/scripts/deploy_bundle.sh bundle dist "$STAGE" "$RUNNER_TEMP/pq-lab-bundle.tgz"
+          REMOTE_STAGE="$(ssh "root@${PQ_LAB_HOST}" 'mktemp -d /tmp/pq-lab-deploy.XXXXXX')"
+          ssh "root@${PQ_LAB_HOST}" "cat > '${REMOTE_STAGE}/deploy_bundle.sh'" < lab/scripts/deploy_bundle.sh
           ssh "root@${PQ_LAB_HOST}" 'cat > /tmp/pq-lab-bundle.tgz' < "$RUNNER_TEMP/pq-lab-bundle.tgz"
-          ssh "root@${PQ_LAB_HOST}" "COMMIT='${COMMIT}' bash -s" <<'REMOTE'
-          set -euo pipefail
-          COMMIT="${COMMIT:?missing commit}"
-          STAGE="$(mktemp -d /tmp/pq-lab-stage.XXXXXX)"
-          BACKUP="/var/lib/pq-lab/deploy-backup"
-          cleanup() { rm -rf "$STAGE" /tmp/pq-lab-bundle.tgz; }
-          trap cleanup EXIT
-          if [ -e "$BACKUP" ]; then
-            echo "error: $BACKUP exists: a previous deploy was never verified; recover manually (see lab/RUNBOOK.md) before deploying" >&2
-            exit 1
-          fi
-          mkdir -p "$BACKUP"
-          tar -xzf /tmp/pq-lab-bundle.tgz -C "$STAGE" --no-same-owner --no-same-permissions
-          (cd "$STAGE" && sha256sum -c SHA256SUMS)
-          cp -a /usr/local/bin/pq-lab "$BACKUP/pq-lab"
-          cp -a /etc/pq-lab/hostnames.json "$BACKUP/hostnames.json"
-          cp -a /etc/pq-lab/roots "$BACKUP/roots"
-          rollback() {
-            echo "deploy verification failed; restoring previous pq-lab" >&2
-            install -m 0755 -o root -g root "$BACKUP/pq-lab" /usr/local/bin/pq-lab
-            install -m 0644 -o root -g root "$BACKUP/hostnames.json" /etc/pq-lab/hostnames.json
-            rm -rf /etc/pq-lab/roots
-            cp -a "$BACKUP/roots" /etc/pq-lab/roots
-            systemctl restart pq-lab.service || true
-            rm -rf "$BACKUP"
-          }
-          bits="$(openssl x509 -in /etc/pq-lab/public/fullchain.pem -noout -text | awk '/Public-Key:/ {gsub(/[()]/,"",$2); print $2; exit}')"
-          if [ "${bits:-0}" -lt 384 ]; then
-            echo "reissuing public certificate on P-384 (current key: ${bits:-unknown} bits)"
-            if ! bash "$STAGE/issue-public-cert.sh"; then
-              echo "public certificate reissue failed" >&2
-              exit 1
-            fi
-          fi
-          if ! bash "$STAGE/provision.sh" "$STAGE"; then
-            rollback
-            exit 1
-          fi
-          BASE_DOMAIN="$(sed -n 's/^base_domain[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' /etc/pq-lab/config.toml | head -1)"
-          ok=0
-          for i in $(seq 1 30); do
-            if curl -fsS --max-time 5 --resolve "$BASE_DOMAIN:443:127.0.0.1" "https://$BASE_DOMAIN/readyz" 2>/dev/null \
-                | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ready") is True' 2>/dev/null \
-              && curl -fsS --max-time 5 --resolve "$BASE_DOMAIN:443:127.0.0.1" "https://$BASE_DOMAIN/version" 2>/dev/null \
-                | COMMIT="$COMMIT" python3 -c 'import json,os,sys; d=json.load(sys.stdin); assert d.get("commit")==os.environ["COMMIT"], d' 2>/dev/null; then
-              ok=1
-              break
-            fi
-            sleep 2
-          done
-          if [ "$ok" -ne 1 ]; then
-            rollback
-            exit 1
-          fi
-          echo "deployed main $COMMIT; /readyz ready and /version commit matches; backup kept for live verification"
-          REMOTE
+          ssh "root@${PQ_LAB_HOST}" "COMMIT='${COMMIT}' DEPLOY_BUNDLE_SCRIPT='${REMOTE_STAGE}/deploy_bundle.sh' DEPLOY_SCRIPT_DIR='${REMOTE_STAGE}' bash -s" < lab/scripts/deploy_remote.sh
       - name: Verify live hosts against reviewed behaviour diff
         env:
           PQ_LAB_HOST: ${{ vars.PQ_LAB_HOST || '46.62.168.183' }}
