@@ -86,3 +86,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:49:43Z **Q3** product `erlang`: 4/4 rows measured (40/126 rows in queue).
 - 2027-01-01T04:55:54Z **Q3** product `go`: 10/10 rows measured (50/126 rows in queue).
 - 2027-01-01T04:57:55Z **Q3** product `java`: 5/5 rows measured (55/126 rows in queue).
+- 2027-01-01T04:58:32Z **Q3** product `libressl`: 1/1 rows measured (56/126 rows in queue).
