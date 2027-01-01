@@ -34,3 +34,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T02:45:50Z **Q2** product `wolfssl`: 0/2 rows measured; failures: `wolfssl/5.9/client/default/alpine` (.707 Executing busybox-1.38.0-r9.trigger 5.731 ERROR: System state may be inconsistent: failed to write database: No space left on device 5.731 13 errors; 30.6 ); `wolfssl/5.9/client/default/alpine-mldsa` (file.mldsa:3 --------------------    1 |     # wolfSSL 5.9.4 built from the official stable source with ML-DSA enabled.    2 |     FROM alpine:3.25@sha256:deacd) (126/126 rows in queue).
 - 2027-01-01T02:47:21Z **Q2** started: 20 products, 126 client-tls rows, workers=6.
 - 2027-01-01T02:47:21Z **Q2** product `aws-lc`: 1/1 rows measured (1/126 rows in queue).
+- 2027-01-01T02:47:24Z **Q2** product `boringssl`: 1/1 rows measured (2/126 rows in queue).
