@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "bun/1.5/client/default/debian",
-  "measured_at": "2027-01-01T06:47:05Z",
+  "measured_at": "2027-01-01T09:18:33Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "pass",
@@ -371,11 +371,11 @@
     "evidence_commit": "147f433c"
   },
   "mtls_handshake": {
-    "result": "fail",
+    "result": "could_not_test",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "could_not_test",
         "evidence": [
           "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stderr.txt",
@@ -390,7 +390,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "could_not_test",
         "evidence": [
           "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stderr.txt",
@@ -431,8 +431,8 @@
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -451,13 +451,14 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "trust_error"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -476,13 +477,14 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "trust_error"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -501,15 +503,16 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "trust_error"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stdout.txt",
@@ -520,13 +523,14 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "trust_error"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run2.stdout.txt",
@@ -537,13 +541,14 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "trust_error"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "could_not_test",
+          "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.stdout.txt",
@@ -554,10 +559,12 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "trust_error"
         }
       ]
     },
+    "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
     "certificate": {
       "param_set": "ML-DSA-65 client certificate",
       "leaf_path": "index/harness/tls/mtls/client.crt",
@@ -578,7 +585,7 @@
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
     },
-    "evidence_commit": "147f433c"
+    "evidence_commit": "14622539"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1575,11 +1582,11 @@
       }
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
+      "result": "could_not_test",
       "peers": [
         {
           "stack": "OpenSSL 3.5.10",
-          "result": "fail",
+          "result": "could_not_test",
           "evidence": [
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stderr.txt",
@@ -1594,7 +1601,7 @@
         },
         {
           "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
+          "result": "could_not_test",
           "evidence": [
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stderr.txt",
@@ -1635,8 +1642,8 @@
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "could_not_test",
+            "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -1655,13 +1662,14 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "trust_error"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "could_not_test",
+            "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -1680,13 +1688,14 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "trust_error"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "could_not_test",
+            "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -1705,15 +1714,16 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "trust_error"
           }
         ],
         "go": [
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "could_not_test",
+            "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stdout.txt",
@@ -1724,13 +1734,14 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "trust_error"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "could_not_test",
+            "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run2.stdout.txt",
@@ -1741,13 +1752,14 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "trust_error"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "could_not_test",
+            "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.stdout.txt",
@@ -1758,7 +1770,8 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "trust_error"
           }
         ]
       },
@@ -1781,7 +1794,8 @@
           "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
           "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
         }
-      }
+      },
+      "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?"
     }
   },
   "controls": {
@@ -1834,8 +1848,6 @@
       "attempt": 1,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": true,
-        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1850,8 +1862,6 @@
       "attempt": 2,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": true,
-        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1866,8 +1876,6 @@
       "attempt": 3,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": true,
-        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,

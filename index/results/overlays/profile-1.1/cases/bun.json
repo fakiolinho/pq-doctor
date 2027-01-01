@@ -6,9 +6,7 @@
       "checks": {
         "A1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -21,9 +19,7 @@
         },
         "A2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -108,9 +104,7 @@
         },
         "A4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -143,6 +137,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "14622539",
           "peers": [
             {
               "evidence": [
@@ -156,7 +151,7 @@
                 "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A5/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A5/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -171,92 +166,32 @@
                 "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A5/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A5/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "certificate could not be verified: code: \"FailedToOpenSocket\"",
           "repeats": 3,
-          "result": "fail"
+          "result": "could_not_test"
         },
         "A6": {
-          "controls_passed": true,
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_44/go-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_65/go-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/A6-all_mldsa_87/go-run3.server.log",
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "controls_passed": null,
+          "evidence": [],
           "peers": [
             {
-              "result": "fail",
-              "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
+              "result": "not_tested",
+              "stack": "unrecorded"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "A6 evidence from before the corrected harness commit is not used; rerun required",
+          "repeats": 1,
+          "result": "not_tested"
         },
         "C1": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -270,9 +205,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -287,9 +220,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -323,6 +254,7 @@
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "147f433c",
           "peer_selected_groups": {
             "go": [
               "X25519",
@@ -396,9 +328,7 @@
         },
         "C5": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -433,6 +363,7 @@
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "147f433c",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
@@ -514,9 +445,7 @@
         },
         "K1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -548,6 +477,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "147f433c",
           "peers": [
             {
               "evidence": [
@@ -591,6 +521,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "147f433c",
           "peers": [
             {
               "result": "not_tested",
@@ -603,9 +534,7 @@
         },
         "K4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -618,9 +547,7 @@
         },
         "M1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -633,9 +560,7 @@
         },
         "M2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -648,9 +573,7 @@
         },
         "M3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -664,23 +587,38 @@
         "R1": {
           "controls_passed": null,
           "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/openssl-run3.server.log",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K2/go-run3.server.log"
           ],
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "K2 failed and peer sent TLS alert handshake_failure",
           "repeats": 1,
-          "result": "fail"
+          "result": "pass"
         },
         "S1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -693,9 +631,7 @@
         },
         "S2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -708,9 +644,7 @@
         },
         "S3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.3-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -736,9 +670,7 @@
       "checks": {
         "A1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -751,9 +683,7 @@
         },
         "A2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -838,9 +768,7 @@
         },
         "A4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -873,6 +801,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "14622539",
           "peers": [
             {
               "evidence": [
@@ -886,7 +815,7 @@
                 "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -901,92 +830,32 @@
                 "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
           "repeats": 3,
-          "result": "fail"
+          "result": "could_not_test"
         },
         "A6": {
-          "controls_passed": true,
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_44/go-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_65/go-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/A6-all_mldsa_87/go-run3.server.log",
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "controls_passed": null,
+          "evidence": [],
           "peers": [
             {
-              "result": "fail",
-              "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
+              "result": "not_tested",
+              "stack": "unrecorded"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "A6 evidence from before the corrected harness commit is not used; rerun required",
+          "repeats": 1,
+          "result": "not_tested"
         },
         "C1": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1000,9 +869,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1017,9 +884,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1053,6 +918,7 @@
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "147f433c",
           "peer_selected_groups": {
             "go": [
               "X25519",
@@ -1127,9 +993,7 @@
         },
         "C5": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1164,6 +1028,7 @@
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "147f433c",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
@@ -1246,9 +1111,7 @@
         },
         "K1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1280,6 +1143,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "147f433c",
           "peers": [
             {
               "evidence": [
@@ -1323,6 +1187,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "147f433c",
           "peers": [
             {
               "result": "not_tested",
@@ -1335,9 +1200,7 @@
         },
         "K4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1350,9 +1213,7 @@
         },
         "M1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1365,9 +1226,7 @@
         },
         "M2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1380,9 +1239,7 @@
         },
         "M3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1395,24 +1252,20 @@
         },
         "R1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
-              "result": "not_tested",
+              "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "no handshake check failed with a capture from this run",
           "repeats": 1,
-          "result": "not_tested"
+          "result": "not_applicable"
         },
         "S1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1425,9 +1278,7 @@
         },
         "S2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1440,9 +1291,7 @@
         },
         "S3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.4-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1468,9 +1317,7 @@
       "checks": {
         "A1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1482,9 +1329,7 @@
         },
         "A2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1517,6 +1362,7 @@
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/a3/controls/controls.json"
           ],
+          "evidence_commit": "147f433c",
           "peers": [
             {
               "evidence": [
@@ -1569,9 +1415,7 @@
         },
         "A4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1604,6 +1448,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "14622539",
           "peers": [
             {
               "evidence": [
@@ -1617,7 +1462,7 @@
                 "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -1632,92 +1477,32 @@
                 "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "certificate could not be verified: TypeError: FailedToOpenSocket: Was there a typo in the url or port?",
           "repeats": 3,
-          "result": "fail"
+          "result": "could_not_test"
         },
         "A6": {
-          "controls_passed": true,
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_44/go-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_65/go-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A6-all_mldsa_87/go-run3.server.log",
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "controls_passed": null,
+          "evidence": [],
           "peers": [
             {
-              "result": "fail",
-              "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
+              "result": "not_tested",
+              "stack": "unrecorded"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "A6 evidence from before the corrected harness commit is not used; rerun required",
+          "repeats": 1,
+          "result": "not_tested"
         },
         "C1": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1731,9 +1516,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1748,9 +1531,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1784,6 +1565,7 @@
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "147f433c",
           "peer_selected_groups": {
             "go": [
               "X25519",
@@ -1858,9 +1640,7 @@
         },
         "C5": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1895,6 +1675,7 @@
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "147f433c",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
@@ -1977,9 +1758,7 @@
         },
         "K1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -2011,6 +1790,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "147f433c",
           "peers": [
             {
               "evidence": [
@@ -2054,6 +1834,7 @@
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
             "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "147f433c",
           "peers": [
             {
               "result": "not_tested",
@@ -2066,9 +1847,7 @@
         },
         "K4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -2081,9 +1860,7 @@
         },
         "M1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -2096,9 +1873,7 @@
         },
         "M2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2111,9 +1886,7 @@
         },
         "M3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -2126,24 +1899,20 @@
         },
         "R1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
-              "result": "not_tested",
+              "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "no handshake check failed with a capture from this run",
           "repeats": 1,
-          "result": "not_tested"
+          "result": "not_applicable"
         },
         "S1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2156,9 +1925,7 @@
         },
         "S2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2171,9 +1938,7 @@
         },
         "S3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/bun-1.5-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2188,7 +1953,7 @@
       "key": "bun/1.5/client/default/debian",
       "levels": {
         "1": "incomplete",
-        "2": "fail"
+        "2": "incomplete"
       },
       "profile_version": "1.1",
       "protocol": "tls",
