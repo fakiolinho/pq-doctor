@@ -40,6 +40,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fresh checkout clean and hash-pinned bytes
+        shell: bash
+        run: |
+          PY="$(command -v python3 || command -v python)"
+          test -z "$(git status --porcelain)"
+          "$PY" scripts/test_hash_pinned_bytes.py
+          git add --renormalize .
+          test -z "$(git status --porcelain)"
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy, rustfmt
@@ -68,6 +76,19 @@ jobs:
             echo "pq-doctor.exe imports the C runtime dynamically"; exit 1
           fi
           echo "no C runtime DLL imports"
+      - name: Windows release binary NIST catalog check
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cargo build --release -p pq-doctor --locked
+          ./target/release/pq-doctor.exe probe https://lab.postquantumindex.org --profile nist --color never > windows-nist.out 2> windows-nist.err
+          cat windows-nist.out
+          cat windows-nist.err
+          if grep -q "Catalog supplied by the user" windows-nist.err; then
+            echo "unexpected NIST catalog mismatch warning" >&2
+            exit 1
+          fi
+          grep -q "NIST catalog 0.1.0" windows-nist.out
 
   # One static Linux binary for the Docker jobs. The e2e images only differ in
   # their distro packages; without this they each compiled the same Rust crate
