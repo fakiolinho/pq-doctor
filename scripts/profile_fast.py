@@ -238,7 +238,7 @@ def prebuild_clients(prep: Prepared, rows: list[dict[str, Any]], workers: int) -
         key = str(row["key"])
         product, case = case_map[key]
         pid = str(product.get("id") or "")
-        if pid not in ("go", "dotnet", "dart"):
+        if pid not in ("go", "dotnet", "dart", "java"):
             continue
         digest = prep.subject_digests[key]
         platform = str(case["platform"])
@@ -279,6 +279,12 @@ def prebuild_clients(prep: Prepared, rows: list[dict[str, Any]], workers: int) -
                     "-v", f"{clients_dir.resolve()}:/harness/clients:ro",
                     "-v", f"{out_dir.resolve()}:/out",
                     "--entrypoint", "sh", image, "-c", cmd]
+        elif item["pid"] == "java":
+            cmd = "mkdir -p /out/classes && javac -d /out/classes /harness/clients/java/Request.java"
+            args = ["docker", "run", "--rm", "--network", "none",
+                    "-v", f"{clients_dir.resolve()}:/harness/clients:ro",
+                    "-v", f"{out_dir.resolve()}:/out",
+                    "--entrypoint", "sh", image, "-c", cmd]
         else:  # dotnet
             version = str(item["case"].get("version") or "")
             if version.startswith("8") or ":sdk:8" in str(item["platform"]):
@@ -302,7 +308,10 @@ def prebuild_clients(prep: Prepared, rows: list[dict[str, Any]], workers: int) -
             proc = subprocess.run(args, cwd=str(ROOT), text=True, capture_output=True, timeout=600)
         if proc.returncode != 0:
             raise RuntimeError(f"client prebuild failed for {item['pid']} {item['platform']}: {(proc.stdout + proc.stderr)[-1200:]}")
-        if not (out_dir / "Request.dll").exists() and not (out_dir / "client").exists():
+        if item["pid"] == "java":
+            if not (out_dir / "classes" / "Request.class").exists():
+                raise RuntimeError(f"client prebuild produced no class in {out_dir}")
+        elif not (out_dir / "Request.dll").exists() and not (out_dir / "client").exists():
             raise RuntimeError(f"client prebuild produced no binary in {out_dir}")
         (out_dir / ".ready").write_text(now() + "\n", encoding="utf-8")
         with lock:
@@ -320,7 +329,7 @@ def prebuild_clients(prep: Prepared, rows: list[dict[str, Any]], workers: int) -
         key = str(row["key"])
         product, case = case_map[key]
         pid = str(product.get("id") or "")
-        if pid not in ("go", "dotnet", "dart"):
+        if pid not in ("go", "dotnet", "dart", "java"):
             continue
         digest = prep.subject_digests[key]
         slug = client_cache_slug(product, case, digest)
@@ -329,6 +338,8 @@ def prebuild_clients(prep: Prepared, rows: list[dict[str, Any]], workers: int) -
             prep.client_override[key] = f"/pq-cache/{slug}/client {target}"
         elif pid == "dart":
             prep.client_override[key] = f"/pq-cache/{slug}/client {target}"
+        elif pid == "java":
+            prep.client_override[key] = f"java -cp /pq-cache/{slug}/classes Request {target}"
         else:
             prep.client_override[key] = f"dotnet /pq-cache/{slug}/Request.dll {target}"
 
@@ -472,10 +483,20 @@ def run_controls_once(prep: Prepared, force: bool = False) -> None:
             "files": {q: {"path": overlay.rel(p), "sha256": mpc.sha256_file(p)} for q, p in zip(("q2", "q3", "q4"), qfiles) if p.is_file()},
         }
         write_json(prov_path, existing)
-    # B7 controls cache used by the legacy measurement functions: run once here.
-    started = time.time()
-    b7 = mpc.v2.run_controls(None)
-    prep.timing["controls_b7"] = time.time() - started
+    # B7 controls cache used by the legacy measurement functions: stored with the
+    # controls provenance and reused for the same harness/peer/check-definition key.
+    existing = read_json(prov_path)
+    stored_b7 = existing.get("b7_controls") if isinstance(existing.get("b7_controls"), dict) else None
+    if reuse and stored_b7 and stored_b7.get("passed") is True:
+        b7 = stored_b7
+        prep.timing["controls_b7"] = 0.0
+        print("[controls] reusing B7 controls result", flush=True)
+    else:
+        started = time.time()
+        b7 = mpc.v2.run_controls(None)
+        prep.timing["controls_b7"] = time.time() - started
+        existing["b7_controls"] = b7
+        write_json(prov_path, existing)
     mpc.set_controls_cache(b7)
     if not b7.get("passed"):
         print("[controls] B7 controls FAILED", flush=True)
