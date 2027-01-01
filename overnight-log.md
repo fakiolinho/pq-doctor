@@ -82,3 +82,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:40:52Z **Q3** product `dart`: 3/3 rows measured (20/126 rows in queue).
 - 2027-01-01T04:42:36Z **Q3** product `deno`: 7/7 rows measured (27/126 rows in queue).
 - 2027-01-01T04:46:28Z **Q3** product `dotnet`: 4/4 rows measured (31/126 rows in queue).
+- 2027-01-01T04:47:43Z **Q3** product `elixir`: 5/5 rows measured (36/126 rows in queue).
