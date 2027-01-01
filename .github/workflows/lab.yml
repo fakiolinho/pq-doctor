@@ -223,7 +223,8 @@ jobs:
           test ! -e /var/lib/pq-lab/deploy-backup
           echo "deploy path verified; backup absent on success and failure"
 
-          # Refuse unsafe DEPLOY_SCRIPT_DIR values before any cleanup runs.
+          # Refuse unsafe DEPLOY_SCRIPT_DIR values before creating the staging directory.
+          stage_dirs_before="$(find /tmp -maxdepth 1 -type d -name 'pq-lab-stage.*' -print | sort)"
           for bad_dir in /etc /tmp/pq-lab-deploy.x/../../etc; do
             if DEPLOY_SCRIPT_DIR="$bad_dir" COMMIT=test-deploy-path DEPLOY_BUNDLE="$RUNNER_TEMP/pq-lab-bundle.tgz" \
               DEPLOY_BUNDLE_SCRIPT="$PWD/lab/scripts/deploy_bundle.sh" DEPLOY_VERIFY_ONLY=1 \
@@ -233,6 +234,8 @@ jobs:
             fi
             grep -Fq "DEPLOY_SCRIPT_DIR must" /tmp/bad-script-dir.out || { cat /tmp/bad-script-dir.out >&2; exit 1; }
           done
+          stage_dirs_after="$(find /tmp -maxdepth 1 -type d -name 'pq-lab-stage.*' -print | sort)"
+          test "$stage_dirs_before" = "$stage_dirs_after" || { echo "unsafe DEPLOY_SCRIPT_DIR left a staging directory behind" >&2; exit 1; }
 
           # Full deploys with stubs: provision failure, readiness failure, reissue failure, success.
           mkdir -p /etc/pq-lab/public /etc/pq-lab/roots /usr/local/bin
@@ -394,8 +397,6 @@ jobs:
   release:
     name: Release build (Linux x86_64, Debian 13)
     needs: [guard, test]
-    permissions:
-      contents: write
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/lab-v'))
     runs-on: ubuntu-latest
     container: debian:13
@@ -428,84 +429,13 @@ jobs:
           strip dist/pq-lab-linux-x86_64 dist/pq-doctor-linux-x86_64 || true
           (cd dist && sha256sum pq-lab-linux-x86_64 pq-doctor-linux-x86_64 > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            printf '%s\n' "$GITHUB_REF_NAME" > dist/TAG
-          else
-            printf 'untagged\n' > dist/TAG
-          fi
           cat dist/SHA256SUMS
-          cat dist/TAG
           cat dist/COMMIT
-      - name: Sign SHA256SUMS on a lab-v* tag
-        if: github.ref_type == 'tag'
-        env:
-          PQ_LAB_SIGNING_KEY: ${{ secrets.PQ_LAB_SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -z "${PQ_LAB_SIGNING_KEY:-}" ]; then
-            echo "::error::set repository secret PQ_LAB_SIGNING_KEY (Ed25519 private key PEM)"
-            exit 1
-          fi
-          trap 'rm -f "$RUNNER_TEMP/pq-lab-signing.key"' EXIT
-          printf '%s\n' "$PQ_LAB_SIGNING_KEY" > "$RUNNER_TEMP/pq-lab-signing.key"
-          chmod 600 "$RUNNER_TEMP/pq-lab-signing.key"
-          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/pq-lab-signing.key" \
-            -in dist/SHA256SUMS -out dist/SHA256SUMS.sig
-          rm -f "$RUNNER_TEMP/pq-lab-signing.key"
-          test -s dist/SHA256SUMS.sig
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pq-lab-linux-x86_64
           path: dist/*
           if-no-files-found: error
-      - name: Publish release artifact to the pull-deploy branch
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          WORK="$RUNNER_TEMP/lab-releases"
-          rm -rf "$WORK"
-          if git ls-remote --exit-code --heads "$REMOTE" lab-releases >/dev/null 2>&1; then
-            git clone --depth 1 --branch lab-releases "$REMOTE" "$WORK"
-          else
-            mkdir -p "$WORK"
-            git -C "$WORK" init -b lab-releases
-            git -C "$WORK" remote add origin "$REMOTE"
-          fi
-          mkdir -p "$WORK/releases/$TAG"
-          for f in pq-lab-linux-x86_64 SHA256SUMS SHA256SUMS.sig TAG COMMIT; do
-            cp "dist/$f" "$WORK/releases/$TAG/$f"
-          done
-          TAG="$TAG" COMMIT="$GITHUB_SHA" python3 - "$WORK/index.json" <<'INDEX'
-          import json, os, re, sys
-          from pathlib import Path
-          p = Path(sys.argv[1])
-          data = json.loads(p.read_text()) if p.exists() else {"releases": []}
-          tag, commit = os.environ["TAG"], os.environ["COMMIT"]
-          releases = [r for r in data.get("releases", []) if r.get("tag") != tag]
-          releases.append({
-              "tag": tag,
-              "commit": commit,
-              "binary": f"releases/{tag}/pq-lab-linux-x86_64",
-              "sha256sums": f"releases/{tag}/SHA256SUMS",
-              "signature": f"releases/{tag}/SHA256SUMS.sig",
-              "tag_file": f"releases/{tag}/TAG",
-              "commit_file": f"releases/{tag}/COMMIT",
-          })
-          def key(r):
-              m = re.fullmatch(r"lab-v(\d+)\.(\d+)\.(\d+)", r["tag"])
-              return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
-          releases.sort(key=key)
-          p.write_text(json.dumps({"releases": releases}, indent=2) + "\n")
-          INDEX
-          git -C "$WORK" config user.name "github-actions[bot]"
-          git -C "$WORK" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C "$WORK" add index.json "releases/$TAG"
-          git -C "$WORK" commit -m "release: $TAG"
-          git -C "$WORK" push origin HEAD:lab-releases
 
   deploy:
     name: Deploy main to live (lab-production)
