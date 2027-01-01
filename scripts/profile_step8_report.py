@@ -88,8 +88,7 @@ RUN_FULL = "20270101T152628Z-2de3f3"
 RUN_SMOKE = "20270101T152007Z-f7c754"
 CORRECTIONS: dict[tuple[str, str], dict[str, str]] = {
     ("bun/1.4/client/default/debian", "A5"): {
-        "cause": "Fast harness classifies socket errors separately from certificate-trust errors; old baseline mislabeled Bun's local FailedToOpenSocket failure as a trust error. Result stays could_not_test; reason corrected.",
-        "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/openssl-run1.stderr.txt; old: index/results/overlays/profile-1.1/step0-baseline/captures/bun-1.4-client-default-debian/v2/A5/openssl-run1.stderr.txt",
+        "cause": "Bun rejects an ML-DSA client key containing both seed and expanded key with FailedToOpenSocket; the harness now supplies the seed-only ML-DSA key format, and Bun presents the client certificate and passes A5.",
     },
     ("go/1.27/client/default/alpine", "A5"): {
         "cause": "Corrected Go mTLS client-key handling converts the ML-DSA-65 client key to seed-only before Go 1.27 reads it; old baseline lacked the conversion and reported not_tested.",
@@ -110,6 +109,36 @@ CORRECTIONS: dict[tuple[str, str], dict[str, str]] = {
     ("dart/3.12/client/default/debian", "C6"): {
         "cause": "Old harness ran Dart in JIT mode per attempt and hit the 40s reference-handshake timeout; fast harness precompiles the Dart client with `dart compile exe`, completing the interim-path handshake and exposing the actual pass result.",
         "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-1.1/dart-3.12-client-default-debian/c6/C6/openssl-run1.server.log; old: index/results/overlays/profile-1.1/step0-baseline/captures/dart-3.12-client-default-debian/p11/c6/C6/openssl-run1.stderr.txt (reference handshake timed out after 40s)",
+    },
+    ("java/25/client/default/temurin-jdk", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; Java 25 does not send a usable ML-DSA client certificate and the captured certificate_required refusal is the fail evidence (never derived from A1).",
+    },
+    ("go/1.27/client/default/alpine", "A5"): {
+        "cause": "Go 1.27 A5 is wired to present the ML-DSA client certificate using the seed-only key format; the recorded handshake includes the client certificate and passes A5.",
+    },
+    ("go/1.23/client/default/alpine", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; Go 1.23 rejects the ML-DSA client key (tls: failed to parse private key) and the captured refusal is the fail evidence.",
+    },
+    ("dotnet/10/client/default/ubuntu2604", "A5"): {
+        "cause": "A5 is wired for .NET 10 to load and present the ML-DSA client certificate; the recorded mutual-TLS handshake includes the client certificate and passes A5.",
+    },
+    ("dart/3.12/client/default/debian", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; Dart's TLS stack rejects the ML-DSA client chain (useCertificateChainBytes unsupported algorithm) and the captured refusal is the fail evidence.",
+    },
+    ("rust/0.23/client/default/rustls-test", "A5"): {
+        "cause": "A5 is wired for rustls 0.23 to load and present the ML-DSA client certificate; the recorded mutual-TLS handshake includes the client certificate and passes A5.",
+    },
+    ("libressl/4.4/client/default/alpine", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; LibreSSL cannot load the ML-DSA client private key and the captured refusal is the fail evidence.",
+    },
+    ("wolfssl/5.9/client/default/alpine", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; the Alpine wolfSSL 5.9 package has no ML-DSA support and its client certificate load failure is the captured refusal evidence.",
+    },
+    ("wolfssl/5.9/client/default/alpine", "A6"): {
+        "cause": "WolfSSL 5.9 without ML-DSA cannot parse the ML-DSA CA; the classified fail now carries the captured client CA load error instead of could_not_test.",
+    },
+    ("wolfssl/5.9/client/default/alpine", "C4"): {
+        "cause": "C4 now checks acceptance of the client's first key share; wolfSSL 5.9 offers only X25519MLKEM768 in its first key_share and needs a HelloRetryRequest to reach SecP384r1, so it fails C4.",
     },
 }
 
@@ -133,6 +162,14 @@ def main() -> int:
     run_dir = max(full_run_dirs, key=lambda p: p.name)
     summary = read(run_dir / "summary.json")
     run_id = str(summary.get("run_id") or run_dir.name)
+    later_runs = []
+    for path in sorted(all_run_dirs):
+        if path.name <= run_id:
+            continue
+        item = read(path / "summary.json")
+        if item.get("void") or int(item.get("rows") or 0) < 6:
+            continue
+        later_runs.append(item)
     gate_result = summary.get("gates") or {}
     repair_runs = []
     for path in sorted(aux_run_dirs):
@@ -185,6 +222,10 @@ def main() -> int:
                 map_item = CORRECTIONS.get((key, cid), {})
                 capture = str(map_item.get("capture", ""))
                 capture = capture.format(RUN_FULL=RUN_FULL, RUN_SMOKE=RUN_SMOKE)
+                if map_item and not capture:
+                    new_ev = (evidence_new.get((key, cid)) or [""])[0]
+                    old_cell = f"index/results/overlays/profile-1.1/step0-baseline/cells/{slug}/profile-checks.json"
+                    capture = f"new: {new_ev or 'see overlay evidence'}; old: {old_cell}"
                 item = {
                     "row": key, "check": cid,
                     "old": old_cells[key][cid], "new": new_cells[key][cid],
@@ -249,6 +290,11 @@ def main() -> int:
         "",
         f"Generated from committed old baseline `{BASELINE.relative_to(ROOT)}` and new run `{run_id}` (harness `{summary.get('harness_commit')}`).",
         "",
+        *(["- Final overlay refreshed after the full pass by " + "; ".join(
+            f"`{item.get('run_id')}` ({item.get('rows')} rows, {item.get('cells_run')} cells, harness `{item.get('harness_commit')}`)"
+            for item in later_runs
+        ) + "; report counts and consistency gates are read live from the final overlay."] if later_runs else []),
+        *([""] if later_runs else []),
         "- Post-pass cleanup commit `934358f98` removes two redundant socket patterns from A5 runtime-cert matching; they were shadowed by the socket-error branch and did not change any measured result. Cell cache keys intentionally change, so future reuse will re-measure cells.",
         "",
         "## Voided runs and overlay restoration",

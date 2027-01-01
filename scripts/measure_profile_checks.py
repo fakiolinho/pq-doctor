@@ -1968,8 +1968,28 @@ def run_handshake(
         detail["alert_level"] = alert_level
         detail["alert_description"] = alert_description
         detail["alert_direction"] = alert_direction
+        detail["error_text"] = client_error_excerpt(stdout, stderr) or (runtime_client_cert_error(stdout, stderr) if is_mtls else "")
         if phase_info:
             detail["phase_timing"] = phase_info
+            if isinstance(phase_info, dict) and phase_info.get("total_seconds") is not None:
+                detail["seconds_to_exit"] = phase_info.get("total_seconds")
+        verify_lengths = [
+            int(match.group(1), 16)
+            for match in re.finditer(r"<<<\s+TLS [^\n]*, Handshake \[length ([0-9a-fA-F]+)\], CertificateVerify", server_log)
+        ]
+        if verify_lengths:
+            detail["client_certificate_verify_bytes"] = verify_lengths
+        if not reason and outcome in ("fail", "could_not_test"):
+            capture_error = detail.get("error_text") or client_error_line(stderr, stdout)
+            if alert_name:
+                reason = f"{alert_sender or 'peer'} sent {alert_name} alert: {capture_error}"[:400]
+            elif capture_error:
+                reason = capture_error[:400]
+            elif outcome == "could_not_test":
+                reason = "could not complete handshake without captured alert or client error"
+            else:
+                reason = "handshake failed without captured alert or client error"
+            detail["failure_classification"] = detail.get("failure_classification") or "fail_without_reason"
         if reason and not first_reason:
             first_reason = reason
         runs.append({
@@ -2041,7 +2061,7 @@ def check_payload(rows: list[dict[str, Any]], extra: dict[str, Any] | None = Non
         "runs": {row["peer"]: row["runs"] for row in rows},
     }
     reasons = [str(row.get("reason")) for row in rows if row.get("reason")]
-    if reasons and result in ("could_not_test", "not_tested"):
+    if reasons and result in ("fail", "could_not_test", "not_tested"):
         payload["reason"] = reasons[0]
     if extra:
         payload.update(extra)
@@ -2283,8 +2303,26 @@ def measure_row(
                 ]
                 a5_cert = certificate_record(mtls_dir / "client.crt", mtls_dir / "ca.crt", "ML-DSA-65 client certificate")
                 a5_cert["server_certificate"] = certificate_record(mtls_dir / "server.crt", mtls_dir / "ca.crt", "RSA server certificate")
-                a5 = check_payload(a5_peers, {"certificate": a5_cert})
-                if a5.get("result") == "fail":
+                control_peers = [
+                    run_handshake(
+                        lab, check_id="A5-control", peer="openssl", client_image=image,
+                        client_command=client_command, cert_dir=mtls_dir,
+                        ca=mtls_dir / "ca.crt", mode="mtls", server_cert="server.crt",
+                        server_key="server.key", client_cert=mtls_dir / "client-classical.crt",
+                        client_key=mtls_dir / "client-classical.key", repeats=1,
+                    ),
+                ]
+                control_cert = certificate_record(
+                    mtls_dir / "client-classical.crt", mtls_dir / "ca.crt",
+                    "P-384 classical control client certificate",
+                )
+                classical_control = check_payload(control_peers, {"certificate": control_cert})
+                a5 = check_payload(a5_peers, {"certificate": a5_cert, "classical_control": classical_control})
+                if a5.get("result") == "fail" and classical_control.get("result") != "pass":
+                    control_reason = str(classical_control.get("reason") or "").strip() or "classical P-384 control did not pass"
+                    a5["result"] = "could_not_test"
+                    a5["reason"] = f"classical P-384 mTLS control also failed: {control_reason}"[:400]
+                elif a5.get("result") == "fail" and not str(a5.get("reason") or "").strip():
                     fail_detail = next(
                         (
                             str(run_item.get("reason") or "")
@@ -2296,6 +2334,8 @@ def measure_row(
                     )
                     if fail_detail:
                         a5["reason"] = fail_detail
+                    else:
+                        a5["reason"] = "ML-DSA mutual-TLS handshake failed; see captured client refusal"
         a6_override = profile_control_failure("A6") if "a6" in selected else ""
         if "a6" in selected and a6_override:
             base = control_failure_payload(a6_override, result)
