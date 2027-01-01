@@ -2,6 +2,8 @@
 
 Generated from committed old baseline `index/results/overlays/profile-1.1/step0-baseline` and new run `20270101T152628Z-2de3f3` (harness `8888f6a96`).
 
+- Post-pass cleanup commit `934358f98` removes two redundant socket patterns from A5 runtime-cert matching; they were shadowed by the socket-error branch and did not change any measured result. Cell cache keys intentionally change, so future reuse will re-measure cells.
+
 ## Voided runs and overlay restoration
 
 - Voided runs are marked in their `summary.json` and in `index/results/overlays/profile-1.1/index.json`; overlay loading skips any run whose summary carries `void`.

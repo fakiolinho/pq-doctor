@@ -249,6 +249,8 @@ def main() -> int:
         "",
         f"Generated from committed old baseline `{BASELINE.relative_to(ROOT)}` and new run `{run_id}` (harness `{summary.get('harness_commit')}`).",
         "",
+        "- Post-pass cleanup commit `934358f98` removes two redundant socket patterns from A5 runtime-cert matching; they were shadowed by the socket-error branch and did not change any measured result. Cell cache keys intentionally change, so future reuse will re-measure cells.",
+        "",
         "## Voided runs and overlay restoration",
         "",
         "- Voided runs are marked in their `summary.json` and in `index/results/overlays/profile-1.1/index.json`; overlay loading skips any run whose summary carries `void`.",
