@@ -137,3 +137,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:53:31Z **Q5** product `postgresql`: no-cert run generated no certificate (17/22 products).
 - 2027-01-01T05:53:59Z **Q5** product `rabbitmq`: no-cert run generated no certificate (18/22 products).
 - 2027-01-01T05:54:19Z **Q5** product `redis`: no-cert run generated no certificate (19/22 products).
+- 2027-01-01T05:54:41Z **Q5** product `traefik`: no-cert run generated no certificate (20/22 products).
