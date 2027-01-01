@@ -139,3 +139,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:54:19Z **Q5** product `redis`: no-cert run generated no certificate (19/22 products).
 - 2027-01-01T05:54:41Z **Q5** product `traefik`: no-cert run generated no certificate (20/22 products).
 - 2027-01-01T05:55:00Z **Q5** product `valkey`: no-cert run generated no certificate (21/22 products).
+- 2027-01-01T05:55:36Z **Q5** product `vault`: no-cert run generated no certificate (22/22 products).
