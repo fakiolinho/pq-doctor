@@ -53,7 +53,7 @@ def check_attributes() -> None:
 
 def batch_blob_bytes(paths: list[Path]) -> dict[str, bytes]:
     """Return clean-filtered committed blob bytes for paths using one temp index."""
-    rels = sorted({str(p.relative_to(ROOT)) for p in paths if p.is_file()})
+    rels = sorted({str(p.relative_to(ROOT)).replace("\\", "/") for p in paths if p.is_file()})
     if not rels:
         return {}
     with tempfile.TemporaryDirectory(prefix="pq-hash-objects-") as tmp:
