@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "elixir/1.20/client/default/debian-slim",
-  "measured_at": "2027-01-01T02:16:56Z",
+  "measured_at": "2027-01-01T07:26:50Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "pass",
@@ -64,6 +64,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run1.stdout.txt",
@@ -143,6 +145,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run2.stdout.txt",
@@ -222,6 +226,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run3.stdout.txt",
@@ -303,6 +309,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/go-run1.stdout.txt",
@@ -317,6 +325,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/go-run2.stdout.txt",
@@ -331,6 +341,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/go-run3.stdout.txt",
@@ -344,431 +356,44 @@
         }
       ]
     },
+    "evidence_commit": "d8a89d47",
     "pq_only_offer": false
   },
   "retry_handshake": {
-    "result": "fail",
+    "result": "not_tested",
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3-preflight/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3-preflight/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3-preflight/openssl-run1.server.log"
+    ],
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.server.log",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.server.log",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.server.log"
-        ]
-      },
-      {
-        "stack": "Go 1.27.5 crypto/tls",
-        "result": "pass",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.server.log",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.server.log",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.server.log"
-        ]
+        "result": "not_tested"
       }
     ],
-    "repeats": 3,
+    "repeats": 0,
     "controls_passed": true,
-    "evidence": [
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.server.log",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.server.log",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.server.log",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.server.log",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.server.log",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.server.log"
-    ],
-    "runs": {
-      "openssl": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "X448",
-              "SecP521r1",
-              "SecP384r1",
-              "SecP256r1",
-              "0x0021",
-              "0x0020",
-              "0x001f"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "X448",
-              "SecP521r1",
-              "SecP384r1",
-              "SecP256r1",
-              "0x0021",
-              "0x0020",
-              "0x001f"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/openssl-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "X448",
-              "SecP521r1",
-              "SecP384r1",
-              "SecP256r1",
-              "0x0021",
-              "0x0020",
-              "0x001f"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        }
-      ],
-      "go": [
-        {
-          "attempt": 1,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 2,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 3,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3/go-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace"
-        }
-      ]
-    },
+    "reason": "client offers no hybrid without a key share, retry cannot be triggered",
     "retry_evidence": {
-      "openssl": {
-        "supported_groups": [
-          "X25519MLKEM768",
-          "X25519",
-          "X448",
-          "SecP521r1",
-          "SecP384r1",
-          "SecP256r1",
-          "0x0021",
-          "0x0020",
-          "0x001f"
-        ],
-        "key_share_groups": [
-          "X25519MLKEM768"
-        ],
-        "hello_retry_request": false,
-        "selected_group": "X25519MLKEM768"
-      },
-      "go": {
-        "final_groups": [
-          "X25519MLKEM768",
-          "X25519MLKEM768",
-          "X25519MLKEM768"
-        ],
-        "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
-      }
-    }
+      "supported_groups": [
+        "X25519MLKEM768",
+        "X25519",
+        "X448",
+        "SecP521r1",
+        "SecP384r1",
+        "SecP256r1",
+        "0x0021",
+        "0x0020",
+        "0x001f"
+      ],
+      "key_share_groups": [
+        "X25519MLKEM768"
+      ],
+      "hello_retry_request": false,
+      "expected_group": ""
+    },
+    "evidence_commit": "d8a89d47"
   },
   "mtls_handshake": {
     "result": "pass",
@@ -831,6 +456,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run1.stdout.txt",
@@ -911,6 +538,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run2.stdout.txt",
@@ -991,6 +620,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run3.stdout.txt",
@@ -1073,13 +704,15 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run1.server.log"
           },
-          "group": "CurveP384",
+          "group": "SecP384r1",
           "response_ok": true,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
@@ -1088,13 +721,15 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run2.server.log"
           },
-          "group": "CurveP384",
+          "group": "SecP384r1",
           "response_ok": true,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
@@ -1103,13 +738,15 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run3.server.log"
           },
-          "group": "CurveP384",
+          "group": "SecP384r1",
           "response_ok": true,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
@@ -1136,7 +773,8 @@
         "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
-    }
+    },
+    "evidence_commit": "d8a89d47"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1489,7 +1127,8 @@
         "leaf_pem_sha256": "e57e21d25212f60821ce15c09070c6857f1fb56e51d42afa62bd77157d0cea71",
         "ca_pem_sha256": "63448f3a3c7b586677acb5168731875c5d219c4def111e278cb83ff43c93933a",
         "chain_pem_sha256": "c3e679253c51471d07417dcb7b8a1ffb9897f3d669ef1d18510cf9c33e544033"
-      }
+      },
+      "evidence_commit": "d8a89d47"
     },
     "all_mldsa_65": {
       "result": "pass",
@@ -1841,7 +1480,8 @@
         "leaf_pem_sha256": "ec5265829d2fc7e27a773ba0f52bc6c047caf53dd1d2e77f274261994d84ef76",
         "ca_pem_sha256": "167a6937b42c209caddcf1011783f86cea1ef92cea44ce24f6f12df6ef2960d9",
         "chain_pem_sha256": "66c7103d29af412a00a06eb5216271ab96d03e0fa980e2caf7f079c971131769"
-      }
+      },
+      "evidence_commit": "d8a89d47"
     },
     "all_mldsa_87": {
       "result": "pass",
@@ -2193,7 +1833,8 @@
         "leaf_pem_sha256": "76e61b8ac8aac839e94a8c5f16180d93fa50bebb5569b71542880ef505d4a46f",
         "ca_pem_sha256": "276abdc5e0a26ee21d815cdc3f86731a66a11d05fe9505d5743307f56f63f9fc",
         "chain_pem_sha256": "aa05b4a75c2cbbc8377c7851c8eb91de107477fed37d8a1b7816dda1cf8a74a0"
-      }
+      },
+      "evidence_commit": "d8a89d47"
     },
     "mtls_peer_mldsa": {
       "result": "pass",
@@ -2256,6 +1897,8 @@
           {
             "attempt": 1,
             "passed": true,
+            "outcome": "pass",
+            "reason": "",
             "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run1.stdout.txt",
@@ -2336,6 +1979,8 @@
           {
             "attempt": 2,
             "passed": true,
+            "outcome": "pass",
+            "reason": "",
             "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run2.stdout.txt",
@@ -2416,6 +2061,8 @@
           {
             "attempt": 3,
             "passed": true,
+            "outcome": "pass",
+            "reason": "",
             "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run3.stdout.txt",
@@ -2498,13 +2145,15 @@
           {
             "attempt": 1,
             "passed": true,
+            "outcome": "pass",
+            "reason": "",
             "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run1.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run1.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run1.server.log"
             },
-            "group": "CurveP384",
+            "group": "SecP384r1",
             "response_ok": true,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
@@ -2513,13 +2162,15 @@
           {
             "attempt": 2,
             "passed": true,
+            "outcome": "pass",
+            "reason": "",
             "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run2.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run2.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run2.server.log"
             },
-            "group": "CurveP384",
+            "group": "SecP384r1",
             "response_ok": true,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
@@ -2528,13 +2179,15 @@
           {
             "attempt": 3,
             "passed": true,
+            "outcome": "pass",
+            "reason": "",
             "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run3.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run3.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run3.server.log"
             },
-            "group": "CurveP384",
+            "group": "SecP384r1",
             "response_ok": true,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
@@ -2612,12 +2265,10 @@
   "repetitions": [
     {
       "attempt": 1,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
         "A5:openssl": true,
         "A5:go": true,
         "A6-all_mldsa_44:openssl": true,
@@ -2630,12 +2281,10 @@
     },
     {
       "attempt": 2,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
         "A5:openssl": true,
         "A5:go": true,
         "A6-all_mldsa_44:openssl": true,
@@ -2648,12 +2297,10 @@
     },
     {
       "attempt": 3,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
         "A5:openssl": true,
         "A5:go": true,
         "A6-all_mldsa_44:openssl": true,
@@ -2666,6 +2313,10 @@
     }
   ],
   "repetitions_stable": true,
+  "profile_controls": {
+    "evidence": "index/results/evidence/profile-1.1/controls/q2.json",
+    "failed_checks": []
+  },
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/go-run1.server.log",
@@ -2714,7 +2365,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run1.server.log",
-      "sha256": "5c301b9587b5b70ff88aaa4c8ba95b4ec0041edb537527c9d2ebfcdaed266743",
+      "sha256": "11ce6b6ded167ea60d96cd6721b1dfb1dfd40a6030569bdbdce0f5f8df23712b",
       "bytes": 58073
     },
     {
@@ -2729,7 +2380,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run2.server.log",
-      "sha256": "cb90d9d1b3ea71b07c18512986a40a4aa6da11b084129f0d989532a8cc9e59de",
+      "sha256": "998d656b6b5dbabbd90a6b2072232ee7c3bb047a3ee95b06de925e570e59b122",
       "bytes": 58073
     },
     {
@@ -2744,7 +2395,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/A5/openssl-run3.server.log",
-      "sha256": "68c302d516476bb3b51d3d25b6633ac409a174d38d7e27f7d217c43737ac6d0e",
+      "sha256": "1f4b3355b8665febb2a77d5c195b7f77fc3c43d5e86cddccf87cab557daabf11",
       "bytes": 58073
     },
     {
@@ -3074,8 +2725,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run1.server.log",
-      "sha256": "5c3b4f1c45240104b05cf391819299cd8a2898a5a6060b01effa5d4013dea2b2",
-      "bytes": 41993
+      "sha256": "abdc48500a335123c7506a3e99abbb6b6dcd015b591e14e81e83cf31fd96ba65",
+      "bytes": 15175
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run1.stderr.txt",
@@ -3089,8 +2740,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run2.server.log",
-      "sha256": "fefb1cad91c8b13072ef0652cc5ac647d772f66dfce59d8754eb8b56e2a23903",
-      "bytes": 41993
+      "sha256": "679df903e71a36c8e214d7f72bda9886c2f4e0b2aaa0d94bedc36b346ba62e19",
+      "bytes": 15172
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run2.stderr.txt",
@@ -3104,8 +2755,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run3.server.log",
-      "sha256": "6e8867616ce5d622bf01ecfc22ea57ce35fb4cadce4f28ef3bc177bbeb20aa2a",
-      "bytes": 41993
+      "sha256": "f0baed5d4ca14589a81d3e8bd2d0aeebe9c435c5ad1e36631b88ba1196cf74a7",
+      "bytes": 15175
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K2/openssl-run3.stderr.txt",
@@ -3208,8 +2859,23 @@
       "bytes": 14
     },
     {
+      "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3-preflight/openssl-run1.server.log",
+      "sha256": "6994767d03274918fbb0559e4b0c1391db005083c82a9d0ad2a551dc6c96465f",
+      "bytes": 15175
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3-preflight/openssl-run1.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/K3-preflight/openssl-run1.stdout.txt",
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
+    },
+    {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.20-client-default-debian-slim/controls/controls.json",
-      "sha256": "62d8c1805e79e5193b8a64ffab23c74d89849aa1281e2f405746fccc39bb9342",
+      "sha256": "ed32a297d13624265e102efa8b00207c9e59919806cc296eaed59eac0b41a39b",
       "bytes": 1355
     }
   ]
