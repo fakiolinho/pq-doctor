@@ -272,8 +272,6 @@ RUNTIME_CLIENT_CERT_PATTERNS = (
     "group_pairs",
     "private key",
     "client certificate",
-    "failedtoopensocket",
-    "failed to open socket",
     "unable to set local cert chain file",
     "failed to enable crypto",
     "could not parse pkey",
