@@ -1,0 +1,417 @@
+{
+  "schema_version": "1.16",
+  "tool": "pq-doctor",
+  "version": "0.65.4",
+  "generated_at_unix": 1798782979,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "api.stripe.com:443",
+  "hostname": "warship",
+  "machine_id": "dda8260b6d0fd2be0089fb0666322db8f955ddf7ff9cb8ee7b9282c192cebbb6",
+  "os": "macOS 27.3",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:api.stripe.com-443",
+      "layer": "tls api.stripe.com:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: 5 certificates, issues: chain certificate (DigiCert Assured ID Root G2) issuer does not match the next certificate's subject (DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2); chain certificate (DigiCert Assured ID Root G2) signature does not verify with the next certificate's key; chain certificate (DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2) pathLenConstraint 0 is exceeded by 2 intermediate CA(s) below it",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "api.stripe.com:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server sent handshake_failure to a hello offering only PQ groups",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "api.stripe.com",
+          "issuer": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "api.stripe.com"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "346e77159483333d4771d231660e1a2002c83f2c",
+          "aki": "708fdf22c10b9b7b06c102ae3ff62abfa778b7f8",
+          "policies": [
+            "2.23.140.1.1"
+          ],
+          "crl_urls": [
+            "http://crl3.digicert.com/DigiCertAssuredIDG2TLSRSA4096SHA2562026CA2.crl",
+            "http://crl4.digicert.com/DigiCertAssuredIDG2TLSRSA4096SHA2562026CA2.crl"
+          ],
+          "ocsp_urls": [
+            "http://ocsp.digicert.com"
+          ],
+          "ca_issuer_urls": [
+            "http://cacerts.digicert.com/DigiCertAssuredIDG2TLSRSA4096SHA2562026CA2.crt"
+          ],
+          "not_before_unix": 1793577600,
+          "not_after_unix": 1810771199,
+          "sha256": "71e0b040ab7caffbf45d70a2eb97b86da61e26b86af8f3e5d8186cf6c695b019",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "api.stripe.com",
+            "issuer": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "api.stripe.com"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "346e77159483333d4771d231660e1a2002c83f2c",
+            "aki": "708fdf22c10b9b7b06c102ae3ff62abfa778b7f8",
+            "policies": [
+              "2.23.140.1.1"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertAssuredIDG2TLSRSA4096SHA2562026CA2.crl",
+              "http://crl4.digicert.com/DigiCertAssuredIDG2TLSRSA4096SHA2562026CA2.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertAssuredIDG2TLSRSA4096SHA2562026CA2.crt"
+            ],
+            "not_before_unix": 1793577600,
+            "not_after_unix": 1810771199,
+            "sha256": "71e0b040ab7caffbf45d70a2eb97b86da61e26b86af8f3e5d8186cf6c695b019",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+            "issuer": "DigiCert Assured ID Root G2",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "708fdf22c10b9b7b06c102ae3ff62abfa778b7f8",
+            "aki": "cec34ab99955f2b8db60bfa97ebd56b59736a7d6",
+            "policies": [
+              "2.23.140.1.1"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertAssuredIDRootG2.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertAssuredIDRootG2.crt"
+            ],
+            "not_before_unix": 1787184000,
+            "not_after_unix": 2102889599,
+            "sha256": "b2f24c4f1f9e3c778b72dfa9f521c67c64bb358a2981d3b197bf6c78173d804e",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert Assured ID Root G2",
+            "issuer": "DigiCert High Assurance EV Root CA",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "cec34ab99955f2b8db60bfa97ebd56b59736a7d6",
+            "aki": "b13ec36903f8bf4701d498261a0802ef63642bc3",
+            "policies": [
+              "2.5.29.32.0"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertHighAssuranceEVRootCA.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertHighAssuranceEVRootCA.crt"
+            ],
+            "not_before_unix": 1768176000,
+            "not_after_unix": 1952035199,
+            "sha256": "d9ae5ed27c9c6485296c89a29d222f4ab2bc7eeca51ecc8d2d7a23fe9c1151da",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": false,
+            "signature_verified": false,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+            "issuer": "DigiCert TLS RSA4096 Root G5",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "708fdf22c10b9b7b06c102ae3ff62abfa778b7f8",
+            "aki": "51331ced3640af17d325cd6968f2af4e233eb341",
+            "policies": [
+              "2.23.140.1.1"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertTLSRSA4096RootG5.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertTLSRSA4096RootG5.crt"
+            ],
+            "not_before_unix": 1787184000,
+            "not_after_unix": 2260569599,
+            "sha256": "8b48ef8b851de0a44f44689c61a8f92a6310e059ff2dff5ca393526f96965597",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "DigiCert TLS RSA4096 Root G5",
+            "issuer": "DigiCert High Assurance EV Root CA",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha384WithRSAEncryption",
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "51331ced3640af17d325cd6968f2af4e233eb341",
+            "aki": "b13ec36903f8bf4701d498261a0802ef63642bc3",
+            "policies": [
+              "2.5.29.32.0"
+            ],
+            "crl_urls": [
+              "http://crl3.digicert.com/DigiCertHighAssuranceEVRootCA.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.digicert.com"
+            ],
+            "ca_issuer_urls": [
+              "http://cacerts.digicert.com/DigiCertHighAssuranceEVRootCA.crt"
+            ],
+            "not_before_unix": 1683676800,
+            "not_after_unix": 1952035199,
+            "sha256": "b9d53f235c5fa8c92eb31dcfcadf4959b34a32af36aca1ea10f07d6551c398a5",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": false,
+        "chain_issues": [
+          "chain certificate (DigiCert Assured ID Root G2) issuer does not match the next certificate's subject (DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2)",
+          "chain certificate (DigiCert Assured ID Root G2) signature does not verify with the next certificate's key",
+          "chain certificate (DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2) pathLenConstraint 0 is exceeded by 2 intermediate CA(s) below it"
+        ],
+        "hostname_matches": true,
+        "client_auth_requested": false
+      },
+      "declared": true
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-4096",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha384WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "api.stripe.com",
+        "issuer": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+        "role": "leaf",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1810771199,
+        "id": "71e0b040ab7caffbf45d70a2eb97b86da61e26b86af8f3e5d8186cf6c695b019",
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert Assured ID Root G2",
+        "issuer": "DigiCert High Assurance EV Root CA",
+        "role": "intermediate",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1952035199,
+        "id": "d9ae5ed27c9c6485296c89a29d222f4ab2bc7eeca51ecc8d2d7a23fe9c1151da",
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert TLS RSA4096 Root G5",
+        "issuer": "DigiCert High Assurance EV Root CA",
+        "role": "intermediate",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha384WithRSAEncryption",
+        "not_after_unix": 1952035199,
+        "id": "b9d53f235c5fa8c92eb31dcfcadf4959b34a32af36aca1ea10f07d6551c398a5",
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+        "issuer": "DigiCert Assured ID Root G2",
+        "role": "intermediate",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 2102889599,
+        "id": "b2f24c4f1f9e3c778b72dfa9f521c67c64bb358a2981d3b197bf6c78173d804e",
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      },
+      {
+        "subject": "DigiCert Assured ID G2 TLS RSA4096 SHA256 2026 CA2",
+        "issuer": "DigiCert TLS RSA4096 Root G5",
+        "role": "intermediate",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 2260569599,
+        "id": "8b48ef8b851de0a44f44689c61a8f92a6310e059ff2dff5ca393526f96965597",
+        "rows": [
+          "tls:api.stripe.com-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "api.stripe.com",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}

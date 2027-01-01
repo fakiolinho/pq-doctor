@@ -1,0 +1,312 @@
+{
+  "schema_version": "1.16",
+  "tool": "pq-doctor",
+  "version": "0.65.4",
+  "generated_at_unix": 1798782972,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "pypi.org:443",
+  "hostname": "warship",
+  "machine_id": "dda8260b6d0fd2be0089fb0666322db8f955ddf7ff9cb8ee7b9282c192cebbb6",
+  "os": "macOS 27.3",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:pypi.org-443",
+      "layer": "tls pypi.org:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert RSA-2048 (classical); chain: 3 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "pypi.org:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server sent handshake_failure to a hello offering only PQ groups",
+        "tls12_key_exchange": "X25519",
+        "signature": "RSA_PSS_SHA256",
+        "cert": {
+          "subject": "pypi.org",
+          "issuer": "GlobalSign Atlas R46 DV TLS CA 2026 Q4",
+          "key_algorithm": "RSA",
+          "key_size": 2048,
+          "signature_algorithm": "sha256WithRSAEncryption",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "pypi.org",
+            "*.pypi.org",
+            "www.pypi.org",
+            "donate.pypi.org"
+          ],
+          "key_usage": [
+            "digitalSignature",
+            "keyEncipherment"
+          ],
+          "is_ca": false,
+          "ski": "3da867b3d31a218ea3c57cd1b90eb60e5d2d5a27",
+          "aki": "cfe5c7b954c05c7b1ea6bbdc9f625734d6d6ac8b",
+          "policies": [
+            "2.23.140.1.2.1",
+            "1.3.6.1.4.1.4146.10.1.3"
+          ],
+          "crl_urls": [
+            "http://crl.globalsign.com/ca/gsatlasr46dvtlsca2026q4.crl"
+          ],
+          "ocsp_urls": [
+            "http://ocsp.globalsign.com/ca/gsatlasr46dvtlsca2026q4"
+          ],
+          "ca_issuer_urls": [
+            "http://secure.globalsign.com/cacert/gsatlasr46dvtlsca2026q4.crt"
+          ],
+          "not_before_unix": 1797309537,
+          "not_after_unix": 1814499537,
+          "sha256": "a9c06ea4101124e0b466e04797dda074cf8111ff46824ecff0c293cb00b8445b",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "pypi.org",
+            "issuer": "GlobalSign Atlas R46 DV TLS CA 2026 Q4",
+            "key_algorithm": "RSA",
+            "key_size": 2048,
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "pypi.org",
+              "*.pypi.org",
+              "www.pypi.org",
+              "donate.pypi.org"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyEncipherment"
+            ],
+            "is_ca": false,
+            "ski": "3da867b3d31a218ea3c57cd1b90eb60e5d2d5a27",
+            "aki": "cfe5c7b954c05c7b1ea6bbdc9f625734d6d6ac8b",
+            "policies": [
+              "2.23.140.1.2.1",
+              "1.3.6.1.4.1.4146.10.1.3"
+            ],
+            "crl_urls": [
+              "http://crl.globalsign.com/ca/gsatlasr46dvtlsca2026q4.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.globalsign.com/ca/gsatlasr46dvtlsca2026q4"
+            ],
+            "ca_issuer_urls": [
+              "http://secure.globalsign.com/cacert/gsatlasr46dvtlsca2026q4.crt"
+            ],
+            "not_before_unix": 1797309537,
+            "not_after_unix": 1814499537,
+            "sha256": "a9c06ea4101124e0b466e04797dda074cf8111ff46824ecff0c293cb00b8445b",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "GlobalSign Atlas R46 DV TLS CA 2026 Q4",
+            "issuer": "GlobalSign Root R46",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha384WithRSAEncryption",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "cfe5c7b954c05c7b1ea6bbdc9f625734d6d6ac8b",
+            "aki": "035cab738187a8ccb0a6d594e2369649ff05992c",
+            "policies": [
+              "2.23.140.1.2.1",
+              "1.3.6.1.4.1.4146.10.1.3"
+            ],
+            "crl_urls": [
+              "http://crl.globalsign.com/rootr46.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp.globalsign.com/rootr46"
+            ],
+            "ca_issuer_urls": [
+              "http://secure.globalsign.com/cacert/rootr46.crt"
+            ],
+            "not_before_unix": 1784690825,
+            "not_after_unix": 1847793600,
+            "sha256": "ae6a9c50c942220c83920a316172ed64711e40ac5820f3861687c5c8a04d107e",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "GlobalSign Root R46",
+            "issuer": "GlobalSign",
+            "key_algorithm": "RSA",
+            "key_size": 4096,
+            "signature_algorithm": "sha384WithRSAEncryption",
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "035cab738187a8ccb0a6d594e2369649ff05992c",
+            "aki": "8ff04b7fa82e4524ae4d50fa639a8bdee2dd1bbc",
+            "policies": [
+              "2.5.29.32.0"
+            ],
+            "crl_urls": [
+              "http://crl.globalsign.com/root-r3.crl"
+            ],
+            "ocsp_urls": [
+              "http://ocsp2.globalsign.com/rootr3"
+            ],
+            "not_before_unix": 1574208000,
+            "not_after_unix": 1868486400,
+            "sha256": "a63c1398b5f8dd2d432fbe4c2c19142bea6d5d0221fae794718ae7597acca96d",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      },
+      "declared": true
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "RSA",
+        "algorithm": "RSA-2048",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:pypi.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA-4096",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:pypi.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "RSA_PSS_SHA256",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:pypi.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:pypi.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha384WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:pypi.org-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "pypi.org",
+        "issuer": "GlobalSign Atlas R46 DV TLS CA 2026 Q4",
+        "role": "leaf",
+        "key": "RSA-2048",
+        "family": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1814499537,
+        "id": "a9c06ea4101124e0b466e04797dda074cf8111ff46824ecff0c293cb00b8445b",
+        "rows": [
+          "tls:pypi.org-443"
+        ]
+      },
+      {
+        "subject": "GlobalSign Atlas R46 DV TLS CA 2026 Q4",
+        "issuer": "GlobalSign Root R46",
+        "role": "intermediate",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha384WithRSAEncryption",
+        "not_after_unix": 1847793600,
+        "id": "ae6a9c50c942220c83920a316172ed64711e40ac5820f3861687c5c8a04d107e",
+        "rows": [
+          "tls:pypi.org-443"
+        ]
+      },
+      {
+        "subject": "GlobalSign Root R46",
+        "issuer": "GlobalSign",
+        "role": "intermediate",
+        "key": "RSA-4096",
+        "family": "RSA",
+        "signature_algorithm": "sha384WithRSAEncryption",
+        "not_after_unix": 1868486400,
+        "id": "a63c1398b5f8dd2d432fbe4c2c19142bea6d5d0221fae794718ae7597acca96d",
+        "rows": [
+          "tls:pypi.org-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "pypi.org",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}
