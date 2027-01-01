@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -412,6 +413,154 @@ def main() -> int:
         json.dumps(gate_result, indent=2, sort_keys=True),
         "",
         f"Full-pass summary recorded failed rows on initial run: {', '.join(summary.get('failed_rows') or []) or 'none'}; all 126 rows are present in final merged evidence after repair runs, and the gates above are evaluated live from the refreshed overlay.",
+        "",
+    ]
+    # D2: source of each of the 23 checks on the 126 client rows.
+    import profile_fast as fast
+    client_rows = [str(r["key"]) for r in fast.selected_case_rows()]
+    lines += [
+        "",
+        "## D2 — Source of each of the 23 checks on the 126 client rows",
+        "",
+        "| Check | From this pass | From baseline evidence | Baseline date |",
+        "|---|---:|---:|---|",
+    ]
+    for cid in overlay.ALL_CHECKS:
+        pass_n = 0
+        baseline_dates = set()
+        for key in client_rows:
+            payload = ((cases.get(key) or {}).get("checks") or {}).get(cid) or {}
+            if isinstance(payload.get("cell_provenance"), dict):
+                pass_n += 1
+            else:
+                baseline_dates.add(baseline_date(latest_rows.get(key, {})))
+        lines.append(
+            f"| {cid} | {pass_n} | {len(client_rows) - pass_n} | "
+            f"{', '.join(sorted(baseline_dates)) or 'n/a'} |"
+        )
+
+    # D3: named findings table.
+    measurements = overlay.load_measurements()
+
+    def _captures(key: str, cid: str, limit: int = 2) -> str:
+        payload = (((cases.get(key) or {}).get("checks") or {}).get(cid) or {})
+        ev = [str(x) for x in (payload.get("evidence") or [])]
+        return "; ".join(ev[:limit]) if ev else "none"
+
+    findings: list[tuple[str, str, str, str]] = []
+    for key in client_rows:
+        c4 = (((cases.get(key) or {}).get("checks") or {}).get("C4") or {})
+        if c4.get("result") == "pass":
+            findings.append((
+                key, "C4 pass",
+                _captures(key, "C4"),
+                f"repeats={c4.get('repeats')}; highest_preference_classical_group={c4.get('highest_preference_classical_group')}; "
+                f"negotiated={json.dumps(c4.get('negotiated_by_peer'), sort_keys=True)}; hrr={c4.get('hrr')}",
+            ))
+        if c4.get("hrr") is True:
+            findings.append((
+                key, "C4 retry",
+                _captures(key, "C4"),
+                f"hrr=true; classical_key_shares={json.dumps(c4.get('classical_key_shares'))}; negotiated={json.dumps(c4.get('negotiated_by_peer'), sort_keys=True)}",
+            ))
+    bun = "bun/1.4/client/default/debian"
+    if bun in cases:
+        a5 = (((cases.get(bun) or {}).get("checks") or {}).get("A5") or {})
+        a1 = (((cases.get(bun) or {}).get("checks") or {}).get("A1") or {})
+        certverify = ""
+        for ev in (a5.get("evidence") or []):
+            evp = ROOT / str(ev)
+            if evp.is_file() and "server.log" in evp.name:
+                text = evp.read_text(encoding="utf-8", errors="replace")
+                m = re.search(r"<<<\s+TLS [^\n]*, Handshake \[length ([0-9a-fA-F]+)\], CertificateVerify", text)
+                if m:
+                    certverify = str(int(m.group(1), 16))
+                    break
+        measured_a5 = (measurements.get(bun) or {}).get("mtls_handshake") if isinstance(measurements.get(bun), dict) else {}
+        runs_a5 = (measured_a5 or {}).get("runs") or {}
+        repeats_a5 = {peer: [r.get("outcome") for r in vals] for peer, vals in runs_a5.items()} if isinstance(runs_a5, dict) else {}
+        if not certverify and isinstance(runs_a5, dict):
+            for vals in runs_a5.values():
+                for run_item in vals or []:
+                    lens = run_item.get("client_certificate_verify_bytes") if isinstance(run_item, dict) else None
+                    if lens:
+                        certverify = str(lens[0])
+                        break
+                if certverify:
+                    break
+        findings.append((
+            bun, "A5 pass / A1 fail",
+            f"{_captures(bun, 'A5', 1)}; {_captures(bun, 'A1', 1)}",
+            f"A5 repeats={a5.get('repeats')} peers={json.dumps(repeats_a5, sort_keys=True)} client CertificateVerify={certverify or 'not parsed'} bytes; "
+            f"A1={a1.get('result')} ({a1.get('reason') or 'no ML-DSA signature algorithm'}). Noted finding: signs with ML-DSA, does not verify it.",
+        ))
+    for key in client_rows:
+        if not key.startswith("go/1.27/"):
+            continue
+        a2 = (((cases.get(key) or {}).get("checks") or {}).get("A2") or {})
+        a3 = (((cases.get(key) or {}).get("checks") or {}).get("A3") or {})
+        findings.append((
+            key, "A2 / A3",
+            f"{_captures(key, 'A2', 1)}; {_captures(key, 'A3', 1)}",
+            f"A2={a2.get('result')} repeats={a2.get('repeats')}; A3={a3.get('result')} repeats={a3.get('repeats')}",
+        ))
+    lines += [
+        "",
+        "## D3 — Named findings",
+        "",
+        "| Row | Finding | Captures | Repeats / detail |",
+        "|---|---|---|---|",
+    ]
+    for row_key, finding, captures, detail in findings:
+        lines.append(f"| `{row_key}` | {finding} | {captures} | {detail} |")
+
+    # B6: K3 not_tested families and whether a harness option could omit the hybrid key share.
+    k3_families: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for key in client_rows:
+        k3 = (measurements.get(key) or {}).get("retry_handshake") or {}
+        if isinstance(k3, dict) and k3.get("result") == "not_tested":
+            k3_families.setdefault(key.split("/")[0], []).append((key, k3))
+    lines += [
+        "",
+        "## B6 — K3 not triggerable by client family (report only, not forced)",
+        "",
+        f"- Rows with K3 not_tested: **{sum(len(v) for v in k3_families.values())}** of 126.",
+        "",
+        "| Client family | Rows not_tested | Why (one line) | Harness option to omit hybrid key share? |",
+        "|---|---:|---|---|",
+    ]
+    for family, items in sorted(k3_families.items()):
+        reasons = sorted({str(k3.get("reason") or "") for _, k3 in items})
+        supported = []
+        shares = []
+        for _, k3 in items:
+            ev = k3.get("retry_evidence") if isinstance(k3.get("retry_evidence"), dict) else {}
+            if not supported:
+                supported = [str(x) for x in (ev.get("supported_groups") or [])]
+                shares = [str(x) for x in (ev.get("key_share_groups") or [])]
+        hybrid_offered = [g for g in supported if "MLKEM" in g.upper() or "KYBER" in g.upper()]
+        hybrid_share = [g for g in shares if "MLKEM" in g.upper() or "KYBER" in g.upper()]
+        if hybrid_offered and hybrid_share:
+            option = f"No current harness option; client offers {', '.join(hybrid_offered)} and already sends a key share for it."
+        elif hybrid_offered:
+            option = f"No current harness option; hybrid {', '.join(hybrid_offered)} offered without a hybrid key share, but no retryable ML-KEM hybrid candidate was configured."
+        else:
+            option = "No harness option applies; client offers no hybrid group in supported_groups (would need a client/library config change, not forced)."
+        why = "; ".join(reasons) or "retry cannot be triggered"
+        lines.append(f"| {family} | {len(items)} | {why} | {option} |")
+
+    # A4: checks.yaml diff for the three owner-defined checks.
+    diff = subprocess.run(
+        ["git", "diff", "ecda7fc25", "HEAD", "--", "index/profile/checks.yaml"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
+    ).stdout.strip()
+    lines += [
+        "",
+        "## A4 — checks.yaml definition diff (R1, A5, C4)",
+        "",
+        "```diff",
+        diff or "(no diff)",
+        "```",
         "",
     ]
     out_path = ROOT / "overnight-step8-report.md"

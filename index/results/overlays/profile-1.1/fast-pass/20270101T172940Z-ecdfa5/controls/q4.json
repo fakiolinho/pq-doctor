@@ -1,0 +1,57 @@
+{
+  "format": "postquantumindex-profile-controls/1",
+  "queue": "q4",
+  "run_at": "2027-01-01T17:33:11Z",
+  "passed": true,
+  "checks": {
+    "C4": {
+      "positive": {
+        "expected": "pass",
+        "result": "pass",
+        "passed": true,
+        "evidence": [
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4/C4-control-positive/openssl-run1.stdout.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4/C4-control-positive/openssl-run1.stderr.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4/C4-control-positive/openssl-run1.server.log"
+        ]
+      },
+      "negative": {
+        "expected": "fail",
+        "result": "fail",
+        "passed": true,
+        "evidence": [
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4/C4-control-negative/openssl-run1.stdout.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4/C4-control-negative/openssl-run1.stderr.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4/C4-control-negative/openssl-run1.server.log"
+        ]
+      },
+      "passed": true,
+      "note": "positive selects secp384r1; negative selects X25519 on the classical-only server"
+    },
+    "C6": {
+      "positive": {
+        "expected": "pass",
+        "result": "pass",
+        "passed": true,
+        "evidence": [
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4-node-pair/positive/openssl-run1.stdout.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4-node-pair/positive/openssl-run1.stderr.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4-node-pair/positive/openssl-run1.server.log"
+        ]
+      },
+      "negative": {
+        "expected": "could_not_test",
+        "result": "could_not_test",
+        "passed": true,
+        "evidence": [
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4-node-pair/negative/openssl-run1.stdout.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4-node-pair/negative/openssl-run1.stderr.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls/q4-node-pair/negative/openssl-run1.server.log"
+        ]
+      },
+      "passed": true,
+      "negative_reason": "certificate could not be verified: unable to verify the first certificate",
+      "note": "Node 22 with NODE_EXTRA_CA_CERTS must pass C6; without the CA anchor it must not pass"
+    }
+  }
+}

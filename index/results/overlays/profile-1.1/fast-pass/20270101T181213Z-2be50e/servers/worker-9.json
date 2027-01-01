@@ -1,0 +1,254 @@
+{
+  "worker": "9",
+  "network": "pq-worker-9",
+  "servers": [
+    {
+      "config_hash": "32181820d75fb74d78c8a8bb",
+      "name": "pq-worker9-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "cert_name": "server.crt",
+        "key_name": "server.key",
+        "ca_name": "ca.crt",
+        "mode": "mtls",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "dart/3.12/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-d073836fb2ae40c9"
+        },
+        {
+          "cell": "dart/3.12/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-aaf5df91f350403b"
+        },
+        {
+          "cell": "dart/3.12/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-8c885f4c55f644e5"
+        },
+        {
+          "cell": "ruby/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-3a76cc58b3b744e2"
+        },
+        {
+          "cell": "ruby/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-74fa78c49c614d8b"
+        },
+        {
+          "cell": "ruby/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-9a91f90a57864a32"
+        },
+        {
+          "cell": "openssl/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-d8e098a31b954547"
+        },
+        {
+          "cell": "openssl/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-492977ec7d0a4449"
+        },
+        {
+          "cell": "openssl/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-a152fe8669dc49d5"
+        },
+        {
+          "cell": "deno/2.6/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-f62ab7fca2824113"
+        },
+        {
+          "cell": "deno/2.6/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-a6686ae744234862"
+        },
+        {
+          "cell": "deno/2.6/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-d3e554df244447ca"
+        },
+        {
+          "cell": "go/1.25/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-1cf09b44b01349bf"
+        },
+        {
+          "cell": "go/1.25/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-a641ca2641094154"
+        },
+        {
+          "cell": "go/1.25/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-c90075e364b742b0"
+        }
+      ],
+      "started_at": "2027-01-01T18:14:19Z"
+    },
+    {
+      "config_hash": "4bcdd310c7effd2a6e97247a",
+      "name": "pq-worker9-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": true,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "dart/3.12/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-efa3ea47826647e9"
+        },
+        {
+          "cell": "dart/3.12/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-68b61a2eeb914fc4"
+        },
+        {
+          "cell": "dart/3.12/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-f076c6ea44cd4ab9"
+        },
+        {
+          "cell": "dart/3.12/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-10446914498b4774"
+        },
+        {
+          "cell": "ruby/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-74fc435e8246456b"
+        },
+        {
+          "cell": "ruby/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-c2daa5ab656e4861"
+        },
+        {
+          "cell": "ruby/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-948373511a124449"
+        },
+        {
+          "cell": "ruby/3.1/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-10f8166babb6447a"
+        },
+        {
+          "cell": "openssl/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-0b68f8dd92564a88"
+        },
+        {
+          "cell": "openssl/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-731b7483e77445e8"
+        },
+        {
+          "cell": "openssl/3.1/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-2977a0d3a61a4679"
+        },
+        {
+          "cell": "openssl/3.1/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-59d2456cedce4ecf"
+        },
+        {
+          "cell": "deno/2.6/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-e975ff79007d4b5e"
+        },
+        {
+          "cell": "deno/2.6/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-a0233dc1adc74a29"
+        },
+        {
+          "cell": "deno/2.6/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-e98394602cb7413b"
+        },
+        {
+          "cell": "deno/2.6/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-88d0e246c8344fd7"
+        },
+        {
+          "cell": "go/1.25/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-e92c8056916e4b54"
+        },
+        {
+          "cell": "go/1.25/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-1d8cca9e56b84246"
+        },
+        {
+          "cell": "go/1.25/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-bbde5e9972c34ef3"
+        },
+        {
+          "cell": "go/1.25/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-76acc2983ef849a6"
+        }
+      ],
+      "started_at": "2027-01-01T18:13:35Z"
+    }
+  ]
+}

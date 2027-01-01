@@ -1,0 +1,212 @@
+{
+  "worker": "7",
+  "network": "pq-worker-7",
+  "servers": [
+    {
+      "config_hash": "32181820d75fb74d78c8a8bb",
+      "name": "pq-worker7-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "cert_name": "server.crt",
+        "key_name": "server.key",
+        "ca_name": "ca.crt",
+        "mode": "mtls",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "java/17/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-632e776c036d4682"
+        },
+        {
+          "cell": "java/17/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-22b513fcf18b4a38"
+        },
+        {
+          "cell": "java/17/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-c5e826d3650245c8"
+        },
+        {
+          "cell": "elixir/1.17/client/default/debian-slim",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-3a0cd517f4374dae"
+        },
+        {
+          "cell": "elixir/1.17/client/default/debian-slim",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-47b75d05c4e34022"
+        },
+        {
+          "cell": "elixir/1.17/client/default/debian-slim",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-4ef1c9ff67e94c93"
+        },
+        {
+          "cell": "deno/2.5/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-d90caf3a3f8c40c1"
+        },
+        {
+          "cell": "deno/2.5/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-5b2e5069eb5844a4"
+        },
+        {
+          "cell": "deno/2.5/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-2c238ee58ef845c8"
+        },
+        {
+          "cell": "go/1.24/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-022f5c0cf30448d9"
+        },
+        {
+          "cell": "go/1.24/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-61577aa02eca45e3"
+        },
+        {
+          "cell": "go/1.24/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-3cf0985cc41e4b25"
+        }
+      ],
+      "started_at": "2027-01-01T18:14:31Z"
+    },
+    {
+      "config_hash": "4bcdd310c7effd2a6e97247a",
+      "name": "pq-worker7-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": true,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "java/17/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-278ae21da7b847b8"
+        },
+        {
+          "cell": "java/17/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-b513bb71dcb5437e"
+        },
+        {
+          "cell": "java/17/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-11d2f774bc03479d"
+        },
+        {
+          "cell": "java/17/client/default/temurin-jdk",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-bc33ddf5f481428b"
+        },
+        {
+          "cell": "elixir/1.17/client/default/debian-slim",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-87204b8be7bd4bbf"
+        },
+        {
+          "cell": "elixir/1.17/client/default/debian-slim",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-6cff10290ebb4d69"
+        },
+        {
+          "cell": "elixir/1.17/client/default/debian-slim",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-ec178bc706094283"
+        },
+        {
+          "cell": "elixir/1.17/client/default/debian-slim",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-98a3c833d1894c11"
+        },
+        {
+          "cell": "deno/2.5/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-224a4728c2fe4963"
+        },
+        {
+          "cell": "deno/2.5/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-62fcdfafbc864b7e"
+        },
+        {
+          "cell": "deno/2.5/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-2c49d6925b574e04"
+        },
+        {
+          "cell": "deno/2.5/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-e29757b012b34b29"
+        },
+        {
+          "cell": "go/1.24/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-835a8e7ca38e4493"
+        },
+        {
+          "cell": "go/1.24/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-c130ccfef1ed48c3"
+        },
+        {
+          "cell": "go/1.24/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-4593ab8bd54d42b5"
+        },
+        {
+          "cell": "go/1.24/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-0ebcc482fa59427e"
+        }
+      ],
+      "started_at": "2027-01-01T18:13:41Z"
+    }
+  ]
+}
