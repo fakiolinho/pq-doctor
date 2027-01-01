@@ -135,3 +135,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:51:20Z **Q5** product `nginx`: no-cert run generated no certificate (15/22 products).
 - 2027-01-01T05:52:59Z **Q5** product `openssl`: no-cert run generated no certificate (16/22 products).
 - 2027-01-01T05:53:31Z **Q5** product `postgresql`: no-cert run generated no certificate (17/22 products).
+- 2027-01-01T05:53:59Z **Q5** product `rabbitmq`: no-cert run generated no certificate (18/22 products).
