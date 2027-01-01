@@ -103,6 +103,8 @@ def main() -> int:
         errors.append("deploy_bundle.sh must fail when the selected hash is not exactly one 64-character hash")
     if deploy_remote.index("deploy_bundle.sh") > deploy_remote.index("mkdir -p \"$BACKUP\""):
         errors.append("deploy_remote.sh must verify the bundle before creating the backup folder")
+    if "DEPLOY_SCRIPT_DIR must match /tmp/pq-lab-deploy.*" not in deploy_remote:
+        errors.append("deploy_remote.sh must refuse DEPLOY_SCRIPT_DIR outside /tmp/pq-lab-deploy.*")
     runbook = (ROOT / "lab/RUNBOOK.md").read_text(encoding="utf-8")
     for needle, why in [
         ("lab/<topic>", "document the lab/<topic> branch pattern"),
