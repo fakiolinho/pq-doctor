@@ -17,3 +17,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T02:06:45Z **Q2** product `bun`: 3/3 rows measured (5/126 rows in queue).
 - 2027-01-01T02:06:49Z **Q2** product `curl`: 12/12 rows measured (17/126 rows in queue).
 - 2027-01-01T02:06:52Z **Q2** product `dart`: 3/3 rows measured (20/126 rows in queue).
+- 2027-01-01T02:09:25Z **Q2** product `deno`: 7/7 rows measured (27/126 rows in queue).
