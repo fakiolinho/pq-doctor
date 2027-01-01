@@ -1,0 +1,27 @@
+attempt_id=a-81c0e79b4c6b44fb proxy_accept client=192.168.0.4:60162 upstream=192.168.0.3:8443 upstream_local=192.168.0.2:42702 client_hello_random=d0a8728037be03b245cc962697aabdbe2cdfc51b544275ec44cf87b4a1fc06b5
+attempt_id=a-81c0e79b4c6b44fb proxy_close
+attempt_id=a-81c0e79b4c6b44fb raw_server_log_begin
+<<< TLS 1.0, RecordHeader [length 0005]
+    16 03 01 00 ef
+<<< TLS 1.3, Handshake [length 00ef], ClientHello
+    01 00 00 eb 03 03 d0 a8 72 80 37 be 03 b2 45 cc
+    96 26 97 aa bd be 2c df c5 1b 54 42 75 ec 44 cf
+    87 b4 a1 fc 06 b5 20 19 e4 5c 20 ab 7d e9 cd 7f
+    c5 16 36 47 a3 84 55 a7 59 5b 6c 03 9d 11 6b 46
+    87 b3 4e 43 8e 0e fc 00 22 13 03 13 01 13 02 cc
+    a9 cc a8 c0 2b c0 2f c0 2c c0 30 c0 09 c0 13 c0
+    0a c0 14 00 9c 00 9d 00 2f 00 35 01 00 00 80 00
+    00 00 0c 00 0a 00 00 07 73 75 62 6a 65 63 74 00
+    17 00 00 ff 01 00 01 00 00 0a 00 08 00 06 00 1d
+    00 17 00 18 00 0b 00 02 01 00 00 23 00 00 00 0d
+    00 14 00 12 04 03 08 04 04 01 05 03 08 05 05 01
+    08 06 06 01 02 01 00 33 00 26 00 24 00 1d 00 20
+    cf 8c f6 b7 17 6d 33 03 9b e1 a8 bb f9 ee 5e 33
+    2b 98 bd 35 92 b6 a7 25 9e 94 06 b0 b1 31 63 55
+    00 2d 00 02 01 01 00 2b 00 05 04 03 04 03 03
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+28AD078CFFFF0000:error:0A000065:SSL routines:final_key_share:no suitable key share:ssl/statem/extensions.c:1411:
+attempt_id=a-81c0e79b4c6b44fb raw_server_log_end
