@@ -1,0 +1,18 @@
+/usr/local/lib/ruby/4.0.0/openssl/buffering.rb:213:in 'OpenSSL::SSL::SSLSocket#sysread_nonblock': SSL_read: tlsv13 alert certificate required (SSL alert number 116) (OpenSSL::SSL::SSLError)
+OpenSSL error queue reported 1 errors:
+error:0A00045C:SSL routines:ssl3_read_bytes:tlsv13 alert certificate required (SSL alert number 116)
+	from /usr/local/lib/ruby/4.0.0/openssl/buffering.rb:213:in 'OpenSSL::Buffering#read_nonblock'
+	from /usr/local/lib/ruby/4.0.0/net/protocol.rb:222:in 'Net::BufferedIO#rbuf_fill'
+	from /usr/local/lib/ruby/4.0.0/net/protocol.rb:203:in 'Net::BufferedIO#readuntil'
+	from /usr/local/lib/ruby/4.0.0/net/protocol.rb:213:in 'Net::BufferedIO#readline'
+	from /usr/local/lib/ruby/4.0.0/net/http/response.rb:159:in 'Net::HTTPResponse.read_status_line'
+	from /usr/local/lib/ruby/4.0.0/net/http/response.rb:147:in 'Net::HTTPResponse.read_new'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2448:in 'block in Net::HTTP#transport_request'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2439:in 'Kernel#catch'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2439:in 'Net::HTTP#transport_request'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2410:in 'Net::HTTP#request'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2403:in 'block in Net::HTTP#request'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:1630:in 'Net::HTTP#start'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2401:in 'Net::HTTP#request'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2016:in 'Net::HTTP#get'
+	from /harness/clients/ruby/request.rb:14:in '<main>'
