@@ -9,7 +9,7 @@ on:
     paths: ["lab/**"]
     tags: ["lab-v*"]
   pull_request:
-    paths: ["lab/**"]
+    paths: ["lab/**", ".github/workflows/lab.yml", ".github/PULL_REQUEST_TEMPLATE/lab.md"]
   workflow_dispatch:
 
 permissions:
@@ -53,6 +53,41 @@ jobs:
             fi
           fi
 
+  pr-policy:
+    name: Lab PR policy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require lab/<topic> branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$HEAD_REF" in
+            lab/*) echo "Lab pull request branch: $HEAD_REF" ;;
+            *)
+              echo "::error::Lab pull requests must come from a branch named lab/<topic>; got '$HEAD_REF'"
+              exit 1
+              ;;
+          esac
+
+  pr-only-gate:
+    name: Lab PR-only gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require lab/ changes to arrive through a merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: python3 lab/scripts/check_lab_pr_gate.py
+
   test:
     name: Lab tests (Debian 13, OpenSSL 3.5)
     runs-on: ubuntu-latest
@@ -81,6 +116,17 @@ jobs:
         run: OPENSSL_BIN=/usr/bin/openssl lab/testca/dev-ca.sh
       - name: Generated-file test
         run: PQ_LAB_BIN=target/debug/pq-lab bash lab/scripts/check_generated.sh
+      - name: OpenAPI and Postman regenerated and unchanged
+        run: |
+          set -euo pipefail
+          target/debug/pq-lab openapi > /tmp/openapi.json
+          diff -u lab/openapi.json /tmp/openapi.json
+          python3 lab/scripts/openapi_to_postman.py lab/openapi.json > /tmp/postman.json
+          diff -u lab/postman.json /tmp/postman.json
+      - name: No-leak check (public examples and specs)
+        run: python3 lab/scripts/check_no_leaks.py
+      - name: Tag namespace guard
+        run: python3 lab/scripts/check_tag_guards.py
       - name: Contract test (every documented path vs OpenAPI 3.1)
         run: |
           python3 -m venv .venv
@@ -100,10 +146,44 @@ jobs:
         run: |
           OPENSSL_BIN=/usr/bin/openssl python3 lab/scripts/test_roots.py \
             --binary target/debug/pq-lab --config lab/.dev/config.toml
-      - name: Name-constraint rejection and deployment hygiene
+      - name: Name-constraint rejection
+        run: OPENSSL_BIN=/usr/bin/openssl bash lab/scripts/nameconstraints_test.sh
+      - name: Deployment and review-cycle hygiene
+        run: python3 lab/scripts/check_deploy_hygiene.py
+
+  review-diff:
+    name: Lab behaviour diff (review artifact)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - name: Install Debian 13 OpenSSL 3.5, Rust, Go and Java
         run: |
-          OPENSSL_BIN=/usr/bin/openssl bash lab/scripts/nameconstraints_test.sh
-          python3 lab/scripts/check_deploy_hygiene.py
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev git curl ca-certificates \
+            python3 python3-yaml golang-go default-jdk-headless
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Run behaviour diff against main
+        env:
+          OPENSSL_BIN: /usr/bin/openssl
+          REVIEW_DIFF_OUT: ${{ github.workspace }}/lab-review-diff
+        run: bash lab/scripts/review_diff.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: lab-review-diff
+          path: |
+            lab-review-diff/review-diff.md
+            lab-review-diff/review-diff.json
+          if-no-files-found: error
 
   release:
     name: Release build (Linux x86_64, Debian 13)
@@ -129,11 +209,12 @@ jobs:
           PQ_LAB_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           PQ_LAB_COMMIT: ${{ github.sha }}
         run: |
-          cargo build --release -p pq-lab --locked
+          cargo build --release -p pq-doctor -p pq-lab --locked
           mkdir -p dist
           cp target/release/pq-lab dist/pq-lab-linux-x86_64
-          strip dist/pq-lab-linux-x86_64 || true
-          (cd dist && sha256sum pq-lab-linux-x86_64 > SHA256SUMS)
+          cp target/release/pq-doctor dist/pq-doctor-linux-x86_64
+          strip dist/pq-lab-linux-x86_64 dist/pq-doctor-linux-x86_64 || true
+          (cd dist && sha256sum pq-lab-linux-x86_64 pq-doctor-linux-x86_64 > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             printf '%s\n' "$GITHUB_REF_NAME" > dist/TAG
@@ -216,11 +297,12 @@ jobs:
 
   deploy:
     name: Deploy main to live (lab-production)
-    needs: [release]
+    needs: [release, pr-only-gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     environment:
       name: lab-production
       url: https://lab.postquantumindex.org
@@ -234,6 +316,28 @@ jobs:
         with:
           name: pq-lab-linux-x86_64
           path: dist
+      - name: Fetch reviewed behaviour-diff artifact
+        id: reviewed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pulls="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls")"
+          HEAD_SHA="$(python3 -c 'import json,sys; ps=json.load(sys.stdin); m=[p for p in ps if p.get("merged_at")]; assert m, "no merged pull request for this merge commit"; print(m[0]["head"]["sha"])' <<<"$pulls")"
+          PR_NUM="$(python3 -c 'import json,sys; ps=json.load(sys.stdin); m=[p for p in ps if p.get("merged_at")]; assert m, "no merged pull request for this merge commit"; print(m[0]["number"])' <<<"$pulls")"
+          RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lab.yml/runs?event=pull_request&per_page=100" --jq "[.workflow_runs[] | select(.conclusion==\"success\") | select((.pull_requests // []) | any(.number == $PR_NUM))] | sort_by(.created_at) | reverse | .[0].id // empty")"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lab.yml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=50" --jq '[.workflow_runs[] | select(.conclusion=="success")] | sort_by(.created_at) | reverse | .[0].id // empty')"
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::no successful Lab pull_request run found for PR #$PR_NUM; reviewed behaviour-diff artifact is required"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/reviewed-diff"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name lab-review-diff --dir "$RUNNER_TEMP/reviewed-diff"
+          test -f "$RUNNER_TEMP/reviewed-diff/review-diff.json"
+          echo "reviewed_diff=$RUNNER_TEMP/reviewed-diff/review-diff.json" >> "$GITHUB_OUTPUT"
+          echo "reviewed behaviour diff: PR #$PR_NUM run $RUN_ID"
       - name: Configure SSH deploy identity
         env:
           PQ_LAB_SSH_KEY: ${{ secrets.PQ_LAB_SSH_KEY }}
@@ -286,8 +390,10 @@ jobs:
           set -euo pipefail
           COMMIT="${COMMIT:?missing commit}"
           STAGE="$(mktemp -d /tmp/pq-lab-stage.XXXXXX)"
-          BACKUP="$(mktemp -d /var/lib/pq-lab/deploy-backup.XXXXXX)"
-          cleanup() { rm -rf "$STAGE" "$BACKUP" /tmp/pq-lab-bundle.tgz; }
+          BACKUP="/var/lib/pq-lab/deploy-backup"
+          rm -rf "$BACKUP"
+          mkdir -p "$BACKUP"
+          cleanup() { rm -rf "$STAGE" /tmp/pq-lab-bundle.tgz; }
           trap cleanup EXIT
           tar -xzf /tmp/pq-lab-bundle.tgz -C "$STAGE" --no-same-owner --no-same-permissions
           (cd "$STAGE" && sha256sum -c SHA256SUMS)
@@ -301,6 +407,7 @@ jobs:
             rm -rf /etc/pq-lab/roots
             cp -a "$BACKUP/roots" /etc/pq-lab/roots
             systemctl restart pq-lab.service || true
+            rm -rf "$BACKUP"
           }
           bits="$(openssl x509 -in /etc/pq-lab/public/fullchain.pem -noout -text | awk '/Public-Key:/ {gsub(/[()]/,"",$2); print $2; exit}')"
           if [ "${bits:-0}" -lt 384 ]; then
@@ -330,8 +437,41 @@ jobs:
             rollback
             exit 1
           fi
-          echo "deployed main $COMMIT; /readyz ready and /version commit matches"
+          echo "deployed main $COMMIT; /readyz ready and /version commit matches; backup kept for live verification"
           REMOTE
+      - name: Verify live hosts against reviewed behaviour diff
+        env:
+          PQ_LAB_HOST: ${{ vars.PQ_LAB_HOST || '46.62.168.183' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/live-diff"
+          if ! docker run --rm --network host \
+              -v "$PWD:/src" -w /src \
+              -v "$RUNNER_TEMP/reviewed-diff:/reviewed:ro" \
+              -v "$RUNNER_TEMP/live-diff:/out" \
+              -v "$PWD/dist:/dist:ro" \
+              debian:13 sh -c '
+                set -euo pipefail
+                export DEBIAN_FRONTEND=noninteractive
+                apt-get update -qq >/dev/null
+                apt-get install -y -qq --no-install-recommends \
+                  openssl ca-certificates curl python3 golang-go default-jdk-headless >/dev/null
+                export OPENSSL_BIN=/usr/bin/openssl
+                export PQ_DOCTOR_BIN=/dist/pq-doctor-linux-x86_64
+                bash lab/scripts/review_diff.sh --live \
+                  --expected /reviewed/review-diff.json --out /out
+              '; then
+            echo "::error::live behaviour diff differs from the reviewed branch; rolling back"
+            ssh "root@${PQ_LAB_HOST}" 'set -euo pipefail; B=/var/lib/pq-lab/deploy-backup; test -f "$B/pq-lab"; install -m 0755 -o root -g root "$B/pq-lab" /usr/local/bin/pq-lab; install -m 0644 -o root -g root "$B/hostnames.json" /etc/pq-lab/hostnames.json; rm -rf /etc/pq-lab/roots; cp -a "$B/roots" /etc/pq-lab/roots; systemctl restart pq-lab.service || true; rm -rf "$B"'
+            exit 1
+          fi
+          ssh "root@${PQ_LAB_HOST}" 'rm -rf /var/lib/pq-lab/deploy-backup'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: lab-live-diff
+          path: "${{ runner.temp }}/live-diff/live-diff.*"
+          if-no-files-found: ignore
       - name: Restore Hetzner firewall
         if: always()
         env:

@@ -82,23 +82,86 @@ and intermediate has a critical nameConstraints extension permitting only
 `.lab.postquantumindex.org` (production CA). The owner's machine's dev CA
 created by `lab/testca/dev-ca.sh` is separate and is never the production CA.
 
-## 5. Deploying updates
+## 5. Pull request review cycle and deploying updates
 
-Every push to `main` that touches `lab/` runs the `Lab` workflow: guard,
-Debian 13 tests, release build, then the `deploy` job. The deploy job runs
-over SSH through the GitHub `lab-production` environment using the existing
-repository secrets `PQ_LAB_SSH_KEY`, `PQ_LAB_KNOWN_HOSTS` and
+No change under `lab/` reaches `main`, and so production, without a pull
+request review. Open lab pull requests from a branch named `lab/<topic>`
+(for example `lab/p384-cert` or `lab/review-cycle`) and use the lab pull
+request template (`.github/PULL_REQUEST_TEMPLATE/lab.md`). Add
+`?template=lab.md` to the pull request URL when opening it. The owner merges
+lab pull requests; agents never merge them and never push `lab/` changes
+directly to `main`.
+
+### Required checks on every lab pull request
+
+All of these must pass before merge:
+
+- `cargo build -p pq-doctor -p pq-lab --locked`, `cargo test -p pq-lab --locked`,
+  `cargo test -p pq-doctor --lib --locked`, `cargo clippy -p pq-lab
+  --all-targets --locked -- -D warnings` and `cargo fmt --all --check`
+- `lab/scripts/contract_test.py` against the local build
+- `lab/scripts/hygiene_test.py`, `lab/scripts/check_no_leaks.py`,
+  `lab/scripts/check_deploy_hygiene.py`, `lab/scripts/check_generated.sh` and
+  `lab/scripts/check_tag_guards.py`
+- `lab/scripts/nameconstraints_test.sh`
+- OpenAPI and Postman regenerated and unchanged
+- the `Lab behaviour diff (review artifact)` job: `lab/scripts/review_diff.sh`
+  builds the branch and current `main`, starts both on different local ports,
+  runs the `capture_clients.sh` client set (OpenSSL, pq-doctor, Go, Java)
+  against every hostname, and uploads `review-diff.md` / `review-diff.json` as
+  the `lab-review-diff` artifact. Paste the table into the pull request
+  template. Every `different` row needs one line of explanation in the change
+  note, or the pull request is not ready.
+
+The `pr-policy` job checks that the pull request branch starts with `lab/`.
+On `push` to `main`, the `Lab PR-only gate` job refuses any pushed `lab/`
+change that is not the merge of a pull request; the `deploy` job does not run
+when that gate fails.
+
+### Owner branch protection settings
+
+This repository does not change branch protection or repository settings.
+Set these in GitHub for `main`:
+
+- Require a pull request before merging; require at least 0 approvals if the
+  owner merges their own lab pull requests (or 1 if a second reviewer is
+  available); dismiss stale approvals when new commits are pushed.
+- Require status checks to pass before merging and require branches to be up
+  to date before merging. Required checks:
+  - `Tag guard and generated files`
+  - `Lab PR policy`
+  - `Lab tests (Debian 13, OpenSSL 3.5)`
+  - `Lab behaviour diff (review artifact)`
+- Do not allow bypassing the above settings; do not allow direct pushes or
+  force pushes to `main`.
+- Optional: restrict allowed merge methods to merge commits, so the PR-only
+  gate can also verify a merge commit; the gate uses the GitHub API to accept
+  a merged pull request commit as well.
+
+The behavior table is an artifact, not a posted result; nothing is posted.
+
+### Deploying on merge
+
+Every merged lab pull request that touches `lab/` runs the `Lab` workflow:
+guard, PR-only gate, Debian 13 tests, release build, then the `deploy` job.
+The deploy job runs over SSH through the GitHub `lab-production` environment
+using the repository secrets `PQ_LAB_SSH_KEY`, `PQ_LAB_KNOWN_HOSTS` and
 `HCLOUD_TOKEN`. It temporarily adds the runner IPv4 to the Hetzner SSH
 firewall, reissues the public certificate on P-384 when the live leaf key is
 smaller than 384 bits, installs the staged bundle with
-`lab/deploy/provision.sh`, verifies `/readyz` and the `/version` commit,
-restores the firewall even on failure, and rolls back the previous binary,
-hostnames and roots if provisioning or verification fails.
+`lab/deploy/provision.sh`, verifies `/readyz` and the `/version` commit, and
+keeps the previous binary, hostnames and roots as a backup.
+
+After install, the deploy job runs the same one-worker client set against the
+live hostnames at most two requests per second (`lab/scripts/review_diff.sh
+--live`), compares it with the reviewed branch column from the pull request's
+`lab-review-diff` artifact, and rolls back to the previous release and fails
+if any row differs. It restores the firewall even on failure.
 
 The deploy job uses the release artifact built in the same workflow run, so
-the live `/version` commit always matches the pushed `main` commit. The
+the live `/version` commit always matches the merged `main` commit. The
 workflow takes roughly the CI build/test time (a few minutes), then the live
-service switches within seconds after verification.
+service switches within seconds after live verification.
 
 ### Owner setup once
 

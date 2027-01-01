@@ -26,6 +26,7 @@ MUST_NOT_EXIST = [
 
 MUST_EXIST = [
     ".github/workflows/lab.yml",
+    ".github/PULL_REQUEST_TEMPLATE/lab.md",
     "lab/deploy/ci_hcloud_firewall.py",
     "lab/deploy/issue-public-cert.sh",
     "lab/deploy/provision.sh",
@@ -34,6 +35,9 @@ MUST_EXIST = [
     "lab/deploy/pq-lab-updater.service",
     "lab/deploy/pq-lab-updater.timer",
     "lab/deploy/setup-updater.sh",
+    "lab/scripts/check_lab_pr_gate.py",
+    "lab/scripts/review_diff.sh",
+    "lab/scripts/review_diff_table.py",
 ]
 
 
@@ -50,7 +54,19 @@ def main() -> int:
     for needle, why in [
         ("branches: [main]", "Lab workflow must run on pushes to main"),
         ("deploy:", "Lab workflow must have a deploy job"),
-        ("needs: [release]", "deploy must wait for the release build"),
+        ("needs: [release, pr-only-gate]", "deploy must wait for the release build and PR-only gate"),
+        ("pr-only-gate:", "Lab workflow must have a PR-only gate on main"),
+        ("check_lab_pr_gate.py", "main pushes touching lab/ must use the PR-only gate"),
+        ("review_diff.sh", "pull requests must run the behaviour diff"),
+        ("lab-review-diff", "behaviour diff table must be uploaded as a CI artifact"),
+        ("Verify live hosts against reviewed behaviour diff", "deploy must verify live hosts against the reviewed diff"),
+        ("review_diff.sh --live", "deploy must run the reviewed client set against live hosts"),
+        ("check_no_leaks.py", "tests must run check_no_leaks.py"),
+        ("check_tag_guards.py", "tests must run check_tag_guards.py"),
+        ("nameconstraints_test.sh", "tests must run nameconstraints_test.sh"),
+        ("contract_test.py", "tests must run contract_test.py"),
+        ("hygiene_test.py", "tests must run hygiene_test.py"),
+        ("check_generated.sh", "tests must run check_generated.sh"),
         ("github.event_name == 'push' && github.ref == 'refs/heads/main'", "deploy must run on main pushes only"),
         ("PQ_LAB_SSH_KEY", "deploy SSH key secret is required"),
         ("PQ_LAB_KNOWN_HOSTS", "deploy known-hosts secret is required"),
@@ -68,6 +84,8 @@ def main() -> int:
             errors.append(f"lab.yml: missing {why} ({needle})")
     if "if: always()" not in workflow:
         errors.append("lab.yml: firewall restore must run even on failure")
+    if "lab/<topic>" not in (ROOT / "lab/RUNBOOK.md").read_text(encoding="utf-8"):
+        errors.append("lab/RUNBOOK.md must document the lab/<topic> branch pattern")
 
     cert = (ROOT / "lab/deploy/issue-public-cert.sh").read_text(encoding="utf-8")
     if "--key-type ecdsa" not in cert or "--elliptic-curve secp384r1" not in cert:
