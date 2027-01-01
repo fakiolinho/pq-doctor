@@ -193,3 +193,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T09:50:27Z **RERUN** product `dotnet`: 3/3 rows rerun (1 already current) (22/126 rows in rerun queue).
 - 2027-01-01T09:51:50Z **RERUN** product `elixir`: 2/2 rows rerun (3 already current) (27/126 rows in rerun queue).
 - 2027-01-01T09:54:01Z **RERUN** product `erlang`: 2/2 rows rerun (2 already current) (31/126 rows in rerun queue).
+- 2027-01-01T10:20:14Z **RERUN** product `go`: 10/10 rows rerun (41/126 rows in rerun queue).

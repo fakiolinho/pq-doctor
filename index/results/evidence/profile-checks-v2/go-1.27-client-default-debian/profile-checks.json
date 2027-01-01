@@ -1,14 +1,14 @@
 {
   "profile_checks_version": "v2",
   "case_key": "go/1.27/client/default/debian",
-  "measured_at": "2027-01-01T03:12:08Z",
+  "measured_at": "2027-01-01T10:20:14Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
-    "result": "fail",
+    "result": "pass",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run1.stderr.txt",
@@ -63,15 +63,17 @@
       "openssl": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -112,26 +114,37 @@
                 "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
             "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_128_GCM_SHA256",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -172,26 +185,37 @@
                 "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
             "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_128_GCM_SHA256",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -232,11 +256,20 @@
                 "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
             "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_128_GCM_SHA256",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace"
@@ -246,6 +279,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/go-run1.stdout.txt",
@@ -260,6 +295,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/go-run2.stdout.txt",
@@ -274,6 +311,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/go-run3.stdout.txt",
@@ -287,14 +326,15 @@
         }
       ]
     },
+    "evidence_commit": "5d6f7d80",
     "pq_only_offer": false
   },
   "retry_handshake": {
-    "result": "fail",
+    "result": "pass",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run1.stderr.txt",
@@ -349,15 +389,17 @@
       "openssl": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "SecP256r1MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -396,15 +438,68 @@
                 ],
                 "alpn": [],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "0xc02b",
+                  "0xc02f",
+                  "0xc02c",
+                  "0xc030",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xc009",
+                  "0xc013",
+                  "0xc00a",
+                  "0xc014",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "SecP256r1MLKEM768",
+                  "SecP384r1MLKEM1024",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "X25519",
+                  "SecP256r1"
+                ],
+                "key_share_groups": [
+                  "SecP256r1MLKEM768"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "SecP256r1MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "SecP256r1MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "SecP256r1MLKEM768",
+            "cipher_suite": "TLS_AES_128_GCM_SHA256",
+            "supported_version": "TLS 1.3"
           },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups SecP256r1MLKEM768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
           "retry_evidence": {
             "supported_groups": [
@@ -420,21 +515,24 @@
               "X25519MLKEM768",
               "SecP384r1"
             ],
-            "hello_retry_request": false,
-            "selected_group": ""
+            "hello_retry_request": true,
+            "selected_group": "SecP256r1MLKEM768",
+            "expected_group": "SecP256r1MLKEM768"
           }
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "SecP256r1MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -473,15 +571,68 @@
                 ],
                 "alpn": [],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "0xc02b",
+                  "0xc02f",
+                  "0xc02c",
+                  "0xc030",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xc009",
+                  "0xc013",
+                  "0xc00a",
+                  "0xc014",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "SecP256r1MLKEM768",
+                  "SecP384r1MLKEM1024",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "X25519",
+                  "SecP256r1"
+                ],
+                "key_share_groups": [
+                  "SecP256r1MLKEM768"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "SecP256r1MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "SecP256r1MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "SecP256r1MLKEM768",
+            "cipher_suite": "TLS_AES_128_GCM_SHA256",
+            "supported_version": "TLS 1.3"
           },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups SecP256r1MLKEM768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
           "retry_evidence": {
             "supported_groups": [
@@ -497,21 +648,24 @@
               "X25519MLKEM768",
               "SecP384r1"
             ],
-            "hello_retry_request": false,
-            "selected_group": ""
+            "hello_retry_request": true,
+            "selected_group": "SecP256r1MLKEM768",
+            "expected_group": "SecP256r1MLKEM768"
           }
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "SecP256r1MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -550,15 +704,68 @@
                 ],
                 "alpn": [],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "0xc02b",
+                  "0xc02f",
+                  "0xc02c",
+                  "0xc030",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xc009",
+                  "0xc013",
+                  "0xc00a",
+                  "0xc014",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "SecP256r1MLKEM768",
+                  "SecP384r1MLKEM1024",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "X25519",
+                  "SecP256r1"
+                ],
+                "key_share_groups": [
+                  "SecP256r1MLKEM768"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "SecP256r1MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "SecP256r1MLKEM768",
+                "cipher_suite": "TLS_AES_128_GCM_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "SecP256r1MLKEM768",
+            "cipher_suite": "TLS_AES_128_GCM_SHA256",
+            "supported_version": "TLS 1.3"
           },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups SecP256r1MLKEM768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
           "retry_evidence": {
             "supported_groups": [
@@ -574,8 +781,9 @@
               "X25519MLKEM768",
               "SecP384r1"
             ],
-            "hello_retry_request": false,
-            "selected_group": ""
+            "hello_retry_request": true,
+            "selected_group": "SecP256r1MLKEM768",
+            "expected_group": "SecP256r1MLKEM768"
           }
         }
       ],
@@ -583,48 +791,68 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run1.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "SecP256r1MLKEM768",
           "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt group:secp256r1mlkem768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run2.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "SecP256r1MLKEM768",
           "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt group:secp256r1mlkem768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run3.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "SecP256r1MLKEM768",
           "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt group:secp256r1mlkem768",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace"
         }
       ]
     },
     "retry_evidence": {
+      "chosen_group": "SecP256r1MLKEM768",
+      "supported_groups": [
+        "X25519MLKEM768",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "SecP384r1",
+        "SecP521r1",
+        "X25519",
+        "SecP256r1"
+      ],
+      "key_share_groups": [
+        "X25519MLKEM768",
+        "SecP384r1"
+      ],
       "openssl": {
         "supported_groups": [
           "X25519MLKEM768",
@@ -639,25 +867,27 @@
           "X25519MLKEM768",
           "SecP384r1"
         ],
-        "hello_retry_request": false,
-        "selected_group": ""
+        "hello_retry_request": true,
+        "selected_group": "SecP256r1MLKEM768",
+        "expected_group": "SecP256r1MLKEM768"
       },
       "go": {
         "final_groups": [
-          "X25519MLKEM768",
-          "X25519MLKEM768",
-          "X25519MLKEM768"
+          "SecP256r1MLKEM768",
+          "SecP256r1MLKEM768",
+          "SecP256r1MLKEM768"
         ],
         "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
       }
-    }
+    },
+    "evidence_commit": "5d6f7d80"
   },
   "mtls_handshake": {
-    "result": "fail",
+    "result": "not_tested",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stderr.txt",
@@ -672,7 +902,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.stderr.txt",
@@ -713,218 +943,91 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "SecP256r1MLKEM768",
-                  "SecP384r1MLKEM1024",
-                  "SecP384r1",
-                  "SecP521r1",
-                  "X25519",
-                  "SecP256r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "SecP384r1"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
         },
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "SecP256r1MLKEM768",
-                  "SecP384r1MLKEM1024",
-                  "SecP384r1",
-                  "SecP521r1",
-                  "X25519",
-                  "SecP256r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "SecP384r1"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
         },
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "SecP256r1MLKEM768",
-                  "SecP384r1MLKEM1024",
-                  "SecP384r1",
-                  "SecP521r1",
-                  "X25519",
-                  "SecP256r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "SecP384r1"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.stdout.txt",
@@ -935,11 +1038,15 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
         },
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run2.stdout.txt",
@@ -950,11 +1057,15 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
         },
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run3.stdout.txt",
@@ -965,10 +1076,13 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
         }
       ]
     },
+    "reason": "harness cannot present a client certificate for this client",
     "certificate": {
       "param_set": "ML-DSA-65 client certificate",
       "leaf_path": "index/harness/tls/mtls/client.crt",
@@ -988,7 +1102,8 @@
         "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
-    }
+    },
+    "evidence_commit": "5d6f7d80"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1877,11 +1992,11 @@
       }
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
+      "result": "not_tested",
       "peers": [
         {
           "stack": "OpenSSL 3.5.10",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stderr.txt",
@@ -1896,7 +2011,7 @@
         },
         {
           "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.stderr.txt",
@@ -1937,218 +2052,91 @@
           {
             "attempt": 1,
             "passed": false,
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "SecP256r1MLKEM768",
-                    "SecP384r1MLKEM1024",
-                    "SecP384r1",
-                    "SecP521r1",
-                    "X25519",
-                    "SecP256r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "SecP384r1"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
           },
           {
             "attempt": 2,
             "passed": false,
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "SecP256r1MLKEM768",
-                    "SecP384r1MLKEM1024",
-                    "SecP384r1",
-                    "SecP521r1",
-                    "X25519",
-                    "SecP256r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "SecP384r1"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
           },
           {
             "attempt": 3,
             "passed": false,
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "SecP256r1MLKEM768",
-                    "SecP384r1MLKEM1024",
-                    "SecP384r1",
-                    "SecP521r1",
-                    "X25519",
-                    "SecP256r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "SecP384r1"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
           }
         ],
         "go": [
           {
             "attempt": 1,
             "passed": false,
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.stdout.txt",
@@ -2159,11 +2147,15 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
           },
           {
             "attempt": 2,
             "passed": false,
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run2.stdout.txt",
@@ -2174,11 +2166,15 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
           },
           {
             "attempt": 3,
             "passed": false,
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run3.stdout.txt",
@@ -2189,7 +2185,9 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "go run /harness/clients/go/main.go https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
           }
         ]
       },
@@ -2212,7 +2210,8 @@
           "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
           "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
         }
-      }
+      },
+      "reason": "harness cannot present a client certificate for this client"
     }
   },
   "controls": {
@@ -2265,9 +2264,9 @@
       "attempt": 1,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
+        "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
+        "K3:openssl": true,
         "K3:go": true,
         "A5:openssl": false,
         "A5:go": false,
@@ -2283,9 +2282,9 @@
       "attempt": 2,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
+        "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
+        "K3:openssl": true,
         "K3:go": true,
         "A5:openssl": false,
         "A5:go": false,
@@ -2301,9 +2300,9 @@
       "attempt": 3,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
+        "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
+        "K3:openssl": true,
         "K3:go": true,
         "A5:openssl": false,
         "A5:go": false,
@@ -2317,16 +2316,20 @@
     }
   ],
   "repetitions_stable": true,
+  "profile_controls": {
+    "evidence": "index/results/evidence/profile-1.1/controls/q2.json",
+    "failed_checks": []
+  },
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.server.log",
-      "sha256": "46647d3f4d350737bcceac3dbf25a92d730e75f2d4a6d62b8f9b04c4104ff090",
-      "bytes": 124
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.stderr.txt",
-      "sha256": "33fd24e95329fdfa015506e619bf1a47e58574e222e393e4fac3ad7805e1d8cd",
-      "bytes": 96
+      "sha256": "a3fbb9c6fe21535e089e4efe7d56c279475650758a78d5f7b79909b13fc22dc4",
+      "bytes": 222
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run1.stdout.txt",
@@ -2335,13 +2338,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run2.server.log",
-      "sha256": "af375643395368cf49715db46dda7a1d11a0d262d93404833f40746e581f295b",
-      "bytes": 124
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run2.stderr.txt",
-      "sha256": "33fd24e95329fdfa015506e619bf1a47e58574e222e393e4fac3ad7805e1d8cd",
-      "bytes": 96
+      "sha256": "a3fbb9c6fe21535e089e4efe7d56c279475650758a78d5f7b79909b13fc22dc4",
+      "bytes": 222
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run2.stdout.txt",
@@ -2350,13 +2353,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run3.server.log",
-      "sha256": "7cd63b943b6ac007849a03e370fc8d1123991a3c4cb5498adc2a1bdb215a60ca",
-      "bytes": 124
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run3.stderr.txt",
-      "sha256": "33fd24e95329fdfa015506e619bf1a47e58574e222e393e4fac3ad7805e1d8cd",
-      "bytes": 96
+      "sha256": "a3fbb9c6fe21535e089e4efe7d56c279475650758a78d5f7b79909b13fc22dc4",
+      "bytes": 222
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/go-run3.stdout.txt",
@@ -2365,13 +2368,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.server.log",
-      "sha256": "f55e0c495d20107d21302c91be4153c5416e7660739f39967a2c24f3fde64163",
-      "bytes": 17559
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stderr.txt",
-      "sha256": "33fd24e95329fdfa015506e619bf1a47e58574e222e393e4fac3ad7805e1d8cd",
-      "bytes": 96
+      "sha256": "a3fbb9c6fe21535e089e4efe7d56c279475650758a78d5f7b79909b13fc22dc4",
+      "bytes": 222
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -2380,13 +2383,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.server.log",
-      "sha256": "12cb3c9381df7f73c259f1c801a2fec5f8ab468969f5d3bd123786ba946b473d",
-      "bytes": 17559
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.stderr.txt",
-      "sha256": "33fd24e95329fdfa015506e619bf1a47e58574e222e393e4fac3ad7805e1d8cd",
-      "bytes": 96
+      "sha256": "a3fbb9c6fe21535e089e4efe7d56c279475650758a78d5f7b79909b13fc22dc4",
+      "bytes": 222
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -2395,13 +2398,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.server.log",
-      "sha256": "226d8960124e3ace5f26d38bca47984ec28799e019e56af27b8a1b9dea6f7d0b",
-      "bytes": 17559
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.stderr.txt",
-      "sha256": "33fd24e95329fdfa015506e619bf1a47e58574e222e393e4fac3ad7805e1d8cd",
-      "bytes": 96
+      "sha256": "a3fbb9c6fe21535e089e4efe7d56c279475650758a78d5f7b79909b13fc22dc4",
+      "bytes": 222
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -2725,53 +2728,53 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run1.server.log",
-      "sha256": "7a6150f792efd4b36b8a73576e92f30be8baa89e65e32371a0f85567e2114e00",
-      "bytes": 5478
+      "sha256": "2bea641fb7ffffd354f57885d6bf3043bae043b8941e09453a7818a0736b6803",
+      "bytes": 15037
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run1.stderr.txt",
-      "sha256": "6180e8fbe44e849e0828310750af05334684f12766d87cacd630769691e365e0",
-      "bytes": 93
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run2.server.log",
-      "sha256": "dd91d7a71794e9794b436ffab90e398ed91d02f218da2e1496281431ea4a8be9",
-      "bytes": 5478
+      "sha256": "ac456885654b79e1be199b01326ae2695d104696de142f8afd9423905752e64f",
+      "bytes": 15034
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run2.stderr.txt",
-      "sha256": "6180e8fbe44e849e0828310750af05334684f12766d87cacd630769691e365e0",
-      "bytes": 93
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run3.server.log",
-      "sha256": "ae2e615c4dba7d0d70684544bcfdda7dfbafa24d8fe9f8cd101d138301dc9231",
-      "bytes": 5478
+      "sha256": "a47e7d570a74419e33df4a1c044ba5b9d1f2c4d167c148aa43c0bc12e376f91e",
+      "bytes": 15031
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run3.stderr.txt",
-      "sha256": "6180e8fbe44e849e0828310750af05334684f12766d87cacd630769691e365e0",
-      "bytes": 93
-    },
-    {
-      "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run3.stdout.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
     },
     {
+      "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K2/openssl-run3.stdout.txt",
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
+    },
+    {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run1.server.log",
-      "sha256": "a8a24fec5db5a83b914d57e291c614fa8afd3f7dbccb8f875cfb49a1256c4211",
-      "bytes": 72
+      "sha256": "0935df2a33aaddd9c3d54eba3eb14550706c6e73522fd3a376a7e9b09171bcfd",
+      "bytes": 75
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run1.stderr.txt",
@@ -2780,13 +2783,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run1.stdout.txt",
-      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
-      "bytes": 19
+      "sha256": "d1b8194f2efc78418114bd3765529bf47104f042c229bbac4852c8e4484ab3cc",
+      "bytes": 22
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run2.server.log",
-      "sha256": "a8a24fec5db5a83b914d57e291c614fa8afd3f7dbccb8f875cfb49a1256c4211",
-      "bytes": 72
+      "sha256": "0935df2a33aaddd9c3d54eba3eb14550706c6e73522fd3a376a7e9b09171bcfd",
+      "bytes": 75
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run2.stderr.txt",
@@ -2795,13 +2798,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run2.stdout.txt",
-      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
-      "bytes": 19
+      "sha256": "d1b8194f2efc78418114bd3765529bf47104f042c229bbac4852c8e4484ab3cc",
+      "bytes": 22
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run3.server.log",
-      "sha256": "a8a24fec5db5a83b914d57e291c614fa8afd3f7dbccb8f875cfb49a1256c4211",
-      "bytes": 72
+      "sha256": "0935df2a33aaddd9c3d54eba3eb14550706c6e73522fd3a376a7e9b09171bcfd",
+      "bytes": 75
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run3.stderr.txt",
@@ -2810,58 +2813,73 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/go-run3.stdout.txt",
-      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
-      "bytes": 19
+      "sha256": "d1b8194f2efc78418114bd3765529bf47104f042c229bbac4852c8e4484ab3cc",
+      "bytes": 22
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run1.server.log",
-      "sha256": "16daf10e057a4b65446d4182d1050415b94329985253b9b122b64964793e15a3",
-      "bytes": 5478
+      "sha256": "13a99c8e4770cb317c1e9eae84045c568ea4248390e8b8d1f4acfb8455690116",
+      "bytes": 20514
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run1.stderr.txt",
-      "sha256": "6180e8fbe44e849e0828310750af05334684f12766d87cacd630769691e365e0",
-      "bytes": 93
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run2.server.log",
-      "sha256": "c80f6ca347dbe7476e5cf36decc30de80e75323f389cc7f2d448de37dfc7e9b8",
-      "bytes": 5478
+      "sha256": "09561d9dc1f09745b5cdd2280dcb0e6a5494934c1ee9a8a0f0e310061b88dd64",
+      "bytes": 20514
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run2.stderr.txt",
-      "sha256": "6180e8fbe44e849e0828310750af05334684f12766d87cacd630769691e365e0",
-      "bytes": 93
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run3.server.log",
-      "sha256": "ea947cc383eab9849cdc1b0984baa182500b8c0b6c81840efe6fc026fbe303ca",
-      "bytes": 5478
+      "sha256": "5fd48edf1193b17418c412d18690f6489171f22577b01d0515e7a63c2263068c",
+      "bytes": 20514
     },
     {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run3.stderr.txt",
-      "sha256": "6180e8fbe44e849e0828310750af05334684f12766d87cacd630769691e365e0",
-      "bytes": 93
-    },
-    {
-      "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run3.stdout.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
     },
     {
+      "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3/openssl-run3.stdout.txt",
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3-preflight/openssl-run1.server.log",
+      "sha256": "a9781cde6e78b4f3644f3c500614e338cc68991ebc8f4ce63a3a1bc0bb1dfc90",
+      "bytes": 15034
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
+    },
+    {
       "path": "index/results/evidence/profile-checks-v2/go-1.27-client-default-debian/controls/controls.json",
-      "sha256": "55ae82f4e5d65c48b8341dc30f8a54bda91f36f0ebe0c7e7ad6c723823ba46f2",
-      "bytes": 1676
+      "sha256": "e1f1a3ab677723b8a09c2b5c3bfd785d851c1137931c863ee5f04e018b1314f9",
+      "bytes": 1034
     }
   ]
 }
