@@ -1,0 +1,6 @@
+# Profile 1.1 overnight run log
+
+Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.1.7 and latest.json are not edited.
+
+- 2027-01-01T01:54:14Z **Q2** started: 20 products, 126 client-tls rows, workers=6.
+- 2027-01-01T01:54:15Z **Q2** product `aws-lc`: 0/1 rows measured; failures: `aws-lc/5.14/client/default/alpine` (pq-doctor/scripts/measure_profile_checks.py", line 892, in <module>     raise SystemExit(main())   File "/Users/marios/Development/pq-doctor/scripts/measure_pro) (1/126 rows in queue).
