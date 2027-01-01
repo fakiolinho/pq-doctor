@@ -221,6 +221,11 @@ def main() -> int:
                 unchanged.append({"row": key, "check": cid, "old": old_cells[key][cid], "new": new_cells[key][cid]})
             else:
                 map_item = CORRECTIONS.get((key, cid), {})
+                if (not map_item and old_cells[key][cid][0] == new_cells[key][cid][0]
+                        and not old_cells[key][cid][1] and new_cells[key][cid][1]):
+                    map_item = {
+                        "cause": "Reason populated from the captured evidence under the final R1/A3/B2 reason rule; result unchanged.",
+                    }
                 capture = str(map_item.get("capture", ""))
                 capture = capture.format(RUN_FULL=RUN_FULL, RUN_SMOKE=RUN_SMOKE)
                 if map_item and not capture:
@@ -410,7 +415,9 @@ def main() -> int:
         "",
         "## Consistency gates",
         "",
+        "```json",
         json.dumps(gate_result, indent=2, sort_keys=True),
+        "```",
         "",
         f"Full-pass summary recorded failed rows on initial run: {', '.join(summary.get('failed_rows') or []) or 'none'}; all 126 rows are present in final merged evidence after repair runs, and the gates above are evaluated live from the refreshed overlay.",
         "",
