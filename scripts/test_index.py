@@ -983,7 +983,7 @@ class IndexTests(unittest.TestCase):
 
         legacy_ids = ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"]
         ids = legacy_ids + [
-            "C1", "C2", "C3", "C4", "C5",
+            "C1", "C2", "C3", "C4", "C5", "C6",
             "S1", "S2", "S3",
             "M1", "M2", "M3",
         ]
@@ -994,7 +994,13 @@ class IndexTests(unittest.TestCase):
             document["result_values"],
             ["pass", "fail", "not_tested", "could_not_test", "interop_gap", "not_applicable"],
         )
-        self.assertIn("deprecated", document["dated_result_values"])
+        self.assertEqual(
+            document["dated_result_values"],
+            [
+                "pass", "fail", "deprecated", "not_in_nist_catalog",
+                "not_tested", "could_not_test", "interop_gap", "not_applicable",
+            ],
+        )
         checks = document["checks"]
         self.assertEqual([c["id"] for c in checks], ids)
         by_id = {c["id"]: c for c in checks}
@@ -1016,7 +1022,7 @@ class IndexTests(unittest.TestCase):
             self.assertIsInstance(check["measurable_now"], bool, check.get("id"))
         for legacy in legacy_ids:
             self.assertTrue(by_id[legacy].get("level"), legacy)
-        self.assertEqual({by_id[c]["group"] for c in ("C1", "C2", "C3", "C4", "C5")}, {"C"})
+        self.assertEqual({by_id[c]["group"] for c in ("C1", "C2", "C3", "C4", "C5", "C6")}, {"C"})
         self.assertEqual({by_id[c]["group"] for c in ("S1", "S2", "S3")}, {"S"})
         self.assertEqual({by_id[c]["group"] for c in ("M1", "M2", "M3")}, {"M"})
         self.assertEqual({by_id[c]["dated"] for c in ("C1", "C2", "C3")}, {True})
@@ -1037,12 +1043,38 @@ class IndexTests(unittest.TestCase):
         self.assertIn("p256_ca_in_chain", by_id["C3"]["pass_condition"])
         self.assertIn("2027-03-15", by_id["C3"]["pass_condition"])
         self.assertIn("IKE groups 22 to 24", by_id["C5"]["pass_condition"])
+        self.assertIn("ssh-dss", by_id["C5"]["pass_condition"])
+        self.assertIn("diffie-hellman-group1-sha1", by_id["C5"]["pass_condition"])
+        self.assertIn("group-exchange with a minimum under 2048 bits", by_id["C5"]["pass_condition"])
+        self.assertIn("not_in_nist_catalog", by_id["C1"]["pass_condition"])
+        self.assertIn("legacy_use", by_id["C1"]["pass_condition"])
+        self.assertIn("certificate_origin", by_id["C2"]["pass_condition"])
+        self.assertIn("certificate supplied by the harness", by_id["C2"]["pass_condition"])
+        self.assertIn("ssh", by_id["C2"]["protocols"])
+        self.assertIn("host-key", by_id["C2"]["pass_condition"])
+        self.assertIn("certificate_origin", by_id["C3"]["pass_condition"])
+        self.assertIn("certificate supplied by the harness", by_id["C3"]["pass_condition"])
+        self.assertEqual(by_id["C6"]["applies_to"], "client")
+        self.assertEqual(by_id["C6"]["protocols"], ["tls"])
+        self.assertIn("P-384 or RSA 3072", by_id["C6"]["pass_condition"])
+        self.assertIn("classical_path_exercised", by_id["C6"]["pass_condition"])
+        self.assertIn("no ML-KEM-1024 key exchange method offered by this implementation", by_id["K4"]["pass_condition"])
+        self.assertIn("Never fail on SSH", by_id["K4"]["pass_condition"])
+        self.assertIn("in the default configuration as shipped", by_id["S1"]["pass_condition"])
+        for mid in ("M1", "M2", "M3"):
+            ref = by_id[mid].get("reference", "")
+            self.assertIn("draft-ietf-plants-merkle-tree-certs-09", ref, mid)
+            self.assertIn("Chrome Quantum-resistant Root Program Policy", ref, mid)
         mapping = (ROOT / "index/profile/MAPPING.md").read_text(encoding="utf-8")
         self.assertIn("Profile version: **1.1**", mapping)
         for cid in ids:
             self.assertIn(f"| {cid} |", mapping)
         self.assertIn("## Applicability matrix", mapping)
-        for phrase in ("TLS-only products", "SSH products", "Blockchain", "all 22 checks are"):
+        for phrase in (
+            "TLS-only products", "SSH products", "Blockchain", "all 23 checks are",
+            "always read with its `as_of` date", "certificate supplied by the harness",
+            "## Applicability matrix",
+        ):
             self.assertIn(phrase, mapping)
         latest = lib.load_results()
         for row in latest["results"]:
@@ -1087,12 +1119,12 @@ class IndexTests(unittest.TestCase):
         self.assertIn("Not tested", php_page)
         self.assertIn('class="level-summary"', php_page)
 
-    def test_profile_1_1_schema_allows_twenty_two_checks_and_dated_results(self):
+    def test_profile_1_1_schema_allows_twenty_three_checks_and_dated_results(self):
         import copy
         import index_ci
 
         legacy_ids = ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"]
-        new_ids = ["C1", "C2", "C3", "C4", "C5", "S1", "S2", "S3", "M1", "M2", "M3"]
+        new_ids = ["C1", "C2", "C3", "C4", "C5", "C6", "S1", "S2", "S3", "M1", "M2", "M3"]
         latest = lib.load_results()
         row = copy.deepcopy(latest["results"][0])
         base = {
@@ -1114,9 +1146,11 @@ class IndexTests(unittest.TestCase):
             if cid == "C1":
                 payload.update(result="pass", as_of="2026-12-31", catalog_version="0.1.0")
             if cid == "C2":
-                payload.update(result="deprecated", changes_on="2028-01-01", as_of="2026-12-31", catalog_version="0.1.0")
+                payload.update(result="deprecated", changes_on="2028-01-01", as_of="2026-12-31", catalog_version="0.1.0", certificate_origin="product_default")
             if cid == "C3":
-                payload.update(result="pass", as_of="2026-12-31", catalog_version="0.1.0", p256_ca_in_chain=False)
+                payload.update(result="pass", as_of="2026-12-31", catalog_version="0.1.0", p256_ca_in_chain=False, certificate_origin="product_default")
+            if cid == "C6":
+                payload.update(result="pass", classical_path_exercised=False)
             checks[cid] = payload
         row["profile_version"] = "1.1"
         row["checks"] = checks
@@ -1131,6 +1165,15 @@ class IndexTests(unittest.TestCase):
         self.assertTrue(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})))
         broken = copy.deepcopy(row)
         broken["checks"]["C4"]["result"] = "deprecated"
+        self.assertTrue(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})))
+        broken = copy.deepcopy(row)
+        broken["checks"]["C1"].update(result="not_in_nist_catalog", reason="not in NIST catalog")
+        self.assertEqual(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})), [])
+        broken = copy.deepcopy(row)
+        broken["checks"]["C1"].update(result="not_in_nist_catalog")
+        self.assertTrue(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})))
+        broken = copy.deepcopy(row)
+        broken["checks"]["C2"]["certificate_origin"] = "generated"
         self.assertTrue(list(validator.iter_errors({"schema_version": "1", "generated_at": "2026-12-31T00:00:00Z", "results": [broken]})))
         broken = copy.deepcopy(row)
         del broken["checks"]["M3"]

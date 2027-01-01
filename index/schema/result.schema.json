@@ -685,12 +685,10 @@
           "description": "Whether the three recorded repetitions agreed on every measured check."
         },
         "method": {
-          "type": "string",
-          "description": "K1 SSH selected key-exchange method when recorded on the row."
+          "type": "string"
         },
         "pq_only_offer": {
-          "type": "boolean",
-          "description": "K2 client recorded field when stored on the row."
+          "type": "boolean"
         },
         "test_chain": {
           "$ref": "#/$defs/test_chain"
@@ -707,6 +705,14 @@
             "string",
             "null"
           ]
+        },
+        "certificate_origin": {
+          "enum": [
+            "product_default",
+            "harness",
+            "public"
+          ],
+          "description": "C2/C3: whether the certificate/key is the product's own default, supplied by the harness, or from a live public endpoint."
         }
       }
     },
@@ -766,6 +772,7 @@
         "pass",
         "fail",
         "deprecated",
+        "not_in_nist_catalog",
         "not_tested",
         "could_not_test",
         "interop_gap",
@@ -862,6 +869,48 @@
           "items": {
             "type": "string"
           }
+        },
+        "certificate_origin": {
+          "enum": [
+            "product_default",
+            "harness",
+            "public"
+          ],
+          "description": "C2/C3: whether the certificate/key is the product's own default, supplied by the harness, or from a live public endpoint."
+        },
+        "classical_path_exercised": {
+          "type": "boolean",
+          "description": "C6: true when secp384r1 was negotiated, false for a hybrid or ML-KEM group."
+        },
+        "mapping_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ssh_negotiated_host_key": {
+          "type": "string"
+        },
+        "ssh_host_key_tiers": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "ssh_kex": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ssh_user_keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reference": {
+          "type": "string"
         }
       },
       "additionalProperties": true
@@ -930,6 +979,29 @@
             ],
             "properties": {
               "changes_on": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "not_in_nist_catalog"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
                 "type": "string",
                 "minLength": 1
               }
@@ -1009,6 +1081,7 @@
         "C3",
         "C4",
         "C5",
+        "C6",
         "S1",
         "S2",
         "S3",
@@ -1050,10 +1123,22 @@
         "R1": {
           "$ref": "#/$defs/profile_check"
         },
+        "C1": {
+          "$ref": "#/$defs/dated_profile_check"
+        },
+        "C2": {
+          "$ref": "#/$defs/dated_profile_check"
+        },
+        "C3": {
+          "$ref": "#/$defs/dated_profile_check"
+        },
         "C4": {
           "$ref": "#/$defs/profile_check"
         },
         "C5": {
+          "$ref": "#/$defs/profile_check"
+        },
+        "C6": {
           "$ref": "#/$defs/profile_check"
         },
         "S1": {
@@ -1073,15 +1158,6 @@
         },
         "M3": {
           "$ref": "#/$defs/profile_check"
-        },
-        "C1": {
-          "$ref": "#/$defs/dated_profile_check"
-        },
-        "C2": {
-          "$ref": "#/$defs/dated_profile_check"
-        },
-        "C3": {
-          "$ref": "#/$defs/dated_profile_check"
         }
       },
       "additionalProperties": false
