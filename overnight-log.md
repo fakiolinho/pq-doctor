@@ -84,3 +84,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:46:28Z **Q3** product `dotnet`: 4/4 rows measured (31/126 rows in queue).
 - 2027-01-01T04:47:43Z **Q3** product `elixir`: 5/5 rows measured (36/126 rows in queue).
 - 2027-01-01T04:49:43Z **Q3** product `erlang`: 4/4 rows measured (40/126 rows in queue).
+- 2027-01-01T04:55:54Z **Q3** product `go`: 10/10 rows measured (50/126 rows in queue).
