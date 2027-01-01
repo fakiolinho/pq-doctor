@@ -80,7 +80,7 @@
   K4 negative: server lacks MLKEM1024. A4/A6 negative: RSA/P-384 chain or wrong
   ML-DSA parameter set. A5 negative: server does not request a client cert;
   control uses classical client cert. R1 negative: close/reset without named
-  alert. C1 negative: X25519-only negotiation. C2/C3 negative: harness-supplied
+  alert. C1 negative controls: secp256r1 at `--as-of 2028-01-01` (disallowed) and secp256r1 today (deprecated); X25519 is not_in_nist_catalog, not a fail control. C2/C3 negative: harness-supplied
   certificate (must be `not_tested`, origin harness). S1/S2/S3 negative: no
   composite ML-DSA host key or bad host-key signature.
 
