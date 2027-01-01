@@ -68,6 +68,23 @@ jobs:
             echo "pq-doctor.exe imports the C runtime dynamically"; exit 1
           fi
           echo "no C runtime DLL imports"
+      - name: Hash-pinned files keep recorded bytes
+        if: runner.os == 'Windows'
+        shell: bash
+        run: python scripts/test_hash_pinned_bytes.py
+      - name: Windows release binary NIST catalog check
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cargo build --release -p pq-doctor --locked
+          ./target/release/pq-doctor.exe probe https://lab.postquantumindex.org --profile nist --color never > windows-nist.out 2> windows-nist.err
+          cat windows-nist.out
+          cat windows-nist.err
+          if grep -q "Catalog supplied by the user" windows-nist.err; then
+            echo "unexpected NIST catalog mismatch warning" >&2
+            exit 1
+          fi
+          grep -q "NIST catalog 0.1.0" windows-nist.out
 
   # One static Linux binary for the Docker jobs. The e2e images only differ in
   # their distro packages; without this they each compiled the same Rust crate
