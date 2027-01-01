@@ -97,6 +97,8 @@ def main() -> int:
             errors.append(f"lab deploy files: missing {why} ({needle})")
     if "if: always()" not in workflow:
         errors.append("lab.yml: firewall restore must run even on failure")
+    if "chmod +x dist/pq-doctor-linux-x86_64 dist/pq-lab-linux-x86_64" not in workflow:
+        errors.append("lab.yml: deploy job must restore executable bits on downloaded release artifacts")
     if 'awk \'$2=="pq-lab-linux-x86_64"{print $1}\'' not in deploy_bundle:
         errors.append("deploy_bundle.sh must select only the pq-lab-linux-x86_64 hash")
     if "expected exactly one 64-character" not in deploy_bundle:

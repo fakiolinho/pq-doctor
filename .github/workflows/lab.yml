@@ -336,6 +336,23 @@ jobs:
           rm -rf /var/lib/pq-lab/deploy-backup
           echo "deploy rollback, failure, and success paths verified"
 
+          # Simulate actions/download-artifact dropping the executable bit.
+          ARTIFACT_ROUNDTRIP="$RUNNER_TEMP/artifact-round-trip"
+          rm -rf "$ARTIFACT_ROUNDTRIP"
+          mkdir -p "$ARTIFACT_ROUNDTRIP"
+          cp -a dist/. "$ARTIFACT_ROUNDTRIP/"
+          chmod -x "$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64" "$ARTIFACT_ROUNDTRIP/pq-lab-linux-x86_64"
+          if [ -x "$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64" ]; then
+            echo "artifact round trip should have non-executable pq-doctor" >&2
+            exit 1
+          fi
+          # Apply this same chmod line as the deploy job; removing it fails the check below.
+          chmod +x "$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64" "$ARTIFACT_ROUNDTRIP/pq-lab-linux-x86_64"
+          test -x "$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64"
+          test -x "$ARTIFACT_ROUNDTRIP/pq-lab-linux-x86_64"
+          PQ_DOCTOR_BIN="$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64" bash -c '[ -x "$PQ_DOCTOR_BIN" ]'
+          echo "artifact permissions round trip verified"
+
   review-diff:
     name: Lab behaviour diff (review artifact)
     if: github.event_name == 'pull_request'
@@ -511,6 +528,8 @@ jobs:
         with:
           name: pq-lab-linux-x86_64
           path: dist
+      - name: Restore executable bits on release artifacts
+        run: chmod +x dist/pq-doctor-linux-x86_64 dist/pq-lab-linux-x86_64
       - name: Fetch reviewed behaviour-diff artifact
         id: reviewed
         env:

@@ -183,8 +183,12 @@ EOF
   echo "[$side] pq-doctor client..." >&2
   local doctor="${PQ_DOCTOR_BIN:-}"
   if [ "$mode" != "live" ]; then doctor="$TMP/branch-bin/pq-doctor"; fi
-  if [ -z "$doctor" ] || [ ! -x "$doctor" ]; then
+  if [ -z "$doctor" ] || [ ! -e "$doctor" ]; then
     echo "error: pq-doctor client binary not found for $mode mode (set PQ_DOCTOR_BIN)" >&2
+    exit 1
+  fi
+  if [ ! -x "$doctor" ]; then
+    echo "error: pq-doctor client binary not executable for $mode mode: $doctor" >&2
     exit 1
   fi
   while read -r id sni rootfile groups; do
