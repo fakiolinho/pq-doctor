@@ -1411,6 +1411,39 @@ class IndexTests(unittest.TestCase):
             "",
         )
         self.assertEqual((sender, name), ("reference", "close_notify"))
+        # Plaintext TLS Alert records captured by the attempt proxy are the
+        # primary source: description number + direction map to name/sender.
+        marker = (
+            "attempt_id=a-test proxy_alert direction=server_to_client level=2 description=40\n"
+            "attempt_id=a-test proxy_alert direction=client_to_server level=2 description=116\n"
+        )
+        alerts = mpc.parse_proxy_plaintext_alerts(marker)
+        self.assertEqual(
+            alerts,
+            [
+                {"sender": "reference", "name": "handshake_failure", "direction": "server_to_client", "level": 2, "description": 40},
+                {"sender": "subject", "name": "certificate_required", "direction": "client_to_server", "level": 2, "description": 116},
+            ],
+        )
+        # Go server handshake errors and client log spellings share one table.
+        self.assertEqual(
+            mpc.parse_go_tls_alerts(
+                "2027/01/01 http: TLS handshake error from 172.29.0.2:40048: "
+                "tls: peer doesn't support any of the certificate's signature algorithms\n"
+            ),
+            [("reference", "handshake_failure")],
+        )
+        self.assertEqual(
+            mpc.parse_client_alerts(
+                "error:14094410:SSL routines:ssl3_read_bytes:sslv3 alert handshake failure in /x.php on line 17\n"
+            ),
+            [("reference", "handshake_failure")],
+        )
+        self.assertEqual(mpc.parse_client_alerts("received fatal alert: HandshakeFailure"), [("reference", "handshake_failure")])
+        allowed = set(mpc.TLS_ALERT_DESCRIPTIONS.values()) | {"no_suitable_signature_algorithm"}
+        for spelling, canonical in mpc.TLS_ALERT_SPELLING_TABLE.items():
+            self.assertIn(canonical, allowed, spelling)
+            self.assertEqual(mpc.normalize_alert_name(spelling), canonical, spelling)
 
     def test_a5_client_key_products_and_cert_presentation_phrasing(self):
         import measure_profile_checks as mpc

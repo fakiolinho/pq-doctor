@@ -1278,6 +1278,10 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
                 "attempt_id": run_item.get("attempt_id"),
                 "alert_sender": sender,
                 "alert_name": name,
+                "alert_source": run_item.get("alert_source"),
+                "alert_level": run_item.get("alert_level"),
+                "alert_description": run_item.get("alert_description"),
+                "alert_direction": run_item.get("alert_direction"),
                 "client_exit_code": run_item.get("client_exit_code"),
             }
             if sender == "subject" and named:
