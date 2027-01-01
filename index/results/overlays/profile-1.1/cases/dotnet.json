@@ -202,19 +202,62 @@
           "result": "not_applicable"
         },
         "C4": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/dotnet-10-client-default-ubuntu2404.json"
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/controls/controls.json"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no classical-only reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "preference_only": true,
+          "reference_server": {
+            "certificate": "EC P-384",
+            "groups": "X25519:secp256r1:secp384r1",
+            "mode": "classical-only"
+          },
+          "repeats": 3,
+          "result": "fail",
+          "selected_group": "X25519",
+          "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519"
+          ],
+          "supported_groups": [
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP521r1",
+            "SecP384r1",
+            "0x0100",
+            "0x0101",
+            "0x0102",
+            "0x0103",
+            "0x0104"
+          ]
         },
         "C5": {
           "controls_passed": null,
@@ -232,19 +275,65 @@
           "result": "fail"
         },
         "C6": {
-          "controls_passed": null,
+          "classical_path_exercised": true,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/dotnet-10-client-default-ubuntu2404.json"
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/controls/controls.json"
           ],
+          "interim_path_handshake": {
+            "reference_server": {
+              "certificate": "EC P-384",
+              "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no interim-path reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "repeats": 3,
+          "result": "pass",
+          "selected_group": "SecP384r1",
+          "selected_groups": [
+            "SecP384r1",
+            "SecP384r1",
+            "SecP384r1"
+          ],
+          "server_signature_algorithm": "ecdsa_secp384r1_sha384",
+          "supported_groups": [
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP521r1",
+            "SecP384r1",
+            "0x0100",
+            "0x0101",
+            "0x0102",
+            "0x0103",
+            "0x0104"
+          ]
         },
         "K1": {
           "controls_passed": null,
@@ -620,19 +709,60 @@
           "result": "not_applicable"
         },
         "C4": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/dotnet-10-client-default-ubuntu2604.json"
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/controls/controls.json"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no classical-only reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "preference_only": true,
+          "reference_server": {
+            "certificate": "EC P-384",
+            "groups": "X25519:secp256r1:secp384r1",
+            "mode": "classical-only"
+          },
+          "repeats": 3,
+          "result": "fail",
+          "selected_group": "X25519",
+          "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519"
+          ],
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ]
         },
         "C5": {
           "controls_passed": null,
@@ -650,19 +780,63 @@
           "result": "fail"
         },
         "C6": {
-          "controls_passed": null,
+          "classical_path_exercised": false,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/dotnet-10-client-default-ubuntu2604.json"
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/controls/controls.json"
           ],
+          "interim_path_handshake": {
+            "reference_server": {
+              "certificate": "EC P-384",
+              "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no interim-path reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "repeats": 3,
+          "result": "pass",
+          "selected_group": "X25519MLKEM768",
+          "selected_groups": [
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            "X25519MLKEM768"
+          ],
+          "server_signature_algorithm": "ecdsa_secp384r1_sha384",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ]
         },
         "K1": {
           "controls_passed": null,
@@ -1038,19 +1212,60 @@
           "result": "not_applicable"
         },
         "C4": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/dotnet-11-client-default-ubuntu2604.json"
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/controls/controls.json"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no classical-only reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "preference_only": true,
+          "reference_server": {
+            "certificate": "EC P-384",
+            "groups": "X25519:secp256r1:secp384r1",
+            "mode": "classical-only"
+          },
+          "repeats": 3,
+          "result": "fail",
+          "selected_group": "X25519",
+          "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519"
+          ],
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ]
         },
         "C5": {
           "controls_passed": null,
@@ -1068,19 +1283,63 @@
           "result": "fail"
         },
         "C6": {
-          "controls_passed": null,
+          "classical_path_exercised": false,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/dotnet-11-client-default-ubuntu2604.json"
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/controls/controls.json"
           ],
+          "interim_path_handshake": {
+            "reference_server": {
+              "certificate": "EC P-384",
+              "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no interim-path reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "repeats": 3,
+          "result": "pass",
+          "selected_group": "X25519MLKEM768",
+          "selected_groups": [
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            "X25519MLKEM768"
+          ],
+          "server_signature_algorithm": "ecdsa_secp384r1_sha384",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ]
         },
         "K1": {
           "controls_passed": null,
@@ -1556,19 +1815,62 @@
           "result": "not_applicable"
         },
         "C4": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/dotnet-8-client-default-debian12.json"
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/controls/controls.json"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c4/C4/openssl-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no classical-only reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "preference_only": true,
+          "reference_server": {
+            "certificate": "EC P-384",
+            "groups": "X25519:secp256r1:secp384r1",
+            "mode": "classical-only"
+          },
+          "repeats": 3,
+          "result": "fail",
+          "selected_group": "X25519",
+          "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519"
+          ],
+          "supported_groups": [
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP521r1",
+            "SecP384r1",
+            "0x0100",
+            "0x0101",
+            "0x0102",
+            "0x0103",
+            "0x0104"
+          ]
         },
         "C5": {
           "controls_passed": null,
@@ -1586,19 +1888,65 @@
           "result": "fail"
         },
         "C6": {
-          "controls_passed": null,
+          "classical_path_exercised": true,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/dotnet-8-client-default-debian12.json"
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/controls/controls.json"
           ],
+          "interim_path_handshake": {
+            "reference_server": {
+              "certificate": "EC P-384",
+              "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-8-client-default-debian12/c6/C6/openssl-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no interim-path reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "repeats": 3,
+          "result": "pass",
+          "selected_group": "SecP384r1",
+          "selected_groups": [
+            "SecP384r1",
+            "SecP384r1",
+            "SecP384r1"
+          ],
+          "server_signature_algorithm": "ecdsa_secp384r1_sha384",
+          "supported_groups": [
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP521r1",
+            "SecP384r1",
+            "0x0100",
+            "0x0101",
+            "0x0102",
+            "0x0103",
+            "0x0104"
+          ]
         },
         "K1": {
           "controls_passed": null,
