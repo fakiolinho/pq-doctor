@@ -83,7 +83,7 @@ def batch_blob_bytes(paths: list[Path]) -> dict[str, bytes]:
             if not entry:
                 continue
             meta, raw_path = entry.split(b"\t", 1)
-            rel = raw_path.decode("utf-8")
+            rel = raw_path.decode("utf-8").replace("\\", "/")
             if rel not in rel_set:
                 continue
             oid_by_rel[rel] = meta.split()[1].decode()
