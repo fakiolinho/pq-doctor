@@ -1137,21 +1137,16 @@ def run_client(
         attempt_dir = run_dir
         marker_name = f"start-{uuid.uuid4().hex}"
         start_marker = attempt_dir / marker_name
-        cmd_script = attempt_dir / "cmd.sh"
-        wrapper = attempt_dir / "run.sh"
-        cmd_script.write_text("#!/bin/sh\n" + client_command + "\n", encoding="utf-8")
-        wrapper.write_text(
-            "#!/bin/sh\n"
+        script = (
             f"echo 'attempt_id={attempt_id}' >&2\n"
             ": > /harness/run/" + marker_name + "\n"
-            "exec sh /harness/run/cmd.sh\n",
-            encoding="utf-8",
+            + client_command + "\n"
         )
         stdout_path = attempt_dir / "stdout.txt"
         stderr_path = attempt_dir / "stderr.txt"
         docker_cmd = [
             "docker", "exec", *env_args, str(client_handle["name"]),
-            "sh", "/harness/run/run.sh",
+            "sh", "-c", script,
         ]
     else:
         import shlex
