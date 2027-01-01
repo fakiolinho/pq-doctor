@@ -529,10 +529,16 @@ def build_plan(
         for cert_item in chain:
             if not isinstance(cert_item, dict):
                 continue
+            is_ca = cert_item.get("is_ca", cert_item.get("ca"))
+            # C3 judges CA keys in the served chain; skip a non-CA leaf when
+            # the chain also contains CA certificates (self-signed lone leaves
+            # still count as their own CA for chain tier purposes).
+            if is_ca is False and len(chain) > 1:
+                continue
             kt = cert_key_type(cert_item)
             plan["chain_queries"].append({
                 "key_type": kt,
-                "is_ca": cert_item.get("is_ca", cert_item.get("ca")),
+                "is_ca": is_ca,
                 "subject": cert_item.get("subject"),
                 "query": resolver.add("certificate_key_types", kt, use="sign") if kt and kt != "unknown" else -1,
             })
@@ -845,14 +851,18 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             if protocol != "ssh":
                 checks[cid] = empty_payload("not_applicable", row, reason="SSH-only check")
             else:
-                hosts = plan.get("ssh_host_keys") or []
-                composite = [h for h in hosts if "mldsa" in h.lower()]
-                if composite:
-                    checks[cid] = empty_payload("pass", row, reason=None, ssh_host_keys=hosts)
-                elif hosts:
-                    checks[cid] = empty_payload("fail", row, reason="no composite ML-DSA host key type offered", ssh_host_keys=hosts)
+                measured = structured_result_from(measurement.get("s1_host_key"), "S1")
+                if measured is not None:
+                    checks[cid] = measured
                 else:
-                    checks[cid] = empty_payload("not_tested", row, reason="no SSH host-key list captured")
+                    hosts = plan.get("ssh_host_keys") or []
+                    composite = [h for h in hosts if "mldsa" in h.lower()]
+                    if composite:
+                        checks[cid] = empty_payload("pass", row, reason=None, ssh_host_keys=hosts)
+                    elif hosts:
+                        checks[cid] = empty_payload("fail", row, reason="no composite ML-DSA host key type offered", ssh_host_keys=hosts)
+                    else:
+                        checks[cid] = empty_payload("not_tested", row, reason="no SSH host-key list captured")
         elif cid == "S2":
             measured = structured_result_from(measurement.get("s2_host_key_verify"), "S2")
             checks[cid] = measured or empty_payload("not_tested", row, reason="no SSH client host-key verification measurement stored")

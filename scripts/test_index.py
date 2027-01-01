@@ -1242,10 +1242,42 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(c1.get("pass"), 228)
         self.assertEqual(c1.get("deprecated"), 10)
         self.assertEqual(c1.get("not_tested"), 11)
+        pilot = cases["elixir/1.19/client/default/debian-slim"]
+        self.assertEqual(pilot["checks"]["A3"]["result"], "pass")
+        self.assertEqual(pilot["checks"]["A3"]["test_chain"]["ca_key"], "P-384")
+        self.assertEqual(pilot["checks"]["C4"]["result"], "fail")
+        self.assertEqual(pilot["checks"]["C6"]["result"], "pass")
+        self.assertIn("classical_path_exercised", pilot["checks"]["C6"])
+        self.assertEqual(pilot["checks"]["K2"]["result"], "pass")
+        self.assertIsInstance(pilot["checks"]["K2"].get("pq_only_offer"), bool)
         # Existing published rows stay profile 1.0 in latest.json.
         for row in latest["results"]:
             self.assertEqual(row["profile_version"], "1.0", row["key"])
             self.assertEqual(len(row["checks"]), 11, row["key"])
+
+    def test_profile_1_1_endpoint_overlay_uses_public_origin_and_dates(self):
+        path = ROOT / "index/results/overlays/profile-1.1/endpoints.json"
+        if not path.exists():
+            self.skipTest("Q6 endpoint overlay not generated yet")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        ids = [
+            "K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1",
+            "C1", "C2", "C3", "C4", "C5", "C6", "S1", "S2", "S3", "M1", "M2", "M3",
+        ]
+        self.assertEqual(data["profile_version"], "1.1")
+        self.assertTrue(data["provisional"])
+        self.assertEqual(len(data["endpoints"]), 40)
+        for endpoint_id, entry in data["endpoints"].items():
+            self.assertEqual(set(entry["checks"]), set(ids), endpoint_id)
+            self.assertEqual(entry["checks"]["C2"].get("certificate_origin"), "public", endpoint_id)
+            self.assertEqual(entry["checks"]["C3"].get("certificate_origin"), "public", endpoint_id)
+            for dated in ("C1", "C2", "C3"):
+                self.assertTrue(entry["checks"][dated].get("as_of"), endpoint_id)
+                self.assertTrue(entry["checks"][dated].get("catalog_version"), endpoint_id)
+            if entry["checks"]["C3"].get("p256_ca_in_chain") is True:
+                self.assertEqual(entry["checks"]["C3"].get("chrome_date"), "2027-03-15", endpoint_id)
+            self.assertEqual(entry["checks"]["C4"]["result"], "not_applicable", endpoint_id)
+            self.assertEqual(entry["checks"]["S1"]["result"], "not_applicable", endpoint_id)
 
     def test_staged_profile_checks_are_structured_and_complete(self):
         import hashlib

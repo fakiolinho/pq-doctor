@@ -37,8 +37,8 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def run(cmd: list[str], *, timeout: int = 120, check: bool = True) -> subprocess.CompletedProcess[str]:
-    proc = subprocess.run(cmd, cwd=str(ROOT), text=True, capture_output=True, timeout=timeout)
+def run(cmd: list[str], *, timeout: int = 120, check: bool = True, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.run(cmd, cwd=str(ROOT), text=True, capture_output=True, timeout=timeout, env=env)
     if check and proc.returncode != 0:
         raise RuntimeError(f"command failed ({proc.returncode}): {' '.join(cmd)}\n{proc.stdout[-2000:]}\n{proc.stderr[-2000:]}")
     return proc
@@ -82,7 +82,9 @@ def products_for(queue: str) -> dict[str, list[str]]:
         if product is None or case is None:
             continue
         harness = str(case.get("harness") or "")
-        if queue in ("q2", "q3", "q4") and harness != "client-tls":
+        if queue in ("q2", "q3") and harness != "client-tls":
+            continue
+        if queue == "q4" and harness not in ("client-tls", "server-ssh"):
             continue
         if queue == "q5" and harness not in ("server-tls", "server-ssh"):
             continue
@@ -103,6 +105,8 @@ def already_measured(queue: str, key: str, checks: list[str] | None = None) -> b
         data = overlay.read_json(_v2_path(key))
         return bool(data and data.get("profile_checks_version") == "v2" and data.get("pq_only_offer") is not None)
     data = overlay.read_json(_measurement_path(key)) or {}
+    if queue == "q4" and key.startswith("openssh/"):
+        return bool(isinstance(data.get("s1_host_key"), dict) and isinstance(data.get("s3_user_auth"), dict))
     if checks is None:
         checks = ["a3"] if queue == "q3" else ["c4", "c6"]
     field_by = {"a3": "a3_p384_chain", "c4": "c4_classical_fallback", "c6": "c6_interim_path"}
@@ -116,6 +120,9 @@ def measure_task(queue: str, key: str, timeout: int) -> dict[str, Any]:
     elif queue == "q3":
         cmd = [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "a3"]
         checks = ["a3"]
+    elif queue == "q4" and key.startswith("openssh/"):
+        cmd = [PYTHON, "scripts/measure_ssh_profile.py", "--case-key", key]
+        checks = ["s1", "s3"]
     else:
         cmd = [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "c4,c6"]
         checks = ["c4", "c6"]
@@ -189,9 +196,177 @@ def run_client_queue(queue: str, workers: int, timeout: int, limit_products: int
                 paths.append(f"index/results/evidence/profile-checks-v2/{slug}")
             else:
                 paths.append(f"index/results/evidence/profile-1.1/{slug}")
+        if queue == "q4" and product_id == "openssh":
+            paths.append("index/results/evidence/profile-1.1/ssh-reference")
         commit_message = f"overnight({queue}): {product_id} ({ok_count}/{len(keys)} rows)"
         sha = commit_and_push(paths, commit_message)
         print(f"{summary} commit={sha}", flush=True)
+
+
+def run_q5(limit_products: int | None = None) -> None:
+    import measure_no_cert
+
+    products = lib.load_products()
+    candidates = []
+    for product in products:
+        case = measure_no_cert.representative_case(product)
+        if case is not None:
+            candidates.append((product, case))
+    if limit_products:
+        candidates = candidates[:limit_products]
+    append_log(f"**Q5** started: {len(candidates)} server products with no certificate supplied.")
+    done = 0
+    for product, case in candidates:
+        pid = str(product["id"])
+        key = measure_no_cert.case_key(product, case)
+        proc = run([PYTHON, "scripts/measure_no_cert.py", "--product", pid], timeout=600, check=False)
+        path = measure_no_cert.NO_CERT_DIR / f"{pid}.json"
+        result = overlay.read_json(path) or {}
+        generated = bool(result.get("certificate_generated"))
+        summary = f"**Q5** product `{pid}`: no-cert run {'generated a certificate' if generated else 'generated no certificate'}"
+        if generated:
+            summary += f" (leaf key {result.get('leaf_key') or 'unknown'}, {len(result.get('certificates') or [])} certificate file records)"
+            fields = {
+                "certificate_origin": "product_default",
+                "leaf_key": str(result.get("leaf_key") or ""),
+                "chain": result.get("probe_chain") or [],
+                "handshake_signature": str(result.get("probe_signature") or ""),
+                "no_cert_evidence": overlay.rel(path),
+            }
+            if result.get("probe_raw_report"):
+                fields["probe_raw_report"] = result["probe_raw_report"]
+            overlay.update_measurement(key, fields)
+        if proc.returncode != 0:
+            summary += f"; runner error: {(proc.stderr or proc.stdout).strip()[-200:]}"
+        done += 1
+        summary += f" ({done}/{len(candidates)} products)."
+        append_log(summary)
+        refresh_overlay()
+        paths = [
+            "overnight-log.md",
+            "index/results/overlays/profile-1.1/index.json",
+            f"index/results/overlays/profile-1.1/cases/{pid}.json",
+            f"index/results/evidence/profile-1.1/no-cert/{pid}.json",
+        ]
+        if (ROOT / f"index/results/evidence/profile-1.1/no-cert/{pid}-probe.json").exists():
+            paths.append(f"index/results/evidence/profile-1.1/no-cert/{pid}-probe.json")
+        if generated:
+            paths.append(f"index/results/evidence/profile-1.1/{key.replace('/', '-')}")
+        sha = commit_and_push(paths, f"overnight(q5): {pid} no-cert default run")
+        print(summary, f"commit={sha}", flush=True)
+
+
+def run_q6(timeout: int = 15) -> None:
+    append_log("**Q6** started: probing public endpoints.")
+    proc = run([PYTHON, "scripts/profile_1_1_endpoints.py", "--as-of", AS_OF, "--timeout", str(timeout)], timeout=1800, check=False)
+    payload = overlay.read_json(overlay.ENDPOINTS_PATH) or {}
+    endpoints = payload.get("endpoints") or {}
+    counts = payload.get("counts") or {}
+    append_log(
+        f"**Q6** public endpoints: {len(endpoints)} endpoints measured, provisional result counts {json.dumps(counts, sort_keys=True)}"
+        + ("; runner error: " + (proc.stderr or proc.stdout).strip()[-200:] if proc.returncode != 0 else "")
+    )
+    paths = [
+        "overnight-log.md",
+        "index/results/overlays/profile-1.1/endpoints.json",
+        "index/results/evidence/profile-1.1/endpoints",
+    ]
+    sha = commit_and_push(paths, f"overnight(q6): public endpoints ({len(endpoints)} endpoints)")
+    print(f"Q6 endpoints={len(endpoints)} counts={counts} commit={sha}", flush=True)
+
+
+def run_morning() -> None:
+    # Run the full Python test suite once for the report.
+    test_env = os.environ.copy()
+    deps = Path("/private/var/folders/t7/l99vc0ds0y76v58240qpl08w0000gn/T/opencode/pydeps")
+    if deps.is_dir():
+        test_env["PYTHONPATH"] = str(deps) + (":" + test_env["PYTHONPATH"] if test_env.get("PYTHONPATH") else "")
+    test_proc = run(
+        [PYTHON, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"],
+        timeout=1200, check=False, env=test_env,
+    )
+    test_text = (test_proc.stdout or "") + "\n" + (test_proc.stderr or "")
+    ran = ""
+    status = "unknown"
+    for line in test_text.splitlines():
+        if line.startswith("Ran "):
+            ran = line.strip()
+        if line.strip() in ("OK", "FAILED") or line.startswith("FAILED"):
+            status = line.strip()
+    test_count = ran.replace("Ran ", "").split(" ")[0] if ran else "unknown"
+    base_commit = run(["git", "rev-parse", "--short", "HEAD"], timeout=30).stdout.strip()
+    overlay_index = overlay.read_json(overlay.OVERLAY_DIR / "index.json") or {}
+    cases = {}
+    for path in sorted(overlay.CASES_DIR.glob("*.json")):
+        data = overlay.read_json(path) or {}
+        cases.update(data.get("cases") or {})
+    check_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for item in cases.values():
+        for cid, payload in (item.get("checks") or {}).items():
+            check_counts[cid][str(payload.get("result"))] += 1
+    latest = lib.load_results().get("results") or []
+    rows_1_1 = sum(1 for row in latest if str(row.get("profile_version")) == "1.1")
+    endpoints = overlay.read_json(overlay.ENDPOINTS_PATH) or {}
+    evidence_v2 = sorted(overlay.STAGED_V2_DIR.glob("*/profile-checks.json"))
+    evidence_11 = sorted(overlay.STAGED_11_DIR.glob("*/measurements.json"))
+    no_cert_files = sorted((overlay.STAGED_11_DIR / "no-cert").glob("*.json")) if (overlay.STAGED_11_DIR / "no-cert").exists() else []
+    generated = []
+    for path in no_cert_files:
+        data = overlay.read_json(path) or {}
+        if data.get("certificate_generated"):
+            generated.append(str(data.get("product_id")))
+    lines = [
+        "# Profile 1.1 overnight run — morning report",
+        "",
+        f"Generated: {now()}. Provisional overlay only; frozen snapshot 1.1.7 and `index/results/latest.json` were not edited.",
+        "",
+        "## Queue results",
+        "",
+        f"- Q1 computed checks: `index/results/overlays/profile-1.1/` covers **{overlay_index.get('rows', len(cases))}** rows with all 23 cells.",
+        f"- Q2 K2/K3/A5/A6: **{len(evidence_v2)}** staged structured v2 profile-check measurements.",
+        f"- Q3/Q4 A3 on P-384 CA, C4, C6: **{len(evidence_11)}** staged profile 1.1 measurement files.",
+        f"- Q5 no-cert server runs: **{len(no_cert_files)}** product files; generated default certificate: **{len(generated)}**"
+        + (f" ({', '.join('`' + p + '`' for p in generated)})" if generated else ""),
+        f"- Q6 public endpoints: **{len(endpoints.get('endpoints') or {})}** endpoints probed into `endpoints.json`.",
+        "",
+        "## Provisional check results",
+        "",
+        "| Check | pass | fail | deprecated | not_in_nist_catalog | not_tested | could_not_test | interop_gap | not_applicable |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for cid in overlay.ALL_CHECKS:
+        counts = check_counts.get(cid, {})
+        lines.append(
+            f"| {cid} | {counts.get('pass', 0)} | {counts.get('fail', 0)} | {counts.get('deprecated', 0)} | "
+            f"{counts.get('not_in_nist_catalog', 0)} | {counts.get('not_tested', 0)} | {counts.get('could_not_test', 0)} | "
+            f"{counts.get('interop_gap', 0)} | {counts.get('not_applicable', 0)} |"
+        )
+    lines += [
+        "",
+        "## Open items and limits",
+        "",
+        "- Published rows remain profile 1.0; no row was relabelled to profile 1.1 and no data release was made.",
+        "- M1–M3 remain `not_tested` where applicable (`measurable_now: false`).",
+        "- A product-default no-cert run can capture a generated certificate but not always a full handshake signature; such C2/C3 cells stay `not_tested` with the missing evidence reason.",
+        "- SSH S2 has no client rows in the current index; S1/S3 are measured against existing SSH server rows where possible.",
+        "- Site copy and generated profile pages were not rebuilt during the overnight run.",
+        "",
+        "## Footer",
+        "",
+        f"- Base commit before this report commit: `{base_commit}`",
+        f"- Tests: `{ran or 'unknown'}` — status: **{status}**",
+        f"- Rows at profile 1.1: **{rows_1_1} / {len(latest)}**",
+        "- Open: owner review of the provisional overlay and any further data-release work; profile 1.1 sites/copy and full row relabelling remain pending.",
+        "",
+    ]
+    REPORT_PATH.write_text("\n".join(lines), encoding="utf-8")
+    append_log(f"**Morning report** written to `overnight-report.md`; tests {ran or 'unknown'} {status}; rows at profile 1.1 {rows_1_1}/{len(latest)}.")
+    run(["git", "add", "--", "overnight-log.md", "overnight-report.md"], timeout=60)
+    run(["git", "commit", "-m", f"overnight: morning report ({rows_1_1} of {len(latest)} rows at profile 1.1)"], timeout=120)
+    push = run(["git", "push", "origin", "HEAD:main"], timeout=180, check=False)
+    if push.returncode != 0:
+        raise RuntimeError(f"git push failed: {push.stderr[-1500:]}")
+    print(f"morning report committed and pushed; tests={ran} {status}; rows_at_1.1={rows_1_1}/{len(latest)}", flush=True)
 
 
 def main() -> int:
@@ -205,14 +380,14 @@ def main() -> int:
         run_client_queue(args.queue, args.workers, args.timeout, args.limit_products)
         return 0
     if args.queue == "q5":
-        print("Q5 handler not implemented yet", file=sys.stderr)
-        return 2
+        run_q5(args.limit_products)
+        return 0
     if args.queue == "q6":
-        print("Q6 handler not implemented yet", file=sys.stderr)
-        return 2
+        run_q6(timeout=15)
+        return 0
     if args.queue == "morning":
-        print("morning report handler not implemented yet", file=sys.stderr)
-        return 2
+        run_morning()
+        return 0
     return 2
 
 
