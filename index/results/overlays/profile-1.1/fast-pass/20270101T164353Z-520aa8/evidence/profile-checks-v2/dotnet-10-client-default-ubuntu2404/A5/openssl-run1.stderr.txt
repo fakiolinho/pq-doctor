@@ -1,0 +1,10 @@
+attempt_id=a-5cffbeedb9984ac7
+Unhandled exception. System.PlatformNotSupportedException: Algorithm 'MLDsa' is not supported on this platform.
+   at System.Security.Cryptography.MLDsa.ThrowIfNotSupported()
+   at System.Security.Cryptography.MLDsa.ImportFromPem(ReadOnlySpan`1 source)
+   at System.Security.Cryptography.X509Certificates.X509Certificate2.ExtractKeyFromPem[TAlg](ReadOnlySpan`1 keyPem, Func`2 factory, Func`2 import)
+   at System.Security.Cryptography.X509Certificates.X509Certificate2.ExtractKeyFromPem[TAlg](ReadOnlySpan`1 keyPem, ReadOnlySpan`1 labels, Func`2 factory, Func`2 import)
+   at System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(ReadOnlySpan`1 certPem, ReadOnlySpan`1 keyPem)
+   at Program.<Main>$(String[] args) in /harness/clients/dotnet/Request.cs:line 13
+   at Program.<Main>(String[] args)
+Aborted

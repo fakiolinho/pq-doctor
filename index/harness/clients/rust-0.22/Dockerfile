@@ -1,3 +1,4 @@
+# client source revision: A5 client certificate wiring + C4/R1 evidence
 # PQ index client fixture: rustls with the aws-lc-rs provider (default).
 FROM rust:1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f AS build
 RUN apt-get update \

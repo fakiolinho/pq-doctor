@@ -1,0 +1,64 @@
+{
+  "key": "5d47cd9df3fc7bd04a97bcc658f13fcca3aa5018f1f30789d9887703db7a3fe8",
+  "harness_commit": "90133afe",
+  "peer_versions": {
+    "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+    "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]"
+  },
+  "check_definition_hashes": {
+    "K2": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+    "K3": "9fc9b3d2a0204315d946a2d856f6266eea2c37d4c066178c093bc611909d216d",
+    "A5": "a9ba6c6cf026c2b697a5d4b34bb35e48c455b69812211f47b9a48a2a02bd6c88",
+    "A6": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+    "A3": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+    "C4": "ff61adc1f2a5207cdbceb6ea58a0bdb1fe118d8907d9855189909fe2f3050b35",
+    "C6": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354"
+  },
+  "judging_date": "2027-01-01",
+  "catalog_version": "0.1.0",
+  "run_at": "2027-01-01T13:06:22Z",
+  "passed": true,
+  "queues": {
+    "q2": {
+      "returncode": 0,
+      "passed": true
+    },
+    "q3": {
+      "returncode": 0,
+      "passed": true
+    },
+    "q4": {
+      "returncode": 0,
+      "passed": true
+    }
+  },
+  "b7_controls": {
+    "positive_pq": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nDONE"
+    },
+    "negative_classical": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nPeer Temp Key: X25519, 253 bits\nHTTP/1.0 200 ok\nContent-type: text/plain\n\nError opening 'cdn-cgi/trace' mode='r'\n289D38A3FFFF0000:error:80000002:system library:BIO_new_file:No such file or directory:crypto/bio/bss_file.c:67:calling fopen(cdn-cgi/trace, r)\n289D38A3FFFF0000:error:10000080:BIO routines:BIO_new_file:no such file:crypto/bio/bss_file.c:75:"
+    },
+    "mldsa": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nDONE"
+    },
+    "passed": true
+  },
+  "files": {
+    "q2": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270101T130404Z-a8344a/controls/q2.json",
+      "sha256": "de2ea78b9eba6a6c182af883432dd00c278f912a17aab8c1ff506c1a317d89a0"
+    },
+    "q3": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270101T130404Z-a8344a/controls/q3.json",
+      "sha256": "23fbd19b0a77bfadcc2a59d5c98791f73a2e0a7f761ec62b6b676194562f440a"
+    },
+    "q4": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270101T130404Z-a8344a/controls/q4.json",
+      "sha256": "b3bf73812591c43e691825368b615fe7c810d64db46dcb4e046d2f68614ea84a"
+    }
+  }
+}

@@ -1,0 +1,254 @@
+{
+  "worker": "8",
+  "network": "pq-worker-8",
+  "servers": [
+    {
+      "config_hash": "32181820d75fb74d78c8a8bb",
+      "name": "pq-worker8-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "cert_name": "server.crt",
+        "key_name": "server.key",
+        "ca_name": "ca.crt",
+        "mode": "mtls",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-5be42f15ee7f4df7"
+        },
+        {
+          "cell": "deno/2.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-aa66920faa8f4736"
+        },
+        {
+          "cell": "deno/2.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-741ccfb7ee6f458d"
+        },
+        {
+          "cell": "openssl/3.0/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-7efc9963517042fc"
+        },
+        {
+          "cell": "openssl/3.0/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-c8da86b23f464530"
+        },
+        {
+          "cell": "openssl/3.0/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-01baaa50dda64adb"
+        },
+        {
+          "cell": "java/21/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-14487bb68cac4ab7"
+        },
+        {
+          "cell": "java/21/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-5b1e1c08b7954e97"
+        },
+        {
+          "cell": "java/21/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-a43c6870b40d45d9"
+        },
+        {
+          "cell": "openssl/3.2/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-cae36dbe4fbb448e"
+        },
+        {
+          "cell": "openssl/3.2/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-8b5e510c9d6c4338"
+        },
+        {
+          "cell": "openssl/3.2/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-ad4f681546784f48"
+        },
+        {
+          "cell": "deno/2.7/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-6b9b9b95f5604b3d"
+        },
+        {
+          "cell": "deno/2.7/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-8635e31efc7841a0"
+        },
+        {
+          "cell": "deno/2.7/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-ba2346e946154177"
+        }
+      ],
+      "started_at": "2027-01-01T18:14:07Z"
+    },
+    {
+      "config_hash": "4bcdd310c7effd2a6e97247a",
+      "name": "pq-worker8-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": true,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-a7e1cbedd75048f2"
+        },
+        {
+          "cell": "deno/2.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-d3f8de04dbfc431a"
+        },
+        {
+          "cell": "deno/2.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-9ca0c2298e814d1d"
+        },
+        {
+          "cell": "deno/2.3/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-e6304354106941cd"
+        },
+        {
+          "cell": "openssl/3.0/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-709e8357882a47fc"
+        },
+        {
+          "cell": "openssl/3.0/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-cff004c38c794de7"
+        },
+        {
+          "cell": "openssl/3.0/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-ad282996b5654aa1"
+        },
+        {
+          "cell": "openssl/3.0/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-0ccc605a67154a5a"
+        },
+        {
+          "cell": "java/21/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-2bf94df44d3d4724"
+        },
+        {
+          "cell": "java/21/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-f5d07892b21345e0"
+        },
+        {
+          "cell": "java/21/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-009bab61807d43f7"
+        },
+        {
+          "cell": "java/21/client/default/temurin-jdk",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-1b5fab38c8764294"
+        },
+        {
+          "cell": "openssl/3.2/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-d5a28a12245d4f4e"
+        },
+        {
+          "cell": "openssl/3.2/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-6d29fc6b57c04123"
+        },
+        {
+          "cell": "openssl/3.2/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-c86d1ac224ff48b5"
+        },
+        {
+          "cell": "openssl/3.2/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-aa7048db46d94fcc"
+        },
+        {
+          "cell": "deno/2.7/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-d8cb5aacacfb442e"
+        },
+        {
+          "cell": "deno/2.7/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-717b6b1c46b34b56"
+        },
+        {
+          "cell": "deno/2.7/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-e105d2a08059408b"
+        },
+        {
+          "cell": "deno/2.7/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-7a22db3afa8c4766"
+        }
+      ],
+      "started_at": "2027-01-01T18:13:34Z"
+    }
+  ]
+}

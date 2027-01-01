@@ -2,7 +2,7 @@
   "as_of": "2027-01-01",
   "cases": {
     "rocky-linux/10/server/default/test-image": {
-      "certificate_origin": "product_default",
+      "certificate_origin": "harness",
       "checks": {
         "A1": {
           "controls_passed": null,
@@ -112,24 +112,25 @@
         "C2": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-10-server-default-test-image.json"
           ],
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C3": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-10-server-default-test-image.json"
@@ -137,13 +138,14 @@
           "p256_ca_in_chain": false,
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
           "public_web_endpoint": false,
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C4": {
           "controls_passed": null,
@@ -298,12 +300,14 @@
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-10-server-default-test-image.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -363,7 +367,7 @@
       "role": "server"
     },
     "rocky-linux/8/server/default/test-image": {
-      "certificate_origin": "product_default",
+      "certificate_origin": "harness",
       "checks": {
         "A1": {
           "controls_passed": null,
@@ -421,6 +425,7 @@
               "stack": "unrecorded"
             }
           ],
+          "reason": "Host image nginx serves an ML-DSA-65 test certificate: no. failed (SSL: error:0609E09C:digital envelope routines:pkey_set_type:unsupported algorithm error:0B09406F:x509 certificate routines:x509_pubkey_decode:unsupported algorithm error:14",
           "repeats": 1,
           "result": "fail"
         },
@@ -474,24 +479,25 @@
         "C2": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-8-server-default-test-image.json"
           ],
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C3": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-8-server-default-test-image.json"
@@ -499,13 +505,14 @@
           "p256_ca_in_chain": false,
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
           "public_web_endpoint": false,
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C4": {
           "controls_passed": null,
@@ -562,6 +569,7 @@
               "stack": "unrecorded"
             }
           ],
+          "reason": "profile verdict not_ready: Host image nginx serves an ML-DSA-65 test certificate: no. failed (SSL: error:0609E09C:digital envelope routines:pkey_set_type:unsupported algorithm error:0B09406F:x509 certificate routines:x509_pubkey_decode:unsupported algorithm error:14",
           "repeats": 1,
           "result": "fail"
         },
@@ -660,15 +668,16 @@
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-8-server-default-test-image.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
-              "result": "not_tested",
+              "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
-          "result": "not_tested"
+          "result": "not_applicable"
         },
         "S1": {
           "controls_passed": null,
@@ -726,7 +735,7 @@
       "role": "server"
     },
     "rocky-linux/9/server/default/test-image": {
-      "certificate_origin": "product_default",
+      "certificate_origin": "harness",
       "checks": {
         "A1": {
           "controls_passed": null,
@@ -784,6 +793,7 @@
               "stack": "unrecorded"
             }
           ],
+          "reason": "Host image nginx serves an ML-DSA-65 test certificate: no. TLS handshake failed: server refused every PQ group (handshake_failure)",
           "repeats": 1,
           "result": "fail"
         },
@@ -837,24 +847,25 @@
         "C2": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-9-server-default-test-image.json"
           ],
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C3": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-9-server-default-test-image.json"
@@ -862,13 +873,14 @@
           "p256_ca_in_chain": false,
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
           "public_web_endpoint": false,
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C4": {
           "controls_passed": null,
@@ -925,6 +937,7 @@
               "stack": "unrecorded"
             }
           ],
+          "reason": "profile verdict not_ready: Host image nginx serves an ML-DSA-65 test certificate: no. TLS handshake failed: server refused every PQ group (handshake_failure)",
           "repeats": 1,
           "result": "fail"
         },
@@ -1023,15 +1036,16 @@
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-9-server-default-test-image.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
-              "result": "fail",
+              "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
-          "result": "fail"
+          "result": "not_applicable"
         },
         "S1": {
           "controls_passed": null,
@@ -1089,7 +1103,7 @@
       "role": "server"
     },
     "rocky-linux/9/server/policy-pq/test-image": {
-      "certificate_origin": "product_default",
+      "certificate_origin": "harness",
       "checks": {
         "A1": {
           "controls_passed": null,
@@ -1199,24 +1213,25 @@
         "C2": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-9-server-policy-pq-test-image.json"
           ],
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C3": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-9-server-policy-pq-test-image.json"
@@ -1224,13 +1239,14 @@
           "p256_ca_in_chain": false,
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
           "public_web_endpoint": false,
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C4": {
           "controls_passed": null,
@@ -1385,12 +1401,14 @@
           "evidence": [
             "index/results/raw/2026-12-29/rocky-linux-9-server-policy-pq-test-image.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },

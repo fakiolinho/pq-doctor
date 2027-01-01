@@ -13,6 +13,17 @@ import (
 	"strings"
 )
 
+var curveNameByID = map[tls.CurveID]string{
+	tls.X25519:             "X25519",
+	tls.CurveP256:          "SecP256r1",
+	tls.CurveP384:          "SecP384r1",
+	tls.CurveP521:          "SecP521r1",
+	tls.X25519MLKEM768:     "X25519MLKEM768",
+	tls.SecP256r1MLKEM768:  "SecP256r1MLKEM768",
+	tls.SecP384r1MLKEM1024: "SecP384r1MLKEM1024",
+	tls.MLKEM1024:          "MLKEM1024",
+}
+
 var curveByName = map[string]tls.CurveID{
 	"x25519":                tls.X25519,
 	"secp256r1":             tls.CurveP256,
@@ -30,7 +41,19 @@ func main() {
 		os.Exit(2)
 	}
 	certPath, keyPath, caPath, mode := os.Args[1], os.Args[2], os.Args[3], os.Args[4]
-	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true}
+	cfg.GetConfigForClient = func(chi *tls.ClientHelloInfo) (*tls.Config, error) {
+		names := make([]string, 0, len(chi.SupportedCurves))
+		for _, curve := range chi.SupportedCurves {
+			if name, ok := curveNameByID[curve]; ok {
+				names = append(names, name)
+			} else {
+				names = append(names, fmt.Sprintf("0x%04x", uint16(curve)))
+			}
+		}
+		fmt.Printf("client_hello supported_groups=%s hello_retry_request=%t\n", strings.Join(names, ","), chi.HelloRetryRequest)
+		return nil, nil
+	}
 	cert, err := tls.LoadX509KeyPair(certPath, keyPath)
 	if err != nil {
 		panic(err)
@@ -82,9 +105,9 @@ func main() {
 		Addr:      ":8443",
 		TLSConfig: cfg,
 		Handler:   handler,
-		ConnState: func(_ net.Conn, state http.ConnState) {
+		ConnState: func(conn net.Conn, state http.ConnState) {
 			if state == http.StateNew {
-				fmt.Println("tcp_accept")
+				fmt.Printf("tcp_accept remote=%s\n", conn.RemoteAddr().String())
 			}
 		},
 	}

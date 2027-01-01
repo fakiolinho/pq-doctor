@@ -1,0 +1,19 @@
+attempt_id=a-9699708ceb6e4a50
+
+============================================================
+Deno has panicked. This is a bug in Deno. Please report this
+at https://github.com/denoland/deno/issues/new.
+If you can reliably reproduce this panic, include the
+reproduction steps and re-run with the RUST_BACKTRACE=1 env
+var set and include the backtrace in your report.
+
+Platform: linux aarch64
+Version: 2.4.5
+Args: ["deno", "run", "--allow-net", "--allow-env", "--allow-read", "--cert", "/harness/tls/tls.crt", "/harness/clients/deno/request.js", "https://subject:8443/cdn-cgi/trace"]
+
+View stack trace at:
+https://panic.deno.com/v2.4.5/aarch64-unknown-linux-gnu/g376uEo5r9zFo54r0Fw44r0Fwk4s0Fwpn3wEg194wE45n3pFonzwqEgj3jlE4o7-0E40xn1E42-6uE497zmE43myvEgixIguxIA
+
+thread 'main' panicked at ext/tls/lib.rs:258:8:
+invalid client key or certificate: General("failed to parse private key as RSA, ECDSA, or EdDSA")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

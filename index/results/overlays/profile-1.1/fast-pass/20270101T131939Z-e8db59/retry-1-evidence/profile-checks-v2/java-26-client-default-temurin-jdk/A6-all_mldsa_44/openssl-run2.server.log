@@ -1,0 +1,41 @@
+attempt_id=a-06b472b5d7094be4 proxy_accept client=172.27.0.14:53218 upstream=172.27.0.3:8443 upstream_local=172.27.0.2:35468 client_hello_random=0f22588007251075fc233dc242b1859480a6436d1e1736eaf77b436de03da240
+attempt_id=a-06b472b5d7094be4 proxy_close
+attempt_id=a-06b472b5d7094be4 raw_server_log_begin
+<<< TLS 1.2, RecordHeader [length 0005]
+    16 03 03 01 c3
+<<< TLS 1.3, Handshake [length 01c3], ClientHello
+    01 00 01 bf 03 03 0f 22 58 80 07 25 10 75 fc 23
+    3d c2 42 b1 85 94 80 a6 43 6d 1e 17 36 ea f7 7b
+    43 6d e0 3d a2 40 20 45 62 2f 61 30 fc b0 5f 41
+    51 09 52 4d d7 a1 1c 93 fe ac a0 6c 6e d2 3d 92
+    84 94 8c e3 4f 59 0e 00 3e 13 02 13 01 13 03 c0
+    2c c0 2b cc a9 c0 30 cc a8 c0 2f 00 9f cc aa 00
+    a3 00 9e 00 a2 c0 24 c0 28 c0 23 c0 27 00 6b 00
+    6a 00 67 00 40 c0 0a c0 14 c0 09 c0 13 00 39 00
+    38 00 33 00 32 00 ff 01 00 01 38 00 00 00 0c 00
+    0a 00 00 07 73 75 62 6a 65 63 74 00 05 00 05 01
+    00 00 00 00 00 0a 00 16 00 14 00 1d 00 17 00 18
+    00 19 00 1e 01 00 01 01 01 02 01 03 01 04 00 0b
+    00 02 01 00 00 10 00 0e 00 0c 02 68 32 08 68 74
+    74 70 2f 31 2e 31 00 11 00 09 00 07 02 00 04 00
+    00 00 00 00 17 00 00 00 23 00 00 00 0d 00 26 00
+    24 04 03 05 03 06 03 08 07 08 08 08 04 08 05 08
+    06 08 09 08 0a 08 0b 04 01 05 01 06 01 04 02 03
+    03 03 01 03 02 00 2b 00 05 04 03 04 03 03 00 2d
+    00 02 01 01 00 32 00 2c 00 2a 04 03 05 03 06 03
+    08 07 08 08 08 04 08 05 08 06 08 09 08 0a 08 0b
+    04 01 05 01 06 01 04 02 03 03 03 01 03 02 02 03
+    02 01 02 02 00 33 00 6b 00 69 00 1d 00 20 b5 ba
+    32 6d 18 d9 7b 8a d5 87 00 26 23 39 fa 41 da 9e
+    ec 91 7b 08 ab 97 da 16 92 56 7a 94 1c 32 00 17
+    00 41 04 a3 55 3f d7 ca a3 66 4c 38 0f fc 94 ca
+    12 c4 c8 a7 74 ed 10 b4 f3 6b 9a 38 2b 12 72 fc
+    32 77 31 17 bc df 32 d9 c2 4b 4b b9 26 30 29 07
+    bf a0 c5 be 8b 4d 49 97 f8 de 99 5f 22 41 c6 3e
+    1f 2a 62
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+289DB3BAFFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:
+attempt_id=a-06b472b5d7094be4 raw_server_log_end

@@ -1,0 +1,296 @@
+{
+  "worker": "2",
+  "network": "pq-worker-2",
+  "servers": [
+    {
+      "config_hash": "32181820d75fb74d78c8a8bb",
+      "name": "pq-worker2-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "cert_name": "server.crt",
+        "key_name": "server.key",
+        "ca_name": "ca.crt",
+        "mode": "mtls",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-d835574b46ee4c94"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-45cb5fc9da724211"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-1bb6e74a44204353"
+        },
+        {
+          "cell": "perl/5.36/client/default/debian-bookworm",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-8e8c000a53c24e9c"
+        },
+        {
+          "cell": "perl/5.36/client/default/debian-bookworm",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-a76668d99d134e5e"
+        },
+        {
+          "cell": "perl/5.36/client/default/debian-bookworm",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-7a34677b65ad487c"
+        },
+        {
+          "cell": "node/20/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-c53de6cc0ed84e82"
+        },
+        {
+          "cell": "node/20/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-d0141eb1305c43b2"
+        },
+        {
+          "cell": "node/20/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-ab587f6165404e00"
+        },
+        {
+          "cell": "java/26/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-19084cf694bc4522"
+        },
+        {
+          "cell": "java/26/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-b6288d3579da4a95"
+        },
+        {
+          "cell": "java/26/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-e2b607691c264779"
+        },
+        {
+          "cell": "go/1.26/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-6b06a573bbca49e7"
+        },
+        {
+          "cell": "go/1.26/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-b8f8dfc259774895"
+        },
+        {
+          "cell": "go/1.26/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-e88a957212b841ba"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-3e1a4f2d1b254367"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-c06392c680ca4c84"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-d6bdc9c51cf0486c"
+        }
+      ],
+      "started_at": "2027-01-01T18:14:07Z"
+    },
+    {
+      "config_hash": "4bcdd310c7effd2a6e97247a",
+      "name": "pq-worker2-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": true,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-5e0e50aaf6d74968"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-67f9865054064515"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-29515f9fbdb84fd0"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-804f605bae8f4857"
+        },
+        {
+          "cell": "perl/5.36/client/default/debian-bookworm",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-9d3e9b79a38648df"
+        },
+        {
+          "cell": "perl/5.36/client/default/debian-bookworm",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-b0591cd954da4bcf"
+        },
+        {
+          "cell": "perl/5.36/client/default/debian-bookworm",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-f697411779d54155"
+        },
+        {
+          "cell": "perl/5.36/client/default/debian-bookworm",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-e76c46ef2e344369"
+        },
+        {
+          "cell": "node/20/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-b696b3824ade4d33"
+        },
+        {
+          "cell": "node/20/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-9b3f874ed62e4338"
+        },
+        {
+          "cell": "node/20/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-f5d806bdda44467b"
+        },
+        {
+          "cell": "node/20/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-64d40ddd91f04da8"
+        },
+        {
+          "cell": "java/26/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-8b2f2b203b98438c"
+        },
+        {
+          "cell": "java/26/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-501a8a210d8145ab"
+        },
+        {
+          "cell": "java/26/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-268aebac3b9c4fbd"
+        },
+        {
+          "cell": "java/26/client/default/temurin-jdk",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-9bc728d22ed749d4"
+        },
+        {
+          "cell": "go/1.26/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-647294f85dad46d5"
+        },
+        {
+          "cell": "go/1.26/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-a672b274d0e24e1e"
+        },
+        {
+          "cell": "go/1.26/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-f1c9330768c547f5"
+        },
+        {
+          "cell": "go/1.26/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-29cd45d5cfe54dc1"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-314da798d3f24377"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-2f5c28f3ec814405"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-6b541eebcd594fc3"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-fc656c79dd264441"
+        }
+      ],
+      "started_at": "2027-01-01T18:13:35Z"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ import measure_profile_1_1 as mp11  # noqa: E402
 CHECKS = ("K2", "K3", "A5", "A6", "A3", "C4", "C6")
 _CHECKS_CACHE: list[dict[str, Any]] | None = None
 _FIXTURE_CACHE: dict[str, str] = {}
+_CACHE_LOCK = threading.Lock()
 
 
 def _sha(text: str) -> str:
@@ -38,9 +40,40 @@ HARNESS_PATHS = [
     "scripts/profile_fast.py",
     "scripts/profile_1_1_overlay.py",
     "scripts/profile_controls.py",
+    "scripts/index_profile.py",
     "index/harness",
     "index/profile/checks.yaml",
 ]
+
+_DIRTY_CACHE: list[str] | None = None
+
+
+def dirty_harness_files(*, refresh: bool = False) -> list[str]:
+    global _DIRTY_CACHE
+    if _DIRTY_CACHE is not None and not refresh:
+        return list(_DIRTY_CACHE)
+    proc = subprocess.run(
+        ["git", "status", "--porcelain", "--", *HARNESS_PATHS],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=30,
+    )
+    files: list[str] = []
+    for line in (proc.stdout or "").splitlines():
+        if not line.strip():
+            continue
+        path = line[3:].strip()
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1]
+        files.append(path)
+    _DIRTY_CACHE = files
+    return list(files)
+
+
+def require_clean_harness() -> None:
+    dirty = dirty_harness_files()
+    if dirty:
+        raise RuntimeError(
+            "refusing cell reuse/provenance: uncommitted harness paths: " + ", ".join(dirty)
+        )
 
 
 def harness_commit() -> str:
@@ -60,9 +93,11 @@ def harness_commit() -> str:
 
 def check_definition_hash(check_id: str) -> str:
     global _CHECKS_CACHE
-    if _CHECKS_CACHE is None:
-        _CHECKS_CACHE = index_profile.load_checks()
-    definition = next((item for item in _CHECKS_CACHE if str(item.get("id")) == check_id), None)
+    with _CACHE_LOCK:
+        if _CHECKS_CACHE is None:
+            _CHECKS_CACHE = index_profile.load_checks()
+        checks = _CHECKS_CACHE
+    definition = next((item for item in checks if str(item.get("id")) == check_id), None)
     if definition is None:
         return _sha(f"missing:{check_id}")
     return _sha(json.dumps(definition, sort_keys=True, separators=(",", ":")))
@@ -144,7 +179,8 @@ def _tree_hash(directories: list[Path]) -> str:
 
 
 def certificate_fixture_hash(check_id: str) -> str:
-    cached = _FIXTURE_CACHE.get(check_id)
+    with _CACHE_LOCK:
+        cached = _FIXTURE_CACHE.get(check_id)
     if cached:
         return cached
     tls = ROOT / "index" / "harness" / "tls"
@@ -159,7 +195,8 @@ def certificate_fixture_hash(check_id: str) -> str:
     else:
         dirs = []
     value = _tree_hash(dirs)
-    _FIXTURE_CACHE[check_id] = value
+    with _CACHE_LOCK:
+        _FIXTURE_CACHE[check_id] = value
     return value
 
 
@@ -220,6 +257,7 @@ def reference_server_config_hash(check_id: str) -> str:
         }
     else:
         config = {"check": check_id}
+    config = {"server": config, "tls_tickets": "disabled", "tls_session_cache": "disabled"}
     return _sha(json.dumps(config, sort_keys=True, separators=(",", ":")))
 
 
@@ -246,7 +284,38 @@ def cell_provenance(
     return fields
 
 
+def attempt_attribution(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    runs = dict(payload.get("runs") or {}) if isinstance(payload.get("runs"), dict) else {}
+    preflight_runs = payload.get("preflight_runs") if isinstance(payload.get("preflight_runs"), dict) else {}
+    for peer, items in preflight_runs.items():
+        existing = runs.setdefault(peer, [])
+        if isinstance(existing, list) and isinstance(items, list):
+            runs[peer] = list(existing) + [item for item in items if isinstance(item, dict)]
+    out: list[dict[str, Any]] = []
+    for peer, items in runs.items():
+        if not isinstance(items, list):
+            continue
+        for run_item in items:
+            if not isinstance(run_item, dict):
+                continue
+            probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+            phase = run_item.get("phase_timing") if isinstance(run_item.get("phase_timing"), dict) else {}
+            out.append({
+                "peer": str(peer),
+                "attempt": run_item.get("attempt"),
+                "attempt_id": str(run_item.get("attempt_id") or ""),
+                "client_stdout": str(probe.get("stdout") or ""),
+                "client_stderr": str(probe.get("stderr") or ""),
+                "server_log": str(probe.get("server_log") or ""),
+                "resumption_disabled": run_item.get("resumption_disabled") is True,
+                "failure_phase": phase.get("failure_phase"),
+            })
+    return out
+
+
 def is_reusable(payload: Any, expected: dict[str, Any]) -> bool:
+    if dirty_harness_files():
+        return False
     if not isinstance(payload, dict):
         return False
     provenance = payload.get("cell_provenance")
@@ -271,7 +340,9 @@ def attach_v2_provenance(
     subject_image_digest: str,
     peer_versions: dict[str, str] | None = None,
     controls_ref: dict[str, Any] | None = None,
+    only_checks: set[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
+    require_clean_harness()
     provs = {
         check_id: cell_provenance(
             product=product, case=case, check_id=check_id,
@@ -281,21 +352,23 @@ def attach_v2_provenance(
     }
     commit = provs["K2"]["harness_commit"]
     for check_id, field in (("K2", "pq_only_handshake"), ("K3", "retry_handshake"), ("A5", "mtls_handshake")):
+        if only_checks is not None and check_id not in only_checks:
+            continue
         payload = stored.get(field)
         if isinstance(payload, dict):
             payload["cell_provenance"] = provs[check_id]
             payload["evidence_commit"] = commit
-            if controls_ref:
-                payload["controls_provenance"] = controls_ref
+            payload["attempt_attribution"] = attempt_attribution(payload)
             if controls_ref:
                 payload["controls_provenance"] = controls_ref
     cases = stored.get("signature_cases")
-    if isinstance(cases, dict):
+    if isinstance(cases, dict) and (only_checks is None or "A6" in only_checks):
         for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
             payload = cases.get(name)
             if isinstance(payload, dict):
                 payload["cell_provenance"] = provs["A6"]
                 payload["evidence_commit"] = commit
+                payload["attempt_attribution"] = attempt_attribution(payload)
                 if controls_ref:
                     payload["controls_provenance"] = controls_ref
     return provs
@@ -309,8 +382,12 @@ def attach_p11_provenance(
     subject_image_digest: str,
     peer_versions: dict[str, str] | None = None,
     controls_ref: dict[str, Any] | None = None,
+    evidence_root: Path | None = None,
+    only_checks: set[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    path = mp11.EVIDENCE_ROOT / case_key.replace("/", "-") / "measurements.json"
+    require_clean_harness()
+    base_root = Path(evidence_root) if evidence_root is not None else mp11.EVIDENCE_ROOT
+    path = base_root / case_key.replace("/", "-") / "measurements.json"
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     provs = {
         check_id: cell_provenance(
@@ -321,10 +398,15 @@ def attach_p11_provenance(
     }
     commit = provs["A3"]["harness_commit"]
     for check_id, field in (("A3", "a3_p384_chain"), ("C4", "c4_classical_fallback"), ("C6", "c6_interim_path")):
+        if only_checks is not None and check_id not in only_checks:
+            continue
         payload = data.get(field)
         if isinstance(payload, dict):
             payload["cell_provenance"] = provs[check_id]
             payload["evidence_commit"] = commit
+            payload["attempt_attribution"] = attempt_attribution(payload)
+            if controls_ref:
+                payload["controls_provenance"] = controls_ref
     if data:
         path.write_text(json.dumps(data, indent=2, sort_keys=False) + "\n", encoding="utf-8")
     return provs

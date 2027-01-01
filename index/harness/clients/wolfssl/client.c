@@ -27,7 +27,24 @@ int main(int argc, char **argv) {
     WOLFSSL_CTX *ctx = wolfSSL_CTX_new(wolfTLSv1_3_client_method());
     if (!ctx) { fprintf(stderr, "ctx failed\n"); return 1; }
     if (wolfSSL_CTX_load_verify_locations(ctx, ca, NULL) != WOLFSSL_SUCCESS) {
-        fprintf(stderr, "CA load failed\n"); return 1;
+        fprintf(stderr, "CA load failed\n");
+        return 1;
+    }
+    const char *client_cert = getenv("PQ_CLIENT_CERT");
+    const char *client_key = getenv("PQ_CLIENT_KEY");
+    if (client_cert && client_key) {
+        if (wolfSSL_CTX_use_certificate_chain_file(ctx, client_cert) != WOLFSSL_SUCCESS) {
+            fprintf(stderr, "client certificate load failed\n");
+            return 1;
+        }
+        if (wolfSSL_CTX_use_PrivateKey_file(ctx, client_key, WOLFSSL_FILETYPE_PEM) != WOLFSSL_SUCCESS) {
+            fprintf(stderr, "client private key load failed\n");
+            return 1;
+        }
+        if (wolfSSL_CTX_check_private_key(ctx) != WOLFSSL_SUCCESS) {
+            fprintf(stderr, "client private key does not match certificate\n");
+            return 1;
+        }
     }
     wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_PEER, NULL);
     WOLFSSL *ssl = wolfSSL_new(ctx);

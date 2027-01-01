@@ -1,0 +1,33 @@
+{
+  "format": "postquantumindex-profile-controls/1",
+  "queue": "q3",
+  "run_at": "2027-01-01T16:46:22Z",
+  "passed": true,
+  "checks": {
+    "A3": {
+      "positive": {
+        "expected": "pass",
+        "result": "pass",
+        "passed": true,
+        "evidence": [
+          "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/controls/q3-node-pair/positive/openssl-run1.stdout.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/controls/q3-node-pair/positive/openssl-run1.stderr.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/controls/q3-node-pair/positive/openssl-run1.server.log"
+        ]
+      },
+      "negative": {
+        "expected": "could_not_test",
+        "result": "could_not_test",
+        "passed": true,
+        "evidence": [
+          "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/controls/q3-node-pair/negative/openssl-run1.stdout.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/controls/q3-node-pair/negative/openssl-run1.stderr.txt",
+          "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/controls/q3-node-pair/negative/openssl-run1.server.log"
+        ]
+      },
+      "passed": true,
+      "negative_reason": "certificate could not be verified: unable to verify the first certificate",
+      "note": "Node 22 with NODE_EXTRA_CA_CERTS must pass A3; the same Node without the CA anchor must not pass (trust error -> could_not_test)"
+    }
+  }
+}

@@ -71,29 +71,52 @@ def read_json(path: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def fast_pass_evidence_roots() -> list[Path]:
+    """Run-id evidence roots in chronological order (base evidence, retries)."""
+    base = OVERLAY_DIR / "fast-pass"
+    roots: list[Path] = []
+    if not base.is_dir():
+        return roots
+    for run_dir in sorted(p for p in base.iterdir() if p.is_dir()):
+        summary = read_json(run_dir / "summary.json") or {}
+        if summary.get("void"):
+            continue
+        for candidate in sorted(p for p in run_dir.iterdir() if p.is_dir()):
+            if candidate.name == "evidence" or (candidate.name.startswith("retry-") and candidate.name.endswith("-evidence")):
+                roots.append(candidate)
+    return roots
+
+
+def _merge_evidence_root(out: dict[str, dict[str, Any]], root: Path) -> None:
+    for path in sorted((root / "profile-checks-v2").glob("*/profile-checks.json")):
+        data = read_json(path)
+        if not data:
+            continue
+        key = str(data.get("case_key") or "")
+        if key:
+            out.setdefault(key, {}).update(data)
+    for path in sorted((root / "profile-1.1").glob("*/measurements.json")):
+        data = read_json(path)
+        if not data:
+            continue
+        key = str(data.get("case_key") or "")
+        if key:
+            out.setdefault(key, {}).update(data)
+
+
 def load_measurements() -> dict[str, dict[str, Any]]:
-    """Load staged v2 and 1.1 measurements keyed by case key."""
+    """Load baseline staged evidence and run-id fast-pass evidence keyed by case key."""
     out: dict[str, dict[str, Any]] = {}
-    for path in sorted(STAGED_V2_DIR.glob("*/profile-checks.json")):
-        data = read_json(path)
-        if not data:
-            continue
-        key = str(data.get("case_key") or "")
-        if key:
-            out.setdefault(key, {}).update(data)
-    for path in sorted(STAGED_11_DIR.glob("*/measurements.json")):
-        data = read_json(path)
-        if not data:
-            continue
-        key = str(data.get("case_key") or "")
-        if key:
-            out.setdefault(key, {}).update(data)
+    _merge_evidence_root(out, ROOT / "index/results/evidence")
+    for root in fast_pass_evidence_roots():
+        _merge_evidence_root(out, root)
     return out
 
 
-def update_measurement(case_key: str, fields: dict[str, Any]) -> Path:
+def update_measurement(case_key: str, fields: dict[str, Any], *, root_dir: Path | None = None) -> Path:
     slug = case_key.replace("/", "-")
-    out_dir = STAGED_11_DIR / slug
+    base = Path(root_dir) if root_dir is not None else STAGED_11_DIR
+    out_dir = base / slug
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "measurements.json"
     current = read_json(path) or {}
@@ -375,6 +398,88 @@ def weak_c5_observation(row: dict[str, Any], raw: dict[str, Any] | None, protoco
     return bool(reasons), reasons, sufficient
 
 
+CLASSICAL_GROUPS = {"X25519", "SecP256r1", "SecP384r1", "SecP521r1", "X448"}
+C4_STRONG_GROUPS = {"SecP384r1", "SecP521r1"}
+
+
+def c4_rule_a3(payload: dict[str, Any] | None) -> dict[str, Any]:
+    """C4: decided by the negotiated group on both reference peers (owner rule)."""
+    if not isinstance(payload, dict):
+        return {"result": "not_tested", "reason": "no classical-only reference-server handshake stored"}
+    peer_attempts = payload.get("peer_attempts") if isinstance(payload.get("peer_attempts"), dict) else {}
+    supported_groups: list[str] = []
+    classical_shares: list[str] = []
+    negotiated_by_peer: dict[str, list[str]] = {}
+    hrr = False
+    recorded_attempts: dict[str, list[dict[str, Any]]] = {}
+    for peer, attempts in peer_attempts.items():
+        groups_for_peer: list[str] = []
+        recorded_for_peer: list[dict[str, Any]] = []
+        for attempt in attempts or []:
+            if not isinstance(attempt, dict):
+                continue
+            attempt_groups = [str(g) for g in (attempt.get("supported_groups") or [])]
+            if not supported_groups:
+                supported_groups = attempt_groups
+            shares = [str(g) for g in (attempt.get("key_share_groups") or [])]
+            if not classical_shares:
+                classical_shares = [g for g in shares if g in CLASSICAL_GROUPS]
+            if attempt.get("hello_retry_request"):
+                hrr = True
+            group = str(attempt.get("negotiated_group") or attempt.get("selected_group") or "")
+            if group:
+                groups_for_peer.append(group)
+            copy = dict(attempt)
+            copy["classical_preference_first"] = next((g for g in attempt_groups if g in CLASSICAL_GROUPS), None)
+            recorded_for_peer.append(copy)
+        negotiated_by_peer[str(peer)] = groups_for_peer
+        recorded_attempts[str(peer)] = recorded_for_peer
+    if not supported_groups:
+        supported_groups = [str(g) for g in (payload.get("supported_groups") or [])]
+    if not classical_shares:
+        classical_shares = [g for g in (payload.get("key_share_groups") or []) if g in CLASSICAL_GROUPS]
+    classical_preference_first = next((g for g in supported_groups if g in CLASSICAL_GROUPS), None)
+    all_negotiated = [g for groups in negotiated_by_peer.values() for g in groups if g]
+    tiers = {g in C4_STRONG_GROUPS for g in all_negotiated}
+    peers_with_groups = [peer for peer, groups in negotiated_by_peer.items() if any(groups)]
+    if not all_negotiated:
+        result = "fail"
+        reason = "no negotiated group captured on the classical-only reference peers"
+    elif len(peers_with_groups) < max(1, len(negotiated_by_peer)):
+        result = "interop_gap"
+        reason = "one reference peer produced no negotiated group"
+    elif len(tiers) > 1:
+        result = "interop_gap"
+        reason = f"peers negotiated different tiers: {', '.join(sorted(set(all_negotiated)))}"
+    elif True in tiers:
+        result = "pass"
+        reason = ""
+    else:
+        result = "fail"
+        reason = f"both peers negotiated a curve below secp384r1: {', '.join(sorted(set(all_negotiated)))}"
+    out = dict(payload)
+    out.update({
+        "result": result,
+        "peers": payload.get("peers") or [],
+        "evidence": payload.get("evidence") or [],
+        "repeats": payload.get("repeats") or 0,
+        "controls_passed": payload.get("controls_passed"),
+        "classical_key_shares": classical_shares,
+        "classical_preference_first": classical_preference_first,
+        "hrr": hrr,
+        "highest_preference_classical_group": classical_preference_first or "",
+        "negotiated_by_peer": negotiated_by_peer,
+        "peer_attempts": recorded_attempts,
+        "selection_basis": "negotiated group on both reference peers",
+        "c4_rule": "negotiated_group",
+    })
+    if reason:
+        out["reason"] = reason
+    else:
+        out.pop("reason", None)
+    return out
+
+
 def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dict[str, Any] | None:
     if not isinstance(payload, dict):
         return None
@@ -395,9 +500,14 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "p256_ca_in_chain", "chrome_date", "public_web_endpoint", "changes_on",
         "as_of", "catalog_version", "mapping_note", "note",
         "selected_groups", "peer_selected_groups", "supported_groups", "preference_only", "reference_server",
+        "key_share_groups", "selection_basis", "server_groups", "reference_server_acceptance", "peer_attempts",
+        "hello_retry_request", "first_key_share",
+        "classical_control", "classical_key_shares", "classical_preference_first", "hrr",
+        "highest_preference_classical_group", "highest_preference_qualifies",
+        "negotiated_by_peer", "peer_attempts_recomputed",
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
         "ssh_host_key_tiers", "chosen_group", "evidence_commit", "parameter_sets",
-        "cell_provenance", "controls_provenance",
+        "cell_provenance", "controls_provenance", "attempt_attribution",
     ):
         if extra in payload:
             out[extra] = payload[extra]
@@ -479,8 +589,18 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
             if isinstance(entry.get("controls_provenance"), dict):
                 payload["controls_provenance"] = entry["controls_provenance"]
                 break
-        if result == "could_not_test":
-            reasons = [str((cases.get(name) or {}).get("reason") or "") for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")]
+        merged_attribution = []
+        for entry in present:
+            for item in (entry.get("attempt_attribution") or []):
+                if isinstance(item, dict):
+                    merged_attribution.append(item)
+        if merged_attribution:
+            payload["attempt_attribution"] = merged_attribution
+        if result in ("could_not_test", "fail"):
+            reasons = [
+                str((cases.get(name) or {}).get("reason") or "")
+                for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")
+            ]
             reason = next((r for r in reasons if r), "")
             if reason:
                 payload["reason"] = reason
@@ -649,9 +769,59 @@ def extract_tls_alert_and_hello(evidence_paths: list[str]) -> tuple[str, bool, b
     return alert, hello, has_close, text
 
 
+def extract_client_error_capture(evidence_paths: list[str]) -> str:
+    for _, body in _read_new_evidence(evidence_paths):
+        for line in body.splitlines():
+            line = line.strip()
+            if not line or line.startswith(("attempt_id=", "Bun v", "Node.js v")):
+                continue
+            return line[:400]
+    return ""
+
+
+PROXY_ACCEPT_RE = re.compile(
+    r"attempt_id=([^\s]+) proxy_accept client=(\S+) upstream=(\S+) "
+    r"upstream_local=(\S+) client_hello_random=([0-9a-fA-F]*)"
+)
+HEX_LINE_RE = re.compile(r"^\s+(?:[0-9a-fA-F]{2}(?:\s+|$))+$")
+
+
+def _raw_server_log(text: str, attempt_id: str) -> str | None:
+    match = re.search(
+        rf"attempt_id={re.escape(attempt_id)} raw_server_log_begin\n(.*?)\nattempt_id={re.escape(attempt_id)} raw_server_log_end",
+        text, re.S,
+    )
+    return match.group(1) if match else None
+
+
+def _openssl_client_hello_randoms(text: str) -> set[str]:
+    lines = text.splitlines()
+    randoms: set[str] = set()
+    i = 0
+    while i < len(lines):
+        if "Handshake" in lines[i] and "ClientHello" in lines[i]:
+            values: list[int] = []
+            j = i + 1
+            while j < len(lines) and HEX_LINE_RE.match(lines[j]):
+                values.extend(int(tok, 16) for tok in lines[j].split())
+                j += 1
+            if len(values) >= 38 and values[0] == 1:
+                randoms.add("".join(f"{b:02x}" for b in values[6:38]))
+            i = j
+        else:
+            i += 1
+    return randoms
+
+
+def _go_remote_addresses(text: str) -> set[str]:
+    return set(re.findall(r"tcp_accept remote=(\S+)", text))
+
+
 def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
     by_key = {str(row.get("key")): row for row in rows}
-    violations: dict[str, list[dict[str, str]]] = {"a2_a6": [], "evidence_commit": [], "fail_without_capture": []}
+    violations: dict[str, list[dict[str, str]]] = {
+        "a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": [], "missing_reason": [],
+    }
     param_field = {"ML-DSA-44": "all_mldsa_44", "ML-DSA-65": "all_mldsa_65", "ML-DSA-87": "all_mldsa_87"}
     for key, item in sorted(cases.items()):
         checks = item.get("checks") or {}
@@ -685,8 +855,99 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
                 # inspect aggregate evidence; parameter-level entries share it
                 pass
             alert, hello, _, _ = extract_tls_alert_and_hello(list(payload.get("evidence") or []))
-            if not alert and not hello:
+            client_error = extract_client_error_capture(list(payload.get("evidence") or []))
+            if not alert and not hello and not client_error:
                 violations["fail_without_capture"].append({"row": key, "check": cid, "evidence": ", ".join(payload.get("evidence") or []) or "none"})
+        # Gate e: every fail/could_not_test cell carries a one-line reason.
+        for cid, payload in checks.items():
+            if not isinstance(payload, dict):
+                continue
+            result = str(payload.get("result") or "")
+            if result in ("fail", "could_not_test") and not str(payload.get("reason") or "").strip():
+                violations["missing_reason"].append({"row": key, "check": cid, "result": result})
+        # Gate d: each measured attempt carries an attempt id in both client and server captures.
+        for cid in GATED_CHECKS:
+            payload = checks.get(cid) or {}
+            result = str(payload.get("result") or "")
+            if result not in ("pass", "fail", "could_not_test"):
+                continue
+            attributions = payload.get("attempt_attribution")
+            if not isinstance(attributions, list) or not attributions:
+                violations["attempt_attribution"].append({
+                    "row": key, "check": cid, "attempt_id": "",
+                    "reason": "no attempt attribution recorded",
+                })
+                continue
+            for item in attributions:
+                if not isinstance(item, dict):
+                    continue
+                attempt_id = str(item.get("attempt_id") or "")
+                peer = str(item.get("peer") or "")
+                reason = ""
+                if not attempt_id:
+                    reason = "attempt id missing"
+                elif not item.get("resumption_disabled"):
+                    reason = "TLS tickets/session resumption not disabled"
+                else:
+                    client_paths = [str(item.get("client_stdout") or ""), str(item.get("client_stderr") or "")]
+                    client_ok = False
+                    for pth in client_paths:
+                        if pth and (ROOT / pth).is_file():
+                            try:
+                                if attempt_id in (ROOT / pth).read_text(encoding="utf-8", errors="replace"):
+                                    client_ok = True
+                                    break
+                            except OSError:
+                                pass
+                    if not client_ok:
+                        reason = "client capture lacks attempt id"
+                    else:
+                        server_path = str(item.get("server_log") or "")
+                        server_file = ROOT / server_path if server_path else None
+                        if not server_file or not server_file.is_file():
+                            reason = "server log missing"
+                        else:
+                            text = server_file.read_text(encoding="utf-8", errors="replace")
+                            found = set(re.findall(r"attempt_id=([A-Za-z0-9._-]+)", text))
+                            if attempt_id not in text:
+                                reason = "server log lacks attempt id"
+                            elif found and found != {attempt_id}:
+                                reason = f"server log mixes attempt ids: {sorted(found)}"
+                            else:
+                                raw = _raw_server_log(text, attempt_id)
+                                accepts = PROXY_ACCEPT_RE.findall(text)
+                                raw_has_tls = bool(re.search(
+                                    r"ClientHello|tcp_accept remote=|request kex=|TLS handshake error|<<< TLS|>>> TLS",
+                                    raw,
+                                ))
+                                if raw is None:
+                                    reason = "raw server log section missing"
+                                elif not accepts and raw_has_tls:
+                                    reason = "server log lacks proxy connection marker"
+                                elif accepts:
+                                    if peer == "openssl":
+                                        randoms = _openssl_client_hello_randoms(raw)
+                                        for acc in accepts:
+                                            proxy_random = acc[4].lower()
+                                            if not re.fullmatch(r"[0-9a-f]{64}", proxy_random):
+                                                reason = "proxy did not log a ClientHello random"
+                                                break
+                                            if proxy_random not in randoms:
+                                                reason = "server ClientHello random does not match proxy wire random"
+                                                break
+                                    elif peer == "go":
+                                        remotes = _go_remote_addresses(raw)
+                                        for acc in accepts:
+                                            local = acc[3]
+                                            if local not in remotes:
+                                                reason = f"Go remote address {local} not found in server log"
+                                                break
+                                    else:
+                                        reason = f"unknown peer {peer!r}"
+                if reason:
+                    violations["attempt_attribution"].append({
+                        "row": key, "check": cid, "attempt_id": attempt_id, "reason": reason,
+                    })
     return violations
 
 
@@ -973,8 +1234,12 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
                             extra["chrome_date"] = "2027-03-15"
                         checks[cid] = dated_payload(cid, result, extra, reason=reason)
         elif cid == "C4":
-            measured = structured_result_from(measurement.get("c4_classical_fallback"), "C4")
-            checks[cid] = measured or empty_payload("not_tested", row, reason="no classical-only reference-server handshake stored")
+            raw_c4 = measurement.get("c4_classical_fallback")
+            if isinstance(raw_c4, dict):
+                recomputed = c4_rule_a3(raw_c4)
+                checks[cid] = structured_result_from(recomputed, "C4") or empty_payload("fail", row, reason="C4 recomputation failed")
+            else:
+                checks[cid] = empty_payload("not_tested", row, reason="no classical-only reference-server handshake stored")
         elif cid == "C5":
             failed, reasons, sufficient = weak_c5_observation(row, raw, protocol, ev)
             if failed:
@@ -1029,42 +1294,270 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         if dated_id in checks:
             checks[dated_id]["as_of"] = as_of
             checks[dated_id]["catalog_version"] = catalog_version
-    # R1: applies only when a handshake check failed with a capture from this run.
-    r1_candidates: list[tuple[str, dict[str, Any]]] = []
+    # R1 under owner rule A1: both halves must be captured for the failed
+    # handshake: the refusing side sent a named TLS alert, and the other side
+    # reported an error and exited within the handshake limit.
+    def _check_runs_for_r1(cid: str) -> list[tuple[str, dict[str, Any]]]:
+        raw_payloads: list[dict[str, Any]] = []
+        if cid in ("K2", "K3", "A5"):
+            field = {"K2": "pq_only_handshake", "K3": "retry_handshake", "A5": "mtls_handshake"}[cid]
+            payload = measurement.get(field)
+            if isinstance(payload, dict):
+                raw_payloads.append(payload)
+        elif cid in ("A3", "C6"):
+            field = {"A3": "a3_p384_chain", "C6": "c6_interim_path"}[cid]
+            payload = measurement.get(field)
+            if isinstance(payload, dict):
+                raw_payloads.append(payload)
+        elif cid == "A6":
+            for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
+                payload = (measurement.get("signature_cases") or {}).get(name)
+                if isinstance(payload, dict):
+                    raw_payloads.append(payload)
+        out: list[tuple[str, dict[str, Any]]] = []
+        for payload in raw_payloads:
+            runs_obj = payload.get("runs") if isinstance(payload.get("runs"), dict) else {}
+            for peer, items in runs_obj.items():
+                if not isinstance(items, list):
+                    continue
+                for run_item in items:
+                    if isinstance(run_item, dict):
+                        out.append((str(peer), run_item))
+        return out
+
+    def _attempt_error_text(run_item: dict[str, Any]) -> str:
+        probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+        paths = [str(probe.get("stderr") or ""), str(probe.get("stdout") or "")]
+        readable = [p for p in paths if p]
+        text = extract_client_error_capture(readable)
+        if text:
+            return text
+        return str(run_item.get("error_text") or run_item.get("runtime_error") or "").strip()[:400]
+
+    def _attempt_server_error_text(run_item: dict[str, Any]) -> str:
+        probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+        server_path = str(probe.get("server_log") or "")
+        if not server_path or not (ROOT / server_path).is_file():
+            return ""
+        return extract_client_error_capture([server_path])
+
+    def _exit_facts(run_item: dict[str, Any]) -> dict[str, Any]:
+        phase = run_item.get("phase_timing") if isinstance(run_item.get("phase_timing"), dict) else {}
+        limits = phase.get("limits") if isinstance(phase.get("limits"), dict) else {}
+        handshake_limit = float(limits.get("handshake") or 15.0)
+        seconds = phase.get("tls_handshake_seconds")
+        if seconds is None:
+            seconds = phase.get("total_seconds")
+        timeout = (
+            run_item.get("client_exit_code") == 124
+            or str(phase.get("failure_phase") or "") in ("client_start", "tcp_connect", "tls_handshake")
+            or "timed out" in str(run_item.get("reason") or "").lower()
+        )
+        within = (not timeout) and (seconds is None or float(seconds) <= handshake_limit + 1.0)
+        return {
+            "client_exit_code": run_item.get("client_exit_code"),
+            "seconds_to_exit": seconds,
+            "handshake_limit_seconds": handshake_limit,
+            "exited_within_handshake_limit": within,
+        }
+
+    def _attempt_client_hello_on_wire(run_item: dict[str, Any]) -> bool:
+        probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+        server_path = str(probe.get("server_log") or "")
+        if not server_path or not (ROOT / server_path).is_file():
+            return False
+        text = (ROOT / server_path).read_text(encoding="utf-8", errors="replace")
+        attempt_id = str(run_item.get("attempt_id") or "")
+        if attempt_id:
+            pattern = rf"attempt_id={re.escape(attempt_id)} proxy_accept .*client_hello_random=[0-9a-fA-F]{{64}}"
+        else:
+            pattern = r"proxy_accept .*client_hello_random=[0-9a-fA-F]{64}"
+        return bool(re.search(pattern, text))
+
+    failed_check_ids: list[str] = []
+    failed_attempts: list[tuple[str, str, dict[str, Any]]] = []
+    excluded_pre_hello: list[dict[str, Any]] = []
     for cid in R1_HANDSHAKE_CHECKS:
         payload = checks.get(cid)
         if not isinstance(payload, dict) or payload.get("result") != "fail":
             continue
         if not evidence_commit_is_current(payload.get("evidence_commit")):
             continue
-        r1_candidates.append((cid, payload))
-    if not r1_candidates:
+        runs_for_check = _check_runs_for_r1(cid)
+        failed_runs = [(peer, run_item) for peer, run_item in runs_for_check if run_item.get("response_ok") is False]
+        if not failed_runs:
+            continue
+        kept = []
+        for peer, run_item in failed_runs:
+            if not _attempt_client_hello_on_wire(run_item):
+                excluded_pre_hello.append({
+                    "check": cid,
+                    "peer": peer,
+                    "attempt": run_item.get("attempt"),
+                    "attempt_id": run_item.get("attempt_id"),
+                    "reason": "ended before any ClientHello on the wire",
+                })
+                continue
+            kept.append((peer, run_item))
+        if not kept:
+            continue
+        failed_check_ids.append(cid)
+        for peer, run_item in kept:
+            failed_attempts.append((cid, peer, run_item))
+    if not failed_attempts:
+        suffix = f"; {len(excluded_pre_hello)} pre-ClientHello attempts excluded and listed under failing checks" if excluded_pre_hello else ""
         checks["R1"] = empty_payload(
             "not_applicable", row,
-            reason="no handshake check failed with a capture from this run",
+            reason="no failed handshake attempt with a ClientHello on the wire remains" + suffix,
+            excluded_pre_client_hello=excluded_pre_hello,
         )
     else:
-        failed_cid, failed_payload = r1_candidates[0]
-        failed_evidence = [p for p in (failed_payload.get("evidence") or []) if "2026-12-30" not in str(p) and "2026-12-29" not in str(p)]
-        alert, hello, has_close, _ = extract_tls_alert_and_hello(failed_evidence)
-        if alert:
-            checks["R1"] = empty_payload(
-                "pass", row,
-                evidence=failed_evidence,
-                reason=f"{failed_cid} failed and peer sent TLS alert {alert}",
-            )
-        elif has_close:
-            checks["R1"] = empty_payload(
-                "fail", row,
-                evidence=failed_evidence,
-                reason=f"{failed_cid} failed with no named TLS alert (alert: none; peer closed/reset/timed out)",
-            )
+        subject_sent: list[dict[str, Any]] = []
+        received_clean: list[dict[str, Any]] = []
+        failed: list[dict[str, Any]] = []
+        unobservable: list[dict[str, Any]] = []
+        failed_evidence: list[str] = []
+        for cid in failed_check_ids:
+            payload = checks.get(cid) or {}
+            failed_evidence.extend(str(p) for p in (payload.get("evidence") or []))
+        for cid, peer, run_item in failed_attempts:
+            sender = run_item.get("alert_sender")
+            name = run_item.get("alert_name")
+            named = bool(name and str(name).lower() not in ("close_notify", "none", "alert"))
+            exit_facts = _exit_facts(run_item)
+            client_error = _attempt_error_text(run_item)
+            record = {
+                "check": cid,
+                "peer": peer,
+                "attempt": run_item.get("attempt"),
+                "attempt_id": run_item.get("attempt_id"),
+                "alert_sender": sender,
+                "alert_name": name,
+                "alert_source": run_item.get("alert_source"),
+                "alert_level": run_item.get("alert_level"),
+                "alert_description": run_item.get("alert_description"),
+                "alert_direction": run_item.get("alert_direction"),
+                "retry_on_weaker_settings": False,
+                **exit_facts,
+                "error_text": client_error,
+            }
+            if not named or sender not in ("subject", "reference"):
+                source = str(run_item.get("alert_source") or "")
+                classification = str(run_item.get("failure_classification") or "")
+                if source == "none" and classification in ("captured_tls_failure",):
+                    record["status"] = "could_not_test"
+                    record["missing_half"] = "named alert not observable"
+                    unobservable.append(record)
+                elif not source and not classification:
+                    record["status"] = "could_not_test"
+                    record["missing_half"] = "alert capture not recorded"
+                    unobservable.append(record)
+                else:
+                    record["status"] = "fail"
+                    record["missing_half"] = "refusing side sent no named TLS alert"
+                    failed.append(record)
+                continue
+            if sender == "subject":
+                server_error = _attempt_server_error_text(run_item)
+                record["other_side"] = "reference"
+                record["other_side_error_text"] = server_error
+                record["other_side_exit_code"] = None
+                if server_error:
+                    record["status"] = "pass"
+                    subject_sent.append(record)
+                else:
+                    record["status"] = "could_not_test"
+                    record["missing_half"] = "reference-side exit/error not observable"
+                    unobservable.append(record)
+                continue
+            # Reference sent the named alert; the client subject is the other side.
+            other_error = bool(client_error)
+            if (exit_facts["exited_within_handshake_limit"]
+                    and ((run_item.get("client_exit_code") not in (None, 0)) or other_error)):
+                record["status"] = "pass"
+                record["other_side"] = "subject"
+                received_clean.append(record)
+            else:
+                record["status"] = "fail"
+                record["other_side"] = "subject"
+                record["missing_half"] = "other side did not exit with an error within the handshake limit"
+                failed.append(record)
+        statuses = [str(item.get("status")) for item in subject_sent + received_clean + failed + unobservable]
+        if "fail" in statuses:
+            result = "fail"
+        elif "could_not_test" in statuses:
+            result = "could_not_test"
         else:
-            checks["R1"] = empty_payload(
-                "not_tested", row,
-                evidence=failed_evidence,
-                reason=f"{failed_cid} failed but no named TLS alert was captured (alert: none)",
-            )
+            result = "pass"
+        sent_names = sorted({str(item.get("alert_name")) for item in subject_sent})
+        recv_names = sorted({str(item.get("alert_name")) for item in received_clean})
+        reason = (
+            f"{'/'.join(failed_check_ids)} failed; subject sent named alert "
+            f"{', '.join(sent_names) or 'none'} ({len(subject_sent)} attempts); "
+            f"subject received named alert {', '.join(recv_names) or 'none'} and exited with error within limit "
+            f"({len(received_clean)} attempts)"
+        )
+        if failed:
+            reason += f"; failed attempts: {len(failed)}"
+        if unobservable:
+            reason += f"; not observable: {len(unobservable)}"
+        case_payload = {
+            "alert_cases": {
+                "subject_sent_named_alert": subject_sent,
+                "subject_received_named_alert_clean_exit": received_clean,
+                "failed": failed,
+                "not_observable": unobservable,
+            },
+            "subject_sent_named_alert_count": len(subject_sent),
+            "subject_received_named_alert_clean_exit_count": len(received_clean),
+            "failed_attempt_count": len(failed),
+            "not_observable_attempt_count": len(unobservable),
+            "excluded_pre_client_hello": excluded_pre_hello,
+        }
+        checks["R1"] = empty_payload(
+            result, row,
+            evidence=failed_evidence,
+            reason=reason,
+            **case_payload,
+        )
+    # Refine PHP A5 "unexpected response" reasons from the recorded stdout warning.
+    for cid, payload in checks.items():
+        if not isinstance(payload, dict):
+            continue
+        reason_text = str(payload.get("reason") or "").strip()
+        if not reason_text.endswith("unexpected response"):
+            continue
+        for evidence_path in payload.get("evidence") or []:
+            path = ROOT / str(evidence_path)
+            if not path.is_file():
+                continue
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = re.sub(r"\x1b\[[0-9;]*m", "", line).strip()
+                if "Warning:" in line or "Error:" in line or "Exception" in line:
+                    line = re.sub(r"\s+in\s+/harness/\S+\s+on line \d+$", "", line)
+                    payload["reason"] = line[:400]
+                    break
+            if not str(payload.get("reason") or "").strip().endswith("unexpected response"):
+                break
+    # Every fail/could_not_test cell carries a one-line reason.
+    for cid, payload in checks.items():
+        if not isinstance(payload, dict):
+            continue
+        if str(payload.get("result") or "") not in ("fail", "could_not_test"):
+            continue
+        if str(payload.get("reason") or "").strip():
+            continue
+        detail = str(row.get("signature_detail") or row.get("cnsa2_detail") or row.get("detail") or "").strip()
+        if cid in ("A1", "A2", "A4"):
+            detail = str(row.get("signature_detail") or detail)
+        elif cid == "K1":
+            detail = f"profile verdict {row.get('verdict') or 'unknown'}: {detail or 'no ready ML-KEM key exchange'}"
+        elif cid == "K4":
+            detail = str(row.get("cnsa2_detail") or "no ML-KEM-1024 key exchange handshake recorded")
+        elif cid == "S1":
+            detail = f"no composite ML-DSA SSH host key offered: {', '.join(str(x) for x in (row.get('ssh_host_keys') or [])) or 'no host keys captured'}"
+        payload["reason"] = (detail.splitlines()[0] if detail else "profile evidence recorded failure without captured detail")[:400]
+    # note: R1 result also records alert_sender/alert_name per attempt in measurement runs.
     # Levels unchanged: level 1 K1-K4, level 2 A1-A6; groups C/S/M sit beside.
     levels: dict[str, str] = {}
     for level in ("1", "2"):
@@ -1158,6 +1651,19 @@ def build_overlay(as_of: str = DEFAULT_AS_OF, *, write: bool = True) -> dict[str
             "result_counts": dict(sorted(result_counts.items())),
             "catalog_version_by_check": {"C1": catalog_version, "C2": catalog_version, "C3": catalog_version},
         }
+        void_runs: list[dict[str, str]] = []
+        fast_base = OVERLAY_DIR / "fast-pass"
+        if fast_base.is_dir():
+            for run_dir in sorted(p for p in fast_base.iterdir() if p.is_dir()):
+                summary = read_json(run_dir / "summary.json") or {}
+                if summary.get("void"):
+                    void_runs.append({
+                        "run_id": run_dir.name,
+                        "status": str(summary.get("void")),
+                        "path": f"fast-pass/{run_dir.name}",
+                    })
+        if void_runs:
+            index["void_runs"] = void_runs
         OVERLAY_DIR.mkdir(parents=True, exist_ok=True)
         (OVERLAY_DIR / "index.json").write_text(
             json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8"

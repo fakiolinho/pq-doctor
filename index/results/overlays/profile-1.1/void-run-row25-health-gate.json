@@ -1,0 +1,31 @@
+{
+  "void_run_id": "20270101T131939Z-e8db59",
+  "void_status": "void: host mount race, do not use",
+  "rows_evaluated": 25,
+  "threshold": "could_not_test > 10% of rows (more than 2.5 rows out of 25)",
+  "noticed": "The 15-row sample comparison after the void pass showed 19 result/reason differences, many clearly bogus (PEM/key load failures, CA load failed, transient start timeouts). Investigation found host bind-mount races for persistent-client TLS fixtures and /etc/hosts updates. Fixed by container-local TLS upload (docker cp), --add-host subject:<worker-proxy>, and stderr-based start detection.",
+  "could_not_test": {
+    "K2": {"void": 16, "reviewed_baseline": 2},
+    "K3": {"void": 15, "reviewed_baseline": 0},
+    "A5": {"void": 18, "reviewed_baseline": 3},
+    "A6": {"void": 22, "reviewed_baseline": 0},
+    "A3": {"void": 17, "reviewed_baseline": 0},
+    "C4": {"void": 17, "reviewed_baseline": 3},
+    "C6": {"void": 19, "reviewed_baseline": 3}
+  },
+  "pass_counts": {
+    "K2": {"void": 7, "reviewed_baseline": 19, "drop_pct": 63.16},
+    "K3": {"void": 2, "reviewed_baseline": 5, "drop_pct": 60.0},
+    "A5": {"void": 0, "reviewed_baseline": 12, "drop_pct": 100.0},
+    "A6": {"void": 0, "reviewed_baseline": 0, "drop_pct": 0.0},
+    "A3": {"void": 2, "reviewed_baseline": 14, "drop_pct": 85.71},
+    "C4": {"void": 0, "reviewed_baseline": 0, "drop_pct": 0.0},
+    "C6": {"void": 6, "reviewed_baseline": 22, "drop_pct": 72.73}
+  },
+  "gates_would_catch": {
+    "could_not_test_gt_10pct": ["K2", "K3", "A5", "A6", "A3", "C4", "C6"],
+    "pass_drop_gt_15pct": ["K2", "K3", "A5", "A3", "C6"],
+    "a2_pass_a6_fail_same_parameter": []
+  },
+  "conclusion": "The could_not_test gate and the pass-drop gate would both have stopped the void pass at row 25; the A2/A6 parameter gate would not (the void first 25 had A6 parameter failures but none on rows with A2 pass)."
+}

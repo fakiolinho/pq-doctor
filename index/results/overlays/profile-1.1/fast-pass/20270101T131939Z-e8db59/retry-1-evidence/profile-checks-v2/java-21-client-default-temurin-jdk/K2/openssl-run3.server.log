@@ -1,0 +1,41 @@
+attempt_id=a-50975dbd73a844ac proxy_accept client=192.168.16.12:49812 upstream=192.168.16.4:8443 upstream_local=192.168.16.2:59404 client_hello_random=79fd4bad32074631318c58dd6a7b89d418315b84d4dc7cf13e5a0f07fbd72e89
+attempt_id=a-50975dbd73a844ac proxy_close
+attempt_id=a-50975dbd73a844ac raw_server_log_begin
+<<< TLS 1.2, RecordHeader [length 0005]
+    16 03 03 01 c3
+<<< TLS 1.3, Handshake [length 01c3], ClientHello
+    01 00 01 bf 03 03 79 fd 4b ad 32 07 46 31 31 8c
+    58 dd 6a 7b 89 d4 18 31 5b 84 d4 dc 7c f1 3e 5a
+    0f 07 fb d7 2e 89 20 be 10 5d c9 6e 8c b5 c4 5c
+    ab 21 5a dc cf 4a 66 5f b2 d7 48 fa 4e b7 f3 64
+    2c 02 57 48 92 bf 67 00 3e 13 02 13 01 13 03 c0
+    2c c0 2b cc a9 c0 30 cc a8 c0 2f 00 9f cc aa 00
+    a3 00 9e 00 a2 c0 24 c0 28 c0 23 c0 27 00 6b 00
+    6a 00 67 00 40 c0 0a c0 14 c0 09 c0 13 00 39 00
+    38 00 33 00 32 00 ff 01 00 01 38 00 00 00 0c 00
+    0a 00 00 07 73 75 62 6a 65 63 74 00 05 00 05 01
+    00 00 00 00 00 0a 00 16 00 14 00 1d 00 17 00 18
+    00 19 00 1e 01 00 01 01 01 02 01 03 01 04 00 0b
+    00 02 01 00 00 10 00 0e 00 0c 02 68 32 08 68 74
+    74 70 2f 31 2e 31 00 11 00 09 00 07 02 00 04 00
+    00 00 00 00 17 00 00 00 23 00 00 00 0d 00 26 00
+    24 04 03 05 03 06 03 08 07 08 08 08 04 08 05 08
+    06 08 09 08 0a 08 0b 04 01 05 01 06 01 04 02 03
+    03 03 01 03 02 00 2b 00 05 04 03 04 03 03 00 2d
+    00 02 01 01 00 32 00 2c 00 2a 04 03 05 03 06 03
+    08 07 08 08 08 04 08 05 08 06 08 09 08 0a 08 0b
+    04 01 05 01 06 01 04 02 03 03 03 01 03 02 02 03
+    02 01 02 02 00 33 00 6b 00 69 00 1d 00 20 d0 b6
+    ff 39 f4 8a e4 fd fb 56 a9 4d 02 ae 9d 59 10 e4
+    21 a8 e7 35 ae 21 20 4f 5f 50 02 8c 8c 1a 00 17
+    00 41 04 b2 6e af 5c 6c ef cd 4f dd 89 05 55 fa
+    84 8c 35 0b a0 fe c4 ba 65 3f 78 26 74 55 45 15
+    cf f9 76 02 4e d8 1c 34 4d 4e 47 93 e1 e3 9d 62
+    a6 1e 6b 89 1f 53 4e dc 89 07 20 24 d6 77 1e 7c
+    6d a8 db
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+287D67A9FFFF0000:error:0A000065:SSL routines:final_key_share:no suitable key share:ssl/statem/extensions.c:1411:
+attempt_id=a-50975dbd73a844ac raw_server_log_end

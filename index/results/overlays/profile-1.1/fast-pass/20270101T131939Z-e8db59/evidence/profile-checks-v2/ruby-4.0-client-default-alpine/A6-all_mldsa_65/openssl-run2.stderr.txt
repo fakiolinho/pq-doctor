@@ -1,0 +1,11 @@
+attempt_id=a-0ae92cf5e83244d9
+/usr/local/lib/ruby/4.0.0/net/http.rb:1748:in 'OpenSSL::SSL::SSLSocket#initialize': SSL_CTX_load_verify_file: PEM lib (OpenSSL::SSL::SSLError)
+OpenSSL error queue reported 2 errors:
+error:04800066:PEM routines:get_header_and_data:bad end line
+error:05880009:x509 certificate routines:X509_load_cert_crl_file_ex:PEM lib
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:1748:in 'Net::HTTP#connect'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:1655:in 'Net::HTTP#do_start'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:1629:in 'Net::HTTP#start'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2401:in 'Net::HTTP#request'
+	from /usr/local/lib/ruby/4.0.0/net/http.rb:2016:in 'Net::HTTP#get'
+	from /harness/clients/ruby/request.rb:18:in '<main>'

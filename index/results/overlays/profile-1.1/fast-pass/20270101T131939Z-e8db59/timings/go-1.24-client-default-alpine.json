@@ -1,0 +1,81 @@
+{
+  "key": "go/1.24/client/default/alpine",
+  "worker": 7,
+  "started_at": "2027-01-01T14:17:33Z",
+  "reused": [
+    "K3",
+    "A3",
+    "C4",
+    "C6"
+  ],
+  "ran": [
+    "K2",
+    "A5",
+    "A6"
+  ],
+  "timing": {
+    "categories": {
+      "client_container_start": 18.2939,
+      "client_start": 11.0601,
+      "handshake": 52.9577,
+      "server_logs": 0.3054,
+      "server_start": 60.0984,
+      "tcp_connect": 1.4202,
+      "tls_handshake": 2.827,
+      "wait": 1.7619
+    },
+    "by_check": {
+      "A5": {
+        "categories": {
+          "handshake": 6.5135,
+          "server_logs": 0.032,
+          "server_start": 26.8728,
+          "wait": 0.3649
+        },
+        "total": 33.7831
+      },
+      "A6-all_mldsa_44": {
+        "categories": {
+          "handshake": 6.9552,
+          "server_logs": 0.0508,
+          "wait": 0.3271
+        },
+        "total": 7.3331
+      },
+      "A6-all_mldsa_65": {
+        "categories": {
+          "handshake": 7.2849,
+          "server_logs": 0.0481,
+          "wait": 0.3123
+        },
+        "total": 7.6453
+      },
+      "A6-all_mldsa_87": {
+        "categories": {
+          "handshake": 5.9215,
+          "server_logs": 0.0431,
+          "wait": 0.335
+        },
+        "total": 6.2996
+      },
+      "K2": {
+        "categories": {
+          "handshake": 26.2826,
+          "server_logs": 0.1314,
+          "server_start": 33.2256,
+          "wait": 0.4227
+        },
+        "total": 60.0624
+      }
+    },
+    "event_count": 169
+  },
+  "wall_seconds": 148.25,
+  "ok": true,
+  "retry_checks": [
+    "A5",
+    "A6",
+    "K2"
+  ],
+  "start_limit_used": 0.96
+}

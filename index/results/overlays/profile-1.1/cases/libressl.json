@@ -26,64 +26,149 @@
               "stack": "unrecorded"
             }
           ],
+          "reason": "Client hello offers no ML-DSA signature algorithm",
           "repeats": 1,
           "result": "fail"
         },
         "A3": {
-          "controls_passed": true,
-          "evidence": [
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/controls/controls.json"
+          "attempt_attribution": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-cda12d40fbad4ea1",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-56e17c8b69fe4977",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-d000c15bbadf400c",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-039e9a13208044ca",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-9d36c8e6ac904c3e",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-f845e47cea6644f5",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.server.log"
+            }
           ],
+          "cell_provenance": {
+            "cell_cache_key": "159c83d4857a346347b58cff291cc24502ede95cd8f7bcdb259db8c4d51b85a9",
+            "certificate_fixture_hash": "c61d460a46e94d9066100fb386ae321a9ddc59ae40ae3aa423ca7b05f43a10c8",
+            "check_definition_hash": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+            "client_command_script_hash": "edbec8978c5c34b256185f9f1cf1c6fc1bdad3cb8f4c02ca395a576f6ea878b2",
+            "harness_commit": "f1d7c59b5",
+            "judging_date": "2027-01-01",
+            "nist_catalog_version": "0.1.0",
+            "reference_peer_versions": {
+              "go": "Go 1.27.5 crypto/tls [golang:1.27 Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]]",
+              "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]]"
+            },
+            "reference_server_config_hash": "7aeb69f41c4a5b1e8d0a9ef5b7b559abe610b99c484b33000de73fd7c3639173",
+            "subject_image_digest": "sha256:06614e9a182b9b185074c47f158d0d1e9dde9eba4c761cda521c3581344c0718"
+          },
+          "controls_passed": true,
+          "controls_provenance": {
+            "key": "6057b5ecbb957f57335c8ffb7defc71de7e8fbc2c8735a98516c702aae047922",
+            "path": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls-provenance.json",
+            "sha256": "6ace675ce7629f5434d91cd6db308f69c5e81eae5b1603ff18935e4fd40e7e67"
+          },
+          "evidence": [
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/controls/controls.json"
+          ],
+          "evidence_commit": "f1d7c59b5",
           "peers": [
             {
               "evidence": [
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.server.log"
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
             },
             {
               "evidence": [
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.server.log"
               ],
               "result": "fail",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "Client hello offers no ML-DSA signature algorithm",
           "repeats": 3,
           "result": "fail",
           "test_chain": {
@@ -116,76 +201,601 @@
           "result": "not_applicable"
         },
         "A5": {
-          "controls_passed": true,
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.server.log"
+          "attempt_attribution": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-6c621a4652ac422f",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-d9f8e05a56584138",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-decf7fbe5c0e43cd",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-fd286a42d9264801",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-127f4d9cbe2c45b5",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-3ed36fdbbf1f49b1",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.server.log"
+            }
           ],
-          "evidence_commit": "18e4f603",
+          "cell_provenance": {
+            "cell_cache_key": "ba66174dbc2065d9cfffe7a5c24323e31b93c75770a4da1004009553363cc33f",
+            "certificate_fixture_hash": "979ec31b7dd84aada44e9b1481ae24900c19795ce203ab0b57cdc7ed8509b80f",
+            "check_definition_hash": "b88c53fbfd43818d786390e22e37b11c9b117936aeb7617595468ecb8b8904a5",
+            "client_command_script_hash": "edbec8978c5c34b256185f9f1cf1c6fc1bdad3cb8f4c02ca395a576f6ea878b2",
+            "harness_commit": "8770719c5",
+            "judging_date": "2027-01-01",
+            "nist_catalog_version": "0.1.0",
+            "reference_peer_versions": {
+              "go": "Go 1.27.5 crypto/tls [golang:1.27 Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]]",
+              "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]]"
+            },
+            "reference_server_config_hash": "99fb5bb888090827613154462406ae49b81c4269508e2122d18ebd02ecf3b642",
+            "subject_image_digest": "sha256:06614e9a182b9b185074c47f158d0d1e9dde9eba4c761cda521c3581344c0718"
+          },
+          "classical_control": {
+            "certificate": {
+              "ca_path": "index/harness/tls/mtls/ca.crt",
+              "ca_pem_sha256": "7e2b963543dc6f351db0401b1f6041ab345a6233a2dd0c78e8658f9fac9a3304",
+              "ca_sha256": "14890530194fecd755012747b0c736bd580df3d71e44fc3d00dc5883cede3fbf",
+              "chain_pem_sha256": "2afb4db65664a845711969702261db99930fff329cbc6f444f7c4290e3df498b",
+              "leaf_path": "index/harness/tls/mtls/client-classical.crt",
+              "leaf_pem_sha256": "066ac6875b28cf5a83c631f904d4da440a6cb50b5ba5c27d9ef411cef5d66118",
+              "leaf_sha256": "11802dfae08769a642eaa52b14f0a8272688fffe1306723530f5911a05f52ca0",
+              "param_set": "P-384 classical control client certificate"
+            },
+            "controls_passed": true,
+            "evidence": [
+              "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.stdout.txt",
+              "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.stderr.txt",
+              "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.server.log"
+            ],
+            "peers": [
+              {
+                "evidence": [
+                  "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.stdout.txt",
+                  "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.stderr.txt",
+                  "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.server.log"
+                ],
+                "result": "pass",
+                "stack": "OpenSSL 3.5.10"
+              }
+            ],
+            "repeats": 1,
+            "result": "pass",
+            "runs": {
+              "openssl": [
+                {
+                  "alert_description": null,
+                  "alert_direction": null,
+                  "alert_level": null,
+                  "alert_name": null,
+                  "alert_sender": null,
+                  "alert_source": null,
+                  "attempt": 1,
+                  "attempt_id": "a-176a58552d3243d6",
+                  "client_certificate": true,
+                  "client_certificate_verify_bytes": [
+                    110
+                  ],
+                  "client_command": "sh /harness/clients/libressl/request.sh https://subject:8443/cdn-cgi/trace",
+                  "client_exit_code": 0,
+                  "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                  "group": "X25519MLKEM768",
+                  "handshake_capture": {
+                    "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
+                    "client_hellos": [
+                      {
+                        "alpn": [],
+                        "cipher_suites": [
+                          "TLS_CHACHA20_POLY1305_SHA256",
+                          "TLS_AES_256_GCM_SHA384",
+                          "TLS_AES_128_GCM_SHA256",
+                          "0xcca9",
+                          "0xcca8",
+                          "0xccaa",
+                          "0xc030",
+                          "0xc02c",
+                          "0xc028",
+                          "0xc024",
+                          "0xc014",
+                          "0xc00a",
+                          "0x009f",
+                          "0x006b",
+                          "0x0039",
+                          "0x00c4",
+                          "0x0088",
+                          "0x009d",
+                          "0x003d",
+                          "0x0035",
+                          "0x00c0",
+                          "0x0084",
+                          "0xc02f",
+                          "0xc02b",
+                          "0xc027",
+                          "0xc023",
+                          "0xc013",
+                          "0xc009",
+                          "0x009e",
+                          "0x0067",
+                          "0x0033",
+                          "0x00be",
+                          "0x0045",
+                          "0x009c",
+                          "0x003c",
+                          "0x002f",
+                          "0x00ba",
+                          "0x0041",
+                          "0xc011",
+                          "0xc007",
+                          "0x0005",
+                          "0xc012",
+                          "0xc008",
+                          "0x0016",
+                          "0x000a",
+                          "0x00ff"
+                        ],
+                        "direction": "received_by_server",
+                        "key_share_groups": [
+                          "X25519MLKEM768",
+                          "X25519"
+                        ],
+                        "legacy_version": "TLS 1.2",
+                        "supported_groups": [
+                          "X25519MLKEM768",
+                          "X25519",
+                          "SecP256r1",
+                          "SecP384r1",
+                          "SecP521r1"
+                        ],
+                        "supported_versions": [
+                          "TLS 1.3",
+                          "TLS 1.2"
+                        ]
+                      }
+                    ],
+                    "hello_retry_request": false,
+                    "selected_group": "X25519MLKEM768",
+                    "server_hellos": [
+                      {
+                        "alpn": [],
+                        "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
+                        "direction": "sent_by_server",
+                        "hello_retry_request": false,
+                        "selected_group": "X25519MLKEM768",
+                        "supported_version": "TLS 1.3"
+                      }
+                    ],
+                    "supported_version": "TLS 1.3"
+                  },
+                  "hello_retry_request": false,
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "negotiated_group": "X25519MLKEM768",
+                  "outcome": "pass",
+                  "passed": true,
+                  "phase_timing": {
+                    "client_start_seconds": 0.1323,
+                    "limits": {
+                      "connect": 5.0,
+                      "handshake": 15.0,
+                      "start": 5.0
+                    },
+                    "tcp_connect_seconds": 0.0344,
+                    "tls_handshake_seconds": 0.1039,
+                    "total_seconds": 0.2705
+                  },
+                  "probe_output": {
+                    "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.server.log",
+                    "stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.stderr.txt",
+                    "stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5-control/openssl-run1.stdout.txt"
+                  },
+                  "reason": "",
+                  "response_ok": true,
+                  "resumption_disabled": true,
+                  "seconds_to_exit": 0.2705,
+                  "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+                  "server_config_hash": "4bcdd310c7effd2a6e97247a",
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "SecP384r1",
+                    "SecP521r1"
+                  ]
+                }
+              ]
+            }
+          },
+          "controls_passed": true,
+          "controls_provenance": {
+            "key": "36b03b8c048a92f557ba5a2bca81f34060f60b8d2b1d89b29b05919312def231",
+            "path": "index/results/overlays/profile-1.1/fast-pass/20270101T180144Z-314e49/controls-provenance.json",
+            "sha256": "ed95895284c2c5be14a6600bf61fe9b4929fc07e9fa9d0730027d6046917ab93"
+          },
+          "evidence": [
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.server.log"
+          ],
+          "evidence_commit": "8770719c5",
           "peers": [
             {
               "evidence": [
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/openssl-run3.server.log"
               ],
-              "result": "not_tested",
+              "result": "fail",
               "stack": "OpenSSL 3.5.10"
             },
             {
               "evidence": [
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A5/go-run3.server.log"
               ],
-              "result": "not_tested",
+              "result": "fail",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "harness cannot present a client certificate for this client",
+          "reason": "client error before TLS handshake: WARNING: can't open config file: /etc/ssl/libressl.cnf",
           "repeats": 3,
-          "result": "not_tested"
+          "result": "fail"
         },
         "A6": {
-          "controls_passed": null,
-          "evidence": [],
-          "peers": [
+          "attempt_attribution": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "attempt": 1,
+              "attempt_id": "a-39de88f23b4c4014",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-9ac0c28a397f4882",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-46fe3274e6ce45fe",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-574acf705a1943a5",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-35310a2d88eb4950",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-ccb052c92cd84565",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-fb03e7e189944429",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-d3a00057ac06466f",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-339f64edd2824fda",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-b11185b98ed44ee5",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-56c1de13e3ae41c9",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-48a8c0d6a8cc4b3a",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-b89a2ddbf69748a9",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-87b7c5530a184b6b",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-289cc2fa4d51429a",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-e4107c63a1f847b3",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-cd2b5fe52f2745bd",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-5cf9bcc5dd3c4dee",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
             }
           ],
-          "reason": "A6 evidence from before the corrected harness commit is not used; rerun required",
-          "repeats": 1,
-          "result": "not_tested"
+          "cell_provenance": {
+            "cell_cache_key": "4b624c839ced40d24d05ed803823c07c948292fa5cb4dba12ba91340c3d4f309",
+            "certificate_fixture_hash": "1cddfaa7426cb4b6b3d20e4745648985a7019f3964edaefb6183d6c614d02730",
+            "check_definition_hash": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+            "client_command_script_hash": "edbec8978c5c34b256185f9f1cf1c6fc1bdad3cb8f4c02ca395a576f6ea878b2",
+            "harness_commit": "f1d7c59b5",
+            "judging_date": "2027-01-01",
+            "nist_catalog_version": "0.1.0",
+            "reference_peer_versions": {
+              "go": "Go 1.27.5 crypto/tls [golang:1.27 Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]]",
+              "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]]"
+            },
+            "reference_server_config_hash": "786ae9bc57f6e5e9d20be9a08cdfb40cbcce381b5f5da608d4d6a60c43074ace",
+            "subject_image_digest": "sha256:06614e9a182b9b185074c47f158d0d1e9dde9eba4c761cda521c3581344c0718"
+          },
+          "controls_passed": true,
+          "controls_provenance": {
+            "key": "6057b5ecbb957f57335c8ffb7defc71de7e8fbc2c8735a98516c702aae047922",
+            "path": "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/controls-provenance.json",
+            "sha256": "6ace675ce7629f5434d91cd6db308f69c5e81eae5b1603ff18935e4fd40e7e67"
+          },
+          "evidence": [
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
+          ],
+          "evidence_commit": "f1d7c59b5",
+          "parameter_sets": {
+            "all_mldsa_44": "fail",
+            "all_mldsa_65": "fail",
+            "all_mldsa_87": "fail"
+          },
+          "peers": [
+            {
+              "result": "fail",
+              "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
+            }
+          ],
+          "reason": "Client hello offers no ML-DSA signature algorithm",
+          "repeats": 3,
+          "result": "fail"
         },
         "C1": {
           "as_of": "2027-01-01",
@@ -232,29 +842,265 @@
           "result": "not_applicable"
         },
         "C4": {
-          "controls_passed": true,
-          "evidence": [
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/controls/controls.json"
+          "attempt_attribution": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-6919f738ba834145",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-7e51b4af008642f1",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-54debd86306a4195",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-3f045edfd684450f",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-42907e78adb4479b",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-c5766bce97ee42de",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.server.log"
+            }
           ],
-          "evidence_commit": "18e4f603",
+          "cell_provenance": {
+            "cell_cache_key": "5f09ef976ee0cb8962a9f20564bdf93622782918f711a32d98bfa6e959fcc239",
+            "certificate_fixture_hash": "7335dfdc592d5319cb52ab7dc8d3b3119eaaec217d46be0c6480f9f6e3f4080c",
+            "check_definition_hash": "ff61adc1f2a5207cdbceb6ea58a0bdb1fe118d8907d9855189909fe2f3050b35",
+            "client_command_script_hash": "edbec8978c5c34b256185f9f1cf1c6fc1bdad3cb8f4c02ca395a576f6ea878b2",
+            "harness_commit": "af9f15ebd",
+            "judging_date": "2027-01-01",
+            "nist_catalog_version": "0.1.0",
+            "reference_peer_versions": {
+              "go": "Go 1.27.5 crypto/tls [golang:1.27 Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]]",
+              "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]]"
+            },
+            "reference_server_config_hash": "c09f3e321aff033c2380d9ee0e851258ab96ed16b86656ddeea786284c2dce04",
+            "subject_image_digest": "sha256:06614e9a182b9b185074c47f158d0d1e9dde9eba4c761cda521c3581344c0718"
+          },
+          "classical_key_shares": [
+            "X25519"
+          ],
+          "classical_preference_first": "X25519",
+          "controls_passed": true,
+          "controls_provenance": {
+            "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
+            "path": "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/controls-provenance.json",
+            "sha256": "1c7e079f627a23ed4184ac3c8cfbd3c64142e422890f8fd868683c935d44fbae"
+          },
+          "evidence": [
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/controls/controls.json"
+          ],
+          "evidence_commit": "af9f15ebd",
+          "highest_preference_classical_group": "X25519",
+          "hrr": false,
+          "key_share_groups": [
+            "X25519MLKEM768",
+            "X25519"
+          ],
+          "negotiated_by_peer": {
+            "go": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
+          "peer_attempts": {
+            "go": [
+              {
+                "attempt": 1,
+                "classical_preference_first": "X25519",
+                "first_key_share": "X25519MLKEM768",
+                "first_supported_key_share": "X25519",
+                "hello_retry_request": false,
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "negotiated_group": "X25519",
+                "reference_server_accepted_first_key_share": true,
+                "selection_basis": "first key share",
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "SecP521r1"
+                ]
+              },
+              {
+                "attempt": 2,
+                "classical_preference_first": "X25519",
+                "first_key_share": "X25519MLKEM768",
+                "first_supported_key_share": "X25519",
+                "hello_retry_request": false,
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "negotiated_group": "X25519",
+                "reference_server_accepted_first_key_share": true,
+                "selection_basis": "first key share",
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "SecP521r1"
+                ]
+              },
+              {
+                "attempt": 3,
+                "classical_preference_first": "X25519",
+                "first_key_share": "X25519MLKEM768",
+                "first_supported_key_share": "X25519",
+                "hello_retry_request": false,
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "negotiated_group": "X25519",
+                "reference_server_accepted_first_key_share": true,
+                "selection_basis": "first key share",
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "SecP521r1"
+                ]
+              }
+            ],
+            "openssl": [
+              {
+                "attempt": 1,
+                "classical_preference_first": "X25519",
+                "first_key_share": "X25519MLKEM768",
+                "first_supported_key_share": "X25519",
+                "hello_retry_request": false,
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "negotiated_group": "X25519",
+                "reference_server_accepted_first_key_share": true,
+                "selection_basis": "first key share",
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "SecP521r1"
+                ]
+              },
+              {
+                "attempt": 2,
+                "classical_preference_first": "X25519",
+                "first_key_share": "X25519MLKEM768",
+                "first_supported_key_share": "X25519",
+                "hello_retry_request": false,
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "negotiated_group": "X25519",
+                "reference_server_accepted_first_key_share": true,
+                "selection_basis": "first key share",
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "SecP521r1"
+                ]
+              },
+              {
+                "attempt": 3,
+                "classical_preference_first": "X25519",
+                "first_key_share": "X25519MLKEM768",
+                "first_supported_key_share": "X25519",
+                "hello_retry_request": false,
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "negotiated_group": "X25519",
+                "reference_server_accepted_first_key_share": true,
+                "selection_basis": "first key share",
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "SecP521r1"
+                ]
+              }
+            ]
+          },
           "peer_selected_groups": {
             "go": [
               "X25519",
@@ -270,44 +1116,50 @@
           "peers": [
             {
               "evidence": [
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/openssl-run3.server.log"
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
             },
             {
               "evidence": [
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T164353Z-520aa8/evidence/profile-1.1/libressl-4.4-client-default-alpine/c4/C4/go-run3.server.log"
               ],
               "result": "fail",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
+            "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
             "groups": "X25519:secp256r1:secp384r1",
             "mode": "classical-only",
             "peers": [
               "openssl",
               "go"
             ]
+          },
+          "reference_server_acceptance": {
+            "go": true,
+            "openssl": true
           },
           "repeats": 3,
           "result": "fail",
@@ -319,6 +1171,12 @@
             "X25519",
             "X25519",
             "X25519"
+          ],
+          "selection_basis": "negotiated group on both reference peers",
+          "server_groups": [
+            "X25519",
+            "secp256r1",
+            "secp384r1"
           ],
           "supported_groups": [
             "X25519MLKEM768",
@@ -342,30 +1200,112 @@
           "result": "not_tested"
         },
         "C6": {
+          "attempt_attribution": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-ce754233f7eb4e5d",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-b92010679b2e47ea",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-8453d0743af3473b",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-44ef1b01f7834fa3",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-cf30a0de72174349",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-abb9903e47e14671",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.server.log"
+            }
+          ],
+          "cell_provenance": {
+            "cell_cache_key": "2600797e6107cecdbf31143b298f7d1d9551b7c7487ecc33e511d7650318e48d",
+            "certificate_fixture_hash": "7335dfdc592d5319cb52ab7dc8d3b3119eaaec217d46be0c6480f9f6e3f4080c",
+            "check_definition_hash": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354",
+            "client_command_script_hash": "edbec8978c5c34b256185f9f1cf1c6fc1bdad3cb8f4c02ca395a576f6ea878b2",
+            "harness_commit": "8888f6a96",
+            "judging_date": "2027-01-01",
+            "nist_catalog_version": "0.1.0",
+            "reference_peer_versions": {
+              "go": "Go 1.27.5 crypto/tls [golang:1.27 Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]]",
+              "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]]"
+            },
+            "reference_server_config_hash": "91f953a461ee889c93bdd4f77200316c10e11e6558db2c7755afae91a056fd68",
+            "subject_image_digest": "sha256:06614e9a182b9b185074c47f158d0d1e9dde9eba4c761cda521c3581344c0718"
+          },
           "classical_path_exercised": false,
           "controls_passed": true,
+          "controls_provenance": {
+            "key": "ff42bd91a756f4288103cc2dd255d31da64f1a307137169377943c66379050cf",
+            "path": "index/results/overlays/profile-1.1/fast-pass/20270101T152007Z-f7c754/controls-provenance.json",
+            "sha256": "3937b297a22307c716f4a53283093f27ac463bea7ee6f90fe0b584c52c586565"
+          },
           "evidence": [
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stdout.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stderr.txt",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.server.log",
-            "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/controls/controls.json"
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/controls/controls.json"
           ],
-          "evidence_commit": "18e4f603",
+          "evidence_commit": "8888f6a96",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
@@ -398,30 +1338,30 @@
           "peers": [
             {
               "evidence": [
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/openssl-run3.server.log"
               ],
               "result": "pass",
               "stack": "OpenSSL 3.5.10"
             },
             {
               "evidence": [
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.server.log",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stdout.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stderr.txt",
-                "index/results/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-1.1/libressl-4.4-client-default-alpine/c6/C6/go-run3.server.log"
               ],
               "result": "pass",
               "stack": "Go 1.27.5 crypto/tls"
@@ -460,55 +1400,137 @@
           "result": "pass"
         },
         "K2": {
-          "controls_passed": true,
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.server.log"
+          "attempt_attribution": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-b3c560ff66bc4085",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-6f0e8c4df9b94a23",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-cb044f30103948e6",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "openssl",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.server.log"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-c5382459982f4ba0",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.server.log"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-bbb231d422b447e4",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.server.log"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-fbcb0c5cdd02421b",
+              "client_stderr": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stderr.txt",
+              "client_stdout": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stdout.txt",
+              "failure_phase": null,
+              "peer": "go",
+              "resumption_disabled": true,
+              "server_log": "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.server.log"
+            }
           ],
-          "evidence_commit": "18e4f603",
+          "cell_provenance": {
+            "cell_cache_key": "ef1c0c97258be239249004a3284dff0d47a072b0ee843e3f71390081406bd8a1",
+            "certificate_fixture_hash": "7335dfdc592d5319cb52ab7dc8d3b3119eaaec217d46be0c6480f9f6e3f4080c",
+            "check_definition_hash": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+            "client_command_script_hash": "edbec8978c5c34b256185f9f1cf1c6fc1bdad3cb8f4c02ca395a576f6ea878b2",
+            "harness_commit": "8888f6a96",
+            "judging_date": "2027-01-01",
+            "nist_catalog_version": "0.1.0",
+            "reference_peer_versions": {
+              "go": "Go 1.27.5 crypto/tls [golang:1.27 Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]]",
+              "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]]"
+            },
+            "reference_server_config_hash": "19daad31c0a68cce48d182fa7250452292a480c970535ddb402baa9e0c27f27f",
+            "subject_image_digest": "sha256:06614e9a182b9b185074c47f158d0d1e9dde9eba4c761cda521c3581344c0718"
+          },
+          "controls_passed": true,
+          "controls_provenance": {
+            "key": "ff42bd91a756f4288103cc2dd255d31da64f1a307137169377943c66379050cf",
+            "path": "index/results/overlays/profile-1.1/fast-pass/20270101T152007Z-f7c754/controls-provenance.json",
+            "sha256": "3937b297a22307c716f4a53283093f27ac463bea7ee6f90fe0b584c52c586565"
+          },
+          "evidence": [
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.server.log"
+          ],
+          "evidence_commit": "8888f6a96",
           "peers": [
             {
               "evidence": [
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/openssl-run3.server.log"
               ],
               "result": "pass",
               "stack": "OpenSSL 3.5.10"
             },
             {
               "evidence": [
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.server.log"
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run1.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run2.server.log",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stdout.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.stderr.txt",
+                "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K2/go-run3.server.log"
               ],
               "result": "pass",
               "stack": "Go 1.27.5 crypto/tls"
@@ -519,13 +1541,34 @@
           "result": "pass"
         },
         "K3": {
+          "attempt_attribution": [],
+          "cell_provenance": {
+            "cell_cache_key": "f2707293fdc4941ffc9f5a55a4068a98c84c20cef80f3f7b80a749043cde188a",
+            "certificate_fixture_hash": "7335dfdc592d5319cb52ab7dc8d3b3119eaaec217d46be0c6480f9f6e3f4080c",
+            "check_definition_hash": "9fc9b3d2a0204315d946a2d856f6266eea2c37d4c066178c093bc611909d216d",
+            "client_command_script_hash": "edbec8978c5c34b256185f9f1cf1c6fc1bdad3cb8f4c02ca395a576f6ea878b2",
+            "harness_commit": "8888f6a96",
+            "judging_date": "2027-01-01",
+            "nist_catalog_version": "0.1.0",
+            "reference_peer_versions": {
+              "go": "Go 1.27.5 crypto/tls [golang:1.27 Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]]",
+              "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]]"
+            },
+            "reference_server_config_hash": "909bd71d1cdfeee245afc8c670b2f9f432e6386817b12fa1a3cf0ebdfffe0af1",
+            "subject_image_digest": "sha256:06614e9a182b9b185074c47f158d0d1e9dde9eba4c761cda521c3581344c0718"
+          },
           "controls_passed": true,
+          "controls_provenance": {
+            "key": "ff42bd91a756f4288103cc2dd255d31da64f1a307137169377943c66379050cf",
+            "path": "index/results/overlays/profile-1.1/fast-pass/20270101T152007Z-f7c754/controls-provenance.json",
+            "sha256": "3937b297a22307c716f4a53283093f27ac463bea7ee6f90fe0b584c52c586565"
+          },
           "evidence": [
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K3-preflight/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K3-preflight/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K3-preflight/openssl-run1.server.log"
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T152628Z-2de3f3/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/K3-preflight/openssl-run1.server.log"
           ],
-          "evidence_commit": "18e4f603",
+          "evidence_commit": "8888f6a96",
           "peers": [
             {
               "result": "not_tested",
@@ -589,17 +1632,626 @@
           "result": "not_tested"
         },
         "R1": {
+          "alert_cases": {
+            "failed": [],
+            "not_observable": [],
+            "subject_received_named_alert_clean_exit": [
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 1,
+                "attempt_id": "a-cda12d40fbad4ea1",
+                "check": "A3",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1351,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 2,
+                "attempt_id": "a-56e17c8b69fe4977",
+                "check": "A3",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1308,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 3,
+                "attempt_id": "a-d000c15bbadf400c",
+                "check": "A3",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1134,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 1,
+                "attempt_id": "a-039e9a13208044ca",
+                "check": "A3",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.0117,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 2,
+                "attempt_id": "a-9d36c8e6ac904c3e",
+                "check": "A3",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.0209,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 3,
+                "attempt_id": "a-f845e47cea6644f5",
+                "check": "A3",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.0124,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 1,
+                "attempt_id": "a-39de88f23b4c4014",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.13,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 2,
+                "attempt_id": "a-9ac0c28a397f4882",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1067,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 3,
+                "attempt_id": "a-46fe3274e6ce45fe",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1342,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 1,
+                "attempt_id": "a-574acf705a1943a5",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.146,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 2,
+                "attempt_id": "a-35310a2d88eb4950",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.109,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 3,
+                "attempt_id": "a-ccb052c92cd84565",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1089,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 1,
+                "attempt_id": "a-fb03e7e189944429",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1381,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 2,
+                "attempt_id": "a-d3a00057ac06466f",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1309,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 3,
+                "attempt_id": "a-339f64edd2824fda",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1048,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 1,
+                "attempt_id": "a-b11185b98ed44ee5",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1214,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 2,
+                "attempt_id": "a-56c1de13e3ae41c9",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1187,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 3,
+                "attempt_id": "a-48a8c0d6a8cc4b3a",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.0997,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 1,
+                "attempt_id": "a-b89a2ddbf69748a9",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1333,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 2,
+                "attempt_id": "a-87b7c5530a184b6b",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1919,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 3,
+                "attempt_id": "a-289cc2fa4d51429a",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "openssl",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1221,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 1,
+                "attempt_id": "a-e4107c63a1f847b3",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1087,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 2,
+                "attempt_id": "a-cd2b5fe52f2745bd",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.124,
+                "status": "pass"
+              },
+              {
+                "alert_description": 40,
+                "alert_direction": "server_to_client",
+                "alert_level": 2,
+                "alert_name": "handshake_failure",
+                "alert_sender": "reference",
+                "alert_source": "wire",
+                "attempt": 3,
+                "attempt_id": "a-5cf9bcc5dd3c4dee",
+                "check": "A6",
+                "client_exit_code": 1,
+                "error_text": "WARNING: can't open config file: /etc/ssl/libressl.cnf",
+                "exited_within_handshake_limit": true,
+                "handshake_limit_seconds": 15.0,
+                "other_side": "subject",
+                "peer": "go",
+                "retry_on_weaker_settings": false,
+                "seconds_to_exit": 0.1089,
+                "status": "pass"
+              }
+            ],
+            "subject_sent_named_alert": []
+          },
           "controls_passed": null,
-          "evidence": [],
+          "evidence": [
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/A3/go-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/libressl-4.4-client-default-alpine/a3/controls/controls.json",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_44/go-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_65/go-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/openssl-run3.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run1.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run2.server.log",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.stdout.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
+            "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/libressl-4.4-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
+          ],
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-6c621a4652ac422f",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-d9f8e05a56584138",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-decf7fbe5c0e43cd",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-fd286a42d9264801",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-127f4d9cbe2c45b5",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-3ed36fdbbf1f49b1",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
+          "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "not_applicable",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a capture from this run",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "not_applicable"
+          "result": "pass",
+          "subject_received_named_alert_clean_exit_count": 24,
+          "subject_sent_named_alert_count": 0
         },
         "S1": {
           "controls_passed": null,

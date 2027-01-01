@@ -1,0 +1,254 @@
+{
+  "worker": "3",
+  "network": "pq-worker-3",
+  "servers": [
+    {
+      "config_hash": "32181820d75fb74d78c8a8bb",
+      "name": "pq-worker3-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "cert_name": "server.crt",
+        "key_name": "server.key",
+        "ca_name": "ca.crt",
+        "mode": "mtls",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "curl/8.13/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-7c4456567c8b4a86"
+        },
+        {
+          "cell": "curl/8.13/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-7d43bcfc84a2452b"
+        },
+        {
+          "cell": "curl/8.13/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-4822c1a516d9492f"
+        },
+        {
+          "cell": "node/20/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-58d6da4aa7794d7a"
+        },
+        {
+          "cell": "node/20/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-b0aab517433742e3"
+        },
+        {
+          "cell": "node/20/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-037e31c22e7c4fe5"
+        },
+        {
+          "cell": "go/1.23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-cf31f7fdaa9f4390"
+        },
+        {
+          "cell": "go/1.23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-1c51330c8aba4c27"
+        },
+        {
+          "cell": "go/1.23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-a8ae8246f9a04df1"
+        },
+        {
+          "cell": "go/1.24/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-6c2de8bfea084d08"
+        },
+        {
+          "cell": "go/1.24/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-698b8bd9b63a4870"
+        },
+        {
+          "cell": "go/1.24/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-c6aa4b70cc5b454e"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-bda147c8f6924c48"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-8f09a7885a4d4cd6"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-851fa5fed6f04637"
+        }
+      ],
+      "started_at": "2027-01-01T18:14:07Z"
+    },
+    {
+      "config_hash": "4bcdd310c7effd2a6e97247a",
+      "name": "pq-worker3-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": true,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "curl/8.13/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-26f4d10db394415b"
+        },
+        {
+          "cell": "curl/8.13/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-82d01cf072f9477d"
+        },
+        {
+          "cell": "curl/8.13/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-9e34a2149aea42ea"
+        },
+        {
+          "cell": "curl/8.13/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-3648907118904741"
+        },
+        {
+          "cell": "node/20/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-a0cfb508031f449c"
+        },
+        {
+          "cell": "node/20/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-aa2dac11104748b4"
+        },
+        {
+          "cell": "node/20/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-0e1dd483180942a0"
+        },
+        {
+          "cell": "node/20/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-56403438374a4a48"
+        },
+        {
+          "cell": "go/1.23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-c86c338fb3f240cd"
+        },
+        {
+          "cell": "go/1.23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-f164c481570541d1"
+        },
+        {
+          "cell": "go/1.23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-3a7e0d7140524f8b"
+        },
+        {
+          "cell": "go/1.23/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-fd826f0fd9594dd4"
+        },
+        {
+          "cell": "go/1.24/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-1dc615b43216436e"
+        },
+        {
+          "cell": "go/1.24/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-f6b6e17dd8864226"
+        },
+        {
+          "cell": "go/1.24/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-aeb6eb12e0d649de"
+        },
+        {
+          "cell": "go/1.24/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-33148db80dbf48a7"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-47f186a425d74978"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-4b29152c2e034539"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-933722ffae7240ba"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-66f83544ca614246"
+        }
+      ],
+      "started_at": "2027-01-01T18:13:34Z"
+    }
+  ]
+}

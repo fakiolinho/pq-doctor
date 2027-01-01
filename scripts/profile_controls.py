@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -23,7 +24,10 @@ if str(ROOT / "scripts") not in sys.path:
 import measure_profile_checks as mpc  # noqa: E402
 import profile_1_1_overlay as overlay  # noqa: E402
 
-CONTROLS_ROOT = ROOT / "index" / "results" / "evidence" / "profile-1.1" / "controls"
+CONTROLS_ROOT = Path(os.environ.get(
+    "PQ_PROFILE_CONTROLS_ROOT",
+    str(ROOT / "index" / "results" / "evidence" / "profile-1.1" / "controls"),
+))
 NODE_IMAGE = "docker.io/library/node:22-alpine"
 GO_IMAGE = "golang:1.27"
 C4_GROUPS = "X25519:secp256r1:secp384r1"

@@ -11,6 +11,7 @@ published 1.1.7 snapshot or package files.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -252,6 +253,7 @@ CERTIFICATE_REQUIRED_PATTERNS = (
 RUNTIME_CLIENT_CERT_PATTERNS = (
     "failed to parse private key",
     "failed to load private key",
+    "failed to load certificate",
     "could not load pem client certificate",
     "unable to load private key",
     "unable to load certificate",
@@ -270,6 +272,11 @@ RUNTIME_CLIENT_CERT_PATTERNS = (
     "group_pairs",
     "private key",
     "client certificate",
+    "unable to set local cert chain file",
+    "failed to enable crypto",
+    "could not parse pkey",
+    "digital envelope routines",
+    "ee key too small",
 )
 
 
@@ -326,7 +333,7 @@ def client_error_line(stderr: str, stdout: str = "") -> str:
     for text in (stderr, stdout):
         for line in str(text or "").splitlines():
             line = line.strip()
-            if line and not line.startswith(("Bun v", "Node.js v", "error: ")):
+            if line and not line.startswith(("Bun v", "Node.js v", "error: ", "attempt_id=")):
                 return line[:400]
     return "client exited before completing a TLS handshake"
 
@@ -349,6 +356,9 @@ def canonical_group(name: str) -> str:
     key = re.sub(r"[^a-z0-9]", "", str(name or "").lower())
     return GROUP_CANONICAL.get(key, str(name or ""))
 
+
+A5_HARNESS_GAPS: dict[str, str] = {}
+SEED_ONLY_CLIENT_KEY_PRODUCTS = {"go", "bun", "boringssl"}
 
 A5_CLIENT_CAPABLE = {
     "openssl", "aws-lc", "curl", "libressl", "python", "node", "bun",
@@ -640,6 +650,33 @@ _READY_IMAGES: set[str] = set()
 _READY_IMAGES_LOCK = threading.Lock()
 _FILE_HASH_CACHE: dict[str, str] = {}
 _FILE_HASH_LOCK = threading.Lock()
+_CACHE_BUILD_LOCK = threading.RLock()
+
+
+class _cache_build_guard:
+    """Serialize cache-build writes across worker threads and processes."""
+    def __enter__(self):
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        _CACHE_BUILD_LOCK.acquire()
+        self._fh = open(CACHE_DIR / ".cache-build.lock", "a+")
+        fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
+        finally:
+            self._fh.close()
+            _CACHE_BUILD_LOCK.release()
+        return False
+
+
+def _atomic_copy(src: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + f".tmp-{os.getpid()}-{uuid.uuid4().hex[:8]}")
+    shutil.copy2(src, tmp)
+    os.chmod(tmp, 0o755)
+    os.replace(tmp, dest)
 
 
 def set_controls_cache(controls: dict[str, Any]) -> None:
@@ -677,21 +714,50 @@ def _cached_go_server() -> Path:
     if dest.is_file():
         dest.chmod(0o755)
         return dest
-    out = Path(tempfile.mkdtemp(prefix="pq-go-server-"))
-    try:
-        run([
-            "docker", "run", "--rm", "--entrypoint", "sh",
-            "-v", f"{src}:/src/reference_server.go:ro",
-            "-v", f"{out}:/out",
-            GO_BUILDER, "-c",
-            "GO111MODULE=off CGO_ENABLED=0 go build -o /out/reference_server /src/reference_server.go",
-        ], timeout=300)
-        built = out / "reference_server"
-        shutil.copy2(built, dest)
+    with _cache_build_guard():
+        if dest.is_file():
+            dest.chmod(0o755)
+            return dest
+        out = Path(tempfile.mkdtemp(prefix="pq-go-server-"))
+        try:
+            run([
+                "docker", "run", "--rm", "--entrypoint", "sh",
+                "-v", f"{src}:/src/reference_server.go:ro",
+                "-v", f"{out}:/out",
+                GO_BUILDER, "-c",
+                "GO111MODULE=off CGO_ENABLED=0 go build -o /out/reference_server /src/reference_server.go",
+            ], timeout=300)
+            _atomic_copy(out / "reference_server", dest)
+            return dest
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
+
+
+def _cached_attempt_proxy() -> Path:
+    src = ROOT / "index" / "harness" / "v2" / "attempt_proxy.go"
+    digest = sha256_file(src)[:16]
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    dest = CACHE_DIR / f"attempt_proxy-{digest}"
+    if dest.is_file():
         dest.chmod(0o755)
         return dest
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
+    with _cache_build_guard():
+        if dest.is_file():
+            dest.chmod(0o755)
+            return dest
+        out = Path(tempfile.mkdtemp(prefix="pq-go-proxy-"))
+        try:
+            run([
+                "docker", "run", "--rm", "--entrypoint", "sh",
+                "-v", f"{src}:/src/attempt_proxy.go:ro",
+                "-v", f"{out}:/out",
+                GO_BUILDER, "-c",
+                "GO111MODULE=off CGO_ENABLED=0 go build -o /out/attempt_proxy /src/attempt_proxy.go",
+            ], timeout=300)
+            _atomic_copy(out / "attempt_proxy", dest)
+            return dest
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
 
 
 def _cached_controls(out_dir: Path) -> dict[str, Any]:
@@ -738,9 +804,33 @@ class DockerLab:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.servers: dict[str, dict[str, Any]] = {}
         self.client_container: dict[str, Any] | None = None
+        self.proxy_name: str | None = None
+        self.proxy_ip: str = ""
+        self.proxy_dir: Path | None = None
         started = time.time()
         run(["docker", "network", "create", self.network], check=False)
         self.go_server = _cached_go_server()
+        if self.worker_id is not None:
+            proxy_bin = _cached_attempt_proxy()
+            self.proxy_dir = self.tmp_path / "proxy"
+            (self.proxy_dir / "attempts").mkdir(parents=True, exist_ok=True)
+            self.proxy_name = self.next_name("proxy")
+            run([
+                "docker", "run", "-d", "--rm", "--name", self.proxy_name,
+                "--network", self.network,
+                "-v", f"{proxy_bin}:/attempt_proxy:ro",
+                "-v", f"{self.proxy_dir.resolve()}:/config",
+                "-e", "CONFIG_DIR=/config",
+                "-e", "CONFIG_FILE=/tmp/pq-proxy/current.json",
+                "-e", "ATTEMPTS_DIR=/config/attempts",
+                "--entrypoint", "/attempt_proxy", "alpine:3.22",
+            ], timeout=120)
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                if (self.proxy_dir / "ready").is_file():
+                    break
+                time.sleep(0.05)
+            self.proxy_ip = container_ip(self.proxy_name)
         add_timing("setup", time.time() - started)
 
     def next_name(self, prefix: str) -> str:
@@ -755,7 +845,7 @@ class DockerLab:
         tls_mount: Path,
         extra_mounts: list[tuple[Path, str]] | None,
     ) -> dict[str, Any]:
-        key = (image, str(tls_mount.resolve()), tuple((str(Path(p).resolve()), c) for p, c in (extra_mounts or [])))
+        key = (image, tuple((str(Path(p).resolve()), c) for p, c in (extra_mounts or [])))
         current = self.client_container
         if current is not None and current.get("key") == key:
             inspect = run(["docker", "inspect", "-f", "{{.State.Running}}", current["name"]], check=False, timeout=20)
@@ -771,25 +861,46 @@ class DockerLab:
         args = [
             "docker", "run", "-d", "--rm", "--name", name,
             "--network", self.network,
-            "-v", f"{tls_mount.resolve()}:/harness/tls:ro",
             "-v", f"{(ROOT / 'index' / 'harness' / 'clients').resolve()}:/harness/clients:ro",
             "-v", f"{run_dir.resolve()}:/harness/run",
         ]
+        if self.proxy_ip:
+            args += ["--add-host", f"subject:{self.proxy_ip}"]
         for host_path, container_path in (extra_mounts or []):
             args += ["-v", f"{Path(host_path).resolve()}:{container_path}:ro"]
         args += ["--entrypoint", "sh", image, "-c", "while true; do sleep 3600; done"]
         run(args, timeout=120)
         add_timing("client_container_start", time.time() - started)
-        # Wait until the container is running and has a writable /etc/hosts.
         deadline = time.time() + 15
         while time.time() < deadline:
             inspect = run(["docker", "inspect", "-f", "{{.State.Running}}", name], check=False, timeout=20)
             if inspect.returncode == 0 and inspect.stdout.strip() == "true":
                 break
             time.sleep(0.05)
+        # Prepare a container-local TLS directory; cert/key files are uploaded
+        # with docker cp so host bind-mount propagation cannot corrupt reads.
+        run(["docker", "exec", "-u", "0", name, "sh", "-c",
+             "rm -rf /harness/tls && mkdir -p /harness/tls"], timeout=30)
         current = {"key": key, "name": name, "run_dir": run_dir, "tls_mount": tls_mount}
         self.client_container = current
         return current
+
+    def upload_persistent_tls(self, tls_mount: Path) -> None:
+        current = self.client_container
+        if current is None:
+            raise RuntimeError("persistent client container is not running")
+        name = str(current["name"])
+        last_detail = ""
+        for _ in range(3):
+            run(["docker", "exec", "-u", "0", name, "sh", "-c",
+                 "rm -rf /harness/tls && mkdir -p /harness/tls"], timeout=30)
+            run(["docker", "cp", f"{Path(tls_mount).resolve()}/.", f"{name}:/harness/tls"], timeout=30)
+            check = run(["docker", "exec", name, "sh", "-c",
+                         "test -s /harness/tls/tls.crt && test -s /harness/tls/ca.crt"], check=False, timeout=20)
+            if check.returncode == 0:
+                return
+            last_detail = (check.stderr or check.stdout or "").strip()
+        raise RuntimeError(f"TLS material upload verification failed in {name}: {last_detail}")
 
     def stop_persistent_client(self) -> None:
         current = self.client_container
@@ -804,6 +915,8 @@ class DockerLab:
     def close(self) -> None:
         started = time.time()
         self.stop_persistent_client()
+        if self.proxy_name:
+            run(["docker", "rm", "-f", self.proxy_name], check=False, timeout=30)
         for handle in list(self.servers.values()):
             run(["docker", "rm", "-f", handle["name"]], check=False)
         if self.registry_path is not None:
@@ -916,6 +1029,8 @@ def start_openssl_server(
         "groups": groups,
         "mtls": mtls,
         "sigalgs": sigalgs,
+        "tickets": "disabled",
+        "session_cache": "disabled",
     }
     config_hash = _server_config_hash(config)
     handle = lab.servers.get(config_hash)
@@ -925,12 +1040,12 @@ def start_openssl_server(
         args = [
             "s_server", "-accept", "8443", "-cert", "/tls/server.crt", "-key", "/tls/server.key",
             "-CAfile", "/tls/ca.crt", "-Verify", "2", "-verify_return_error",
-            "-tls1_3", "-WWW", "-trace", "-msg",
+            "-tls1_3", "-WWW", "-trace", "-msg", "-no_ticket", "-no_cache",
         ]
     else:
         args = [
             "s_server", "-accept", "8443", "-cert", "/tls/leaf.crt", "-key", "/tls/leaf.key",
-            "-tls1_3", "-WWW", "-trace", "-msg",
+            "-tls1_3", "-WWW", "-trace", "-msg", "-no_ticket", "-no_cache",
         ]
         if groups:
             args += ["-groups", groups]
@@ -989,6 +1104,7 @@ def start_go_server(
         "ca_name": ca_name,
         "mode": mode,
         "server_binary": sha256_file(Path(lab.go_server)),
+        "tickets": "disabled",
     }
     config_hash = _server_config_hash(config)
     handle = lab.servers.get(config_hash)
@@ -1045,6 +1161,7 @@ def run_client(
     server_log_path: Path | None = None,
     server_log_offset: int = 0,
     server_peer: str = "",
+    attempt_id: str = "",
 ) -> tuple[int, str, str]:
     env_args: list[str] = []
     environment = client_trust_env(extra_env) if trust else dict(extra_env or {})
@@ -1073,24 +1190,17 @@ def run_client(
     if persistent:
         client_handle = lab.ensure_persistent_client(image, tls_mount, extra_mounts)
         run_dir = Path(client_handle["run_dir"])
-        if server_ip:
-            hosts_cmd = (
-                "grep -v '[[:space:]]subject$' /etc/hosts > /tmp/pq-hosts 2>/dev/null || true; "
-                f"echo '{server_ip} subject' >> /tmp/pq-hosts; cat /tmp/pq-hosts > /etc/hosts"
-            )
-            run(["docker", "exec", str(client_handle["name"]), "sh", "-c", hosts_cmd], check=False, timeout=20)
         attempt_dir = run_dir
-        marker_name = f"start-{uuid.uuid4().hex}"
-        start_marker = attempt_dir / marker_name
-        cmd_script = attempt_dir / "cmd.sh"
-        wrapper = attempt_dir / "run.sh"
-        cmd_script.write_text("#!/bin/sh\n" + client_command + "\n", encoding="utf-8")
-        wrapper.write_text("#!/bin/sh\n: > /harness/run/" + marker_name + "\nexec sh /harness/run/cmd.sh\n", encoding="utf-8")
+        start_marker = attempt_dir / f"start-{uuid.uuid4().hex}"
+        script = (
+            f"echo 'attempt_id={attempt_id}' >&2\n"
+            + client_command + "\n"
+        )
         stdout_path = attempt_dir / "stdout.txt"
         stderr_path = attempt_dir / "stderr.txt"
         docker_cmd = [
             "docker", "exec", *env_args, str(client_handle["name"]),
-            "sh", "/harness/run/run.sh",
+            "sh", "-c", script,
         ]
     else:
         import shlex
@@ -1099,7 +1209,12 @@ def run_client(
         cmd_script = attempt_dir / "cmd.sh"
         wrapper = attempt_dir / "run.sh"
         cmd_script.write_text("#!/bin/sh\n" + client_command + "\n", encoding="utf-8")
-        wrapper.write_text("#!/bin/sh\n: > /harness/run/start\nexec sh /harness/run/cmd.sh\n", encoding="utf-8")
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            f"echo 'attempt_id={attempt_id}' >&2\n"
+            ": > /harness/run/start\nexec sh /harness/run/cmd.sh\n",
+            encoding="utf-8",
+        )
         stdout_path = attempt_dir / "stdout.txt"
         stderr_path = attempt_dir / "stderr.txt"
         docker_cmd = [
@@ -1129,10 +1244,15 @@ def run_client(
         while True:
             rc_now = proc.poll()
             now = time.time()
-            if start_time is None and start_marker.exists() and start_marker.stat().st_size >= 0:
-                start_time = now
-                phase["client_start_seconds"] = round(start_time - launch, 4)
-                add_timing("client_start", start_time - launch)
+            if start_time is None:
+                try:
+                    started_seen = stderr_path.exists() and stderr_path.stat().st_size > 0
+                except OSError:
+                    started_seen = False
+                if started_seen:
+                    start_time = now
+                    phase["client_start_seconds"] = round(start_time - launch, 4)
+                    add_timing("client_start", start_time - launch)
             if start_time is None and now - launch > start_limit:
                 failure_phase = "client_start"
                 reason = f"client start and compile timed out after {start_limit:.1f}s"
@@ -1218,22 +1338,281 @@ def convert_go_key(source: Path, dest: Path) -> Path:
     cache_dir.mkdir(parents=True, exist_ok=True)
     cached = cache_dir / f"{digest}-{source.name}"
     if not cached.is_file():
-        tmp = Path(tempfile.mkdtemp(prefix="pq-go-key-"))
-        try:
-            src_dir = source.parent
-            run([
-                "docker", "run", "--rm", "--entrypoint", "sh",
-                "-v", f"{src_dir.resolve()}:/in:ro",
-                "-v", f"{tmp.resolve()}:/out",
-                OPENSSL_IMAGE, "-c",
-                f"openssl pkey -in /in/{source.name} -provparam ml-dsa.output_formats=seed-only -out /out/{source.name}",
-            ])
-            shutil.copy2(tmp / source.name, cached)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+        with _cache_build_guard():
+            if not cached.is_file():
+                tmp = Path(tempfile.mkdtemp(prefix="pq-go-key-"))
+                try:
+                    src_dir = source.parent
+                    run([
+                        "docker", "run", "--rm", "--entrypoint", "sh",
+                        "-v", f"{src_dir.resolve()}:/in:ro",
+                        "-v", f"{tmp.resolve()}:/out",
+                        OPENSSL_IMAGE, "-c",
+                        f"openssl pkey -in /in/{source.name} -provparam ml-dsa.output_formats=seed-only -out /out/{source.name}",
+                    ])
+                    _atomic_copy(tmp / source.name, cached)
+                finally:
+                    shutil.rmtree(tmp, ignore_errors=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(cached, dest)
     return dest
+
+
+TLS_ALERT_DESCRIPTIONS: dict[int, str] = {
+    0: "close_notify",
+    10: "unexpected_message",
+    20: "bad_record_mac",
+    21: "decryption_failed",
+    22: "record_overflow",
+    30: "decompression_failure",
+    40: "handshake_failure",
+    41: "no_certificate",
+    42: "bad_certificate",
+    43: "unsupported_certificate",
+    44: "certificate_revoked",
+    45: "certificate_expired",
+    46: "certificate_unknown",
+    47: "illegal_parameter",
+    48: "unknown_ca",
+    49: "access_denied",
+    50: "decode_error",
+    51: "decrypt_error",
+    60: "export_restriction",
+    70: "protocol_version",
+    71: "insufficient_security",
+    80: "internal_error",
+    86: "inappropriate_fallback",
+    90: "user_canceled",
+    109: "missing_extension",
+    110: "unsupported_extension",
+    111: "certificate_unobtainable",
+    112: "unrecognized_name",
+    113: "bad_certificate_status_response",
+    114: "bad_certificate_hash_value",
+    115: "unknown_psk_identity",
+    116: "certificate_required",
+    120: "no_application_protocol",
+}
+
+# One table for every accepted log-text spelling and runtime error phrase.
+# Keys are compact lowercase letters/digits (see _compact_alert_text).
+TLS_ALERT_SPELLING_TABLE: dict[str, str] = {
+    "handshakefailure": "handshake_failure",
+    "handshakefailurein": "handshake_failure",
+    "certificaterequired": "certificate_required",
+    "certificateunknown": "certificate_unknown",
+    "badcertificate": "bad_certificate",
+    "unsupportedcertificate": "unsupported_certificate",
+    "certificaterevoked": "certificate_revoked",
+    "certificateexpired": "certificate_expired",
+    "unknownca": "unknown_ca",
+    "unknowncertificateauthority": "unknown_ca",
+    "protocolversion": "protocol_version",
+    "decodeerror": "decode_error",
+    "unexpectedmessage": "unexpected_message",
+    "insufficientsecurity": "insufficient_security",
+    "internalerror": "internal_error",
+    "unrecognizedname": "unrecognized_name",
+    "badrecordmac": "bad_record_mac",
+    "closenotify": "close_notify",
+    "usercanceled": "user_canceled",
+    "noapplicationprotocol": "no_application_protocol",
+    "accessdenied": "access_denied",
+    "decrypterror": "decrypt_error",
+    "exportrestriction": "export_restriction",
+    "recordoverflow": "record_overflow",
+    "missingextension": "missing_extension",
+    "unsupportedextension": "unsupported_extension",
+    "nosuitablesignaturealgorithm": "no_suitable_signature_algorithm",
+    "nosuitablesignaturealgorithms": "no_suitable_signature_algorithm",
+    "nokeyexchangessupportedbybothclientandserver": "handshake_failure",
+    "peerdoesntsupportanyofthecertificatessignaturealgorithms": "handshake_failure",
+    "clientdidntprovideacertificate": "certificate_required",
+    "nociphersuitesupportedbybothclientandserver": "handshake_failure",
+    "nosupportedversionssatisfyminversionandmaxversion": "protocol_version",
+    "failedtoverifycertificate": "bad_certificate",
+    "peerdidnotreturnacertificate": "certificate_required",
+    "sslv3alertbadcertificate": "bad_certificate",
+}
+
+
+def _compact_alert_text(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+
+
+def normalize_alert_name(raw: str) -> str:
+    text = str(raw or "").strip().lower()
+    text = text.replace("-", " ").replace("_", " ")
+    text = re.sub(r"\s+", " ", text).strip(" .,:;()")
+    for prefix in ("sslv3 alert ", "ssl/tls alert ", "ssl3 alert ", "tls alert ", "received fatal alert:", "received alert:", "alert "):
+        if text.startswith(prefix):
+            text = text[len(prefix):].strip()
+    if text.startswith("sslv3 alert "):
+        text = text[len("sslv3 alert "):].strip()
+    compact = _compact_alert_text(text)
+    return TLS_ALERT_SPELLING_TABLE.get(compact, text.replace(" ", "_"))
+
+
+def alert_name_from_description(description: int) -> str:
+    return TLS_ALERT_DESCRIPTIONS.get(int(description), f"alert_{int(description)}")
+
+
+PROXY_ALERT_RE = re.compile(
+    r"attempt_id=(\S+) proxy_alert direction=(\S+) level=(\d+) description=(\d+)"
+)
+
+
+def parse_proxy_plaintext_alerts(marker: str) -> list[dict[str, Any]]:
+    """Parse plaintext TLS Alert records observed by the attempt proxy."""
+    out: list[dict[str, Any]] = []
+    for match in PROXY_ALERT_RE.finditer(str(marker or "")):
+        direction = match.group(2)
+        if direction == "client_to_server":
+            sender = "subject"
+        elif direction == "server_to_client":
+            sender = "reference"
+        else:
+            sender = None
+        description = int(match.group(4))
+        out.append({
+            "sender": sender,
+            "name": alert_name_from_description(description),
+            "direction": direction,
+            "level": int(match.group(3)),
+            "description": description,
+        })
+    return out
+
+
+def parse_openssl_trace_alerts(text: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for line in str(text or "").splitlines():
+        m = re.match(r"^(<<<|>>>)\s+TLS [^,]+, Alert(?: \[length [0-9a-fA-F]+\])?(?:,\s*(?:(?:fatal|warning)\s+)?([A-Za-z0-9_ -]+))?", line)
+        if not m:
+            continue
+        name = normalize_alert_name(m.group(2) or "")
+        if not name:
+            continue
+        out.append(("subject" if m.group(1) == "<<<" else "reference", name))
+    return out
+
+
+def _go_local_alert_name(detail: str) -> str:
+    compact = _compact_alert_text(str(detail or ""))
+    if not compact:
+        return ""
+    if compact in TLS_ALERT_SPELLING_TABLE:
+        return TLS_ALERT_SPELLING_TABLE[compact]
+    for spelling, mapped in sorted(TLS_ALERT_SPELLING_TABLE.items(), key=lambda item: len(item[0]), reverse=True):
+        if len(spelling) >= 8 and spelling in compact:
+            return mapped
+    return ""
+
+
+def parse_go_tls_alerts(text: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for line in str(text or "").splitlines():
+        m = re.search(r"remote error: tls:\s*(.+)", line, re.I)
+        if m:
+            name = normalize_alert_name(m.group(1))
+            if name:
+                out.append(("subject", name))
+            continue
+        m = re.search(r"local error: tls:\s*(.+)", line, re.I)
+        if m:
+            mapped = _go_local_alert_name(m.group(1))
+            if mapped:
+                out.append(("reference", mapped))
+            continue
+        m = re.search(r"TLS handshake error(?: from \S+)?:\s*(?:tls:\s*)?(.+)", line, re.I)
+        if m:
+            mapped = _go_local_alert_name(m.group(1))
+            if mapped:
+                out.append(("reference", mapped))
+    return out
+
+
+def parse_client_alerts(text: str) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    value = r"([A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*?)"
+    stop = r"(?=\s+in\s|[.,:;)]|$)"
+    patterns = (
+        r"received fatal alert:\s*" + value + stop,
+        r"(?:ssl/tls|sslv3|ssl3|tls) alert\s+" + value + stop,
+        r"SSLV3_ALERT_" + value + stop,
+        r"remote error: tls:\s*" + value + stop,
+        r"\balert\s+([a-z][a-z0-9_-]+(?:\s+[a-z0-9_-]+){0,3})" + stop,
+    )
+    seen: set[str] = set()
+    for pat in patterns:
+        for m in re.finditer(pat, str(text or ""), re.I):
+            name = normalize_alert_name(m.group(1))
+            if name and name not in ("alert", "certificate") and name not in seen:
+                seen.add(name)
+                out.append(("reference", name))
+    return out
+
+
+def extract_alert_details(peer: str, server_log: str, stdout: str, stderr: str) -> tuple[str | None, str | None]:
+    candidates: list[tuple[str, str]] = []
+    if peer == "openssl":
+        candidates.extend(parse_openssl_trace_alerts(server_log))
+    else:
+        candidates.extend(parse_go_tls_alerts(server_log))
+    candidates.extend(parse_client_alerts((stderr or "") + "\n" + (stdout or "")))
+    for sender, name in candidates:
+        if name and name not in ("close_notify", "alert", "none"):
+            return sender, name
+    for sender, name in candidates:
+        if name:
+            return sender, name
+    return None, None
+
+
+def parse_proxy_client_hello(marker: str) -> tuple[list[str], list[str]]:
+    m = re.search(r"client_supported_groups=(\S*) client_key_share_groups=(\S*)", str(marker or ""))
+    if not m:
+        return [], []
+    def convert(value: str) -> list[str]:
+        out: list[str] = []
+        for token in value.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            try:
+                out.append(group_name(int(token, 16)))
+            except ValueError:
+                out.append(token)
+        return out
+    return convert(m.group(1)), convert(m.group(2))
+
+
+def parse_go_client_hello(text: str) -> tuple[list[str], bool]:
+    supported: list[str] = []
+    hrr = False
+    for line in str(text or "").splitlines():
+        m = re.search(r"client_hello supported_groups=(\S*) hello_retry_request=(true|false)", line)
+        if not m:
+            continue
+        if not supported:
+            supported = [canonical_group(item) for item in m.group(1).split(",") if item]
+        if m.group(2) == "true":
+            hrr = True
+    return supported, hrr
+
+
+def client_error_excerpt(stdout: str, stderr: str) -> str:
+    for text in (stderr, stdout):
+        for line in str(text or "").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith(("attempt_id=", "Bun v", "Node.js v")):
+                continue
+            if len(line) >= 3 and set(line) <= set("=-_*# "):
+                continue
+            return line[:400]
+    return ""
 
 
 def certificate_fingerprint(path: Path) -> str:
@@ -1285,6 +1664,9 @@ def run_handshake(
     slug = f"{check_id}-{peer}"
     check_dir = lab.out_dir / check_id
     check_dir.mkdir(parents=True, exist_ok=True)
+    if client_cert is not None and client_key is not None and client_command.startswith("deno run --allow-net "):
+        if "--allow-env" not in client_command:
+            client_command = client_command.replace("deno run --allow-net ", "deno run --allow-net --allow-env --allow-read ", 1)
     if CLIENT_PERSISTENT.get():
         tls_mount = client_mount_dir(lab.tmp_path / "client-tls", ca, client_cert, client_key)
     else:
@@ -1310,7 +1692,27 @@ def run_handshake(
     server_command = str(server_handle.get("command") or "")
     server_name = str(server_handle["name"])
     server_ip = str(server_handle.get("ip") or "")
+    proxy_ip = str(getattr(lab, "proxy_ip", "") or "")
+    proxy_dir = getattr(lab, "proxy_dir", None)
+    connect_ip = proxy_ip or server_ip
+    if CLIENT_PERSISTENT.get():
+        lab.ensure_persistent_client(client_image, tls_mount, CLIENT_EXTRA_MOUNTS.get())
+        lab.upload_persistent_tls(tls_mount)
     for attempt in range(1, repeats + 1):
+        attempt_id = f"a-{uuid.uuid4().hex[:16]}"
+        if proxy_dir is not None:
+            payload = json.dumps({"attempt_id": attempt_id, "upstream": f"{server_ip}:8443"})
+            # Write the per-attempt config inside the proxy container so no
+            # host->container bind-mount update race can drop a connection.
+            subprocess.run(
+                [
+                    "docker", "exec", "-i", str(getattr(lab, "proxy_name", "")),
+                    "sh", "-c",
+                    "cat > /tmp/pq-proxy/current.json.tmp && "
+                    "mv /tmp/pq-proxy/current.json.tmp /tmp/pq-proxy/current.json",
+                ],
+                input=payload, text=True, capture_output=True, timeout=20, check=True,
+            )
         log_start_offset = int(server_handle.get("log_offset") or 0)
         extra_env: dict[str, str] = {}
         if client_cert is not None and client_key is not None:
@@ -1319,11 +1721,12 @@ def run_handshake(
         hs_started = time.time()
         rc, stdout, stderr = run_client(
             lab, client_image, client_command, tls_mount, extra_env,
-            trust=trust, timeout=timeout, server_ip=server_ip,
+            trust=trust, timeout=timeout, server_ip=connect_ip,
             extra_mounts=CLIENT_EXTRA_MOUNTS.get(),
             server_log_path=Path(str(server_handle.get("log_path") or "")),
             server_log_offset=log_start_offset,
             server_peer=peer,
+            attempt_id=attempt_id,
         )
         phase_info = CLIENT_PHASE.get_last()
         add_timing("handshake", time.time() - hs_started, check_id)
@@ -1348,19 +1751,49 @@ def run_handshake(
             "cell": str(getattr(lab, "current_cell", "") or ""),
             "check_id": check_id,
             "attempt": attempt,
+            "attempt_id": attempt_id,
         })
+        raw_server_log = server_log
+        proxy_marker = ""
+        if proxy_dir is not None:
+            proxy_log = Path(proxy_dir) / "attempts" / f"{attempt_id}.log"
+            deadline = time.time() + 2.0
+            while time.time() < deadline:
+                if proxy_log.is_file():
+                    proxy_marker = proxy_log.read_text(encoding="utf-8", errors="replace")
+                    if "proxy_close" in proxy_marker or "proxy_read_error" in proxy_marker or "proxy_connect_error" in proxy_marker:
+                        break
+                time.sleep(0.005)
+            if proxy_log.is_file():
+                proxy_marker = proxy_log.read_text(encoding="utf-8", errors="replace")
+                try:
+                    proxy_log.unlink()
+                except OSError:
+                    pass
+        combined_server_log = proxy_marker
+        if combined_server_log and not combined_server_log.endswith("\n"):
+            combined_server_log += "\n"
+        raw_part = raw_server_log
+        if not raw_part.endswith("\n"):
+            raw_part += "\n"
+        combined_server_log += (
+            f"attempt_id={attempt_id} raw_server_log_begin\n" + raw_part
+            + f"attempt_id={attempt_id} raw_server_log_end\n"
+        )
         client_out = check_dir / f"{peer}-run{attempt}.stdout.txt"
         client_err = check_dir / f"{peer}-run{attempt}.stderr.txt"
         server_log_path = check_dir / f"{peer}-run{attempt}.server.log"
         client_out.write_text(stdout, encoding="utf-8")
         client_err.write_text(stderr, encoding="utf-8")
-        server_log_path.write_text(server_log, encoding="utf-8")
+        server_log_path.write_text(combined_server_log, encoding="utf-8")
         evidence.extend([rel(client_out), rel(client_err), rel(server_log_path)])
         response_ok = rc == 0
         all_text = "\n".join((stdout or "", stderr or "", server_log or ""))
         detail: dict[str, Any] = {}
         could_reason = ""
         capability_reason = ""
+        fail_reason = ""
+        trace: dict[str, Any] = {}
         if peer == "openssl":
             trace = parse_openssl_trace(server_log)
             group = trace["selected_group"]
@@ -1422,6 +1855,9 @@ def run_handshake(
                     ok = client_cert_seen
                 else:
                     ok = False
+        detail["attempt_id"] = attempt_id
+        detail["resumption_disabled"] = True
+        detail["server_config_hash"] = server_handle.get("config_hash")
         if not ok:
             trust_line = trust_error_text(all_text) if not response_ok else ""
             cert_req_line = certificate_required_text(all_text) if not response_ok else ""
@@ -1451,41 +1887,111 @@ def run_handshake(
                 client_hello_seen = bool(trace_capture.get("client_hellos"))
             else:
                 client_hello_seen = bool(re.search(r"request kex=", server_log))
+            client_err_line = client_error_excerpt(stdout, stderr) or client_error_line(stderr, stdout)
             if trust_line:
                 could_reason = f"certificate could not be verified: {trust_line}"
                 detail["failure_classification"] = "trust_error"
             elif rc == 124 or timeout_line:
                 could_reason = timeout_line or f"reference handshake timed out after {timeout}s"
                 detail["failure_classification"] = "timeout"
+            elif is_mtls and not response_ok and not has_hello:
+                fail_reason = f"client error before TLS handshake: {client_err_line}"
+                detail["failure_classification"] = "client_certificate_refused" if runtime_cert_line else "client_certificate_handshake_error"
+                detail["runtime_error"] = runtime_cert_line or client_err_line
+            elif check_id.startswith("A6") and not response_ok and not alert_seen and not has_hello:
+                fail_reason = f"client error before TLS handshake: {client_err_line}"
+                detail["failure_classification"] = "client_trust_anchor_error"
+                detail["runtime_error"] = client_err_line
             elif socket_line:
                 could_reason = f"client error before TLS handshake: {socket_line}"
                 detail["failure_classification"] = "client_socket_error"
-            elif is_mtls and cert_req_line and harness_gap_on_cert_required:
-                could_reason = f"server reported certificate required with no client certificate sent: {cert_req_line}"
-                detail["failure_classification"] = "harness_gap_client_certificate"
             elif is_mtls and cert_req_line:
-                detail["failure_classification"] = "certificate_required"
-            elif is_mtls and runtime_cert_line and not client_hello_seen:
-                capability_reason = "harness cannot present a client certificate for this client"
-                detail["failure_classification"] = "runtime_client_certificate_unsupported"
-                detail["runtime_error"] = runtime_cert_line
-            elif is_mtls and not response_ok and not alert_seen and not has_hello:
-                could_reason = f"client error before TLS handshake: {client_error_line(stderr, stdout)}"
-                detail["failure_classification"] = "no_tls_handshake"
+                if client_cert is not None:
+                    fail_reason = f"client could not present a usable client certificate: {client_err_line}"
+                    detail["failure_classification"] = "client_certificate_not_used"
+                    detail["runtime_error"] = client_err_line
+                elif harness_gap_on_cert_required:
+                    could_reason = f"server reported certificate required with no client certificate sent: {cert_req_line}"
+                    detail["failure_classification"] = "harness_gap_client_certificate"
+                else:
+                    detail["failure_classification"] = "certificate_required"
             elif not response_ok and not alert_seen and not has_hello:
-                could_reason = f"client error before TLS handshake: {client_error_line(stderr, stdout)}"
+                could_reason = f"client error before TLS handshake: {client_err_line}"
                 detail["failure_classification"] = "no_tls_handshake"
             elif response_ok and ok is False:
                 detail["failure_classification"] = "handshake_algorithm_mismatch"
             elif hello_lacks_algorithm or alert_seen or has_hello:
                 detail["failure_classification"] = "captured_tls_failure"
             else:
-                could_reason = f"no captured TLS alert or hello: {client_error_line(stderr, stdout)}"
+                could_reason = f"no captured TLS alert or hello: {client_err_line}"
                 detail["failure_classification"] = "no_capture"
         outcome = "pass" if ok else ("not_tested" if capability_reason else ("could_not_test" if could_reason else "fail"))
-        reason = capability_reason or could_reason
+        reason = capability_reason or could_reason or fail_reason
+        # Per-attempt C4-required ClientHello/HRR/negotiated-group fields.
+        wire_supported, wire_shares = parse_proxy_client_hello(proxy_marker)
+        trace_supported: list[str] = []
+        trace_shares: list[str] = []
+        if peer == "openssl" and trace:
+            first_hello = trace["client_hellos"][0] if trace.get("client_hellos") else {}
+            trace_supported = [canonical_group(g) for g in (first_hello.get("supported_groups") or [])]
+            trace_shares = [canonical_group(g) for g in (first_hello.get("key_share_groups") or [])]
+        go_supported, go_hrr = parse_go_client_hello(server_log) if peer == "go" else ([], False)
+        supported_groups = wire_supported or trace_supported or go_supported
+        key_share_groups = wire_shares or trace_shares
+        if peer == "openssl":
+            hello_retry = bool(trace.get("hello_retry_request")) if trace else False
+        else:
+            hello_retry = go_hrr
+        detail["supported_groups"] = supported_groups
+        detail["key_share_groups"] = key_share_groups
+        detail["hello_retry_request"] = hello_retry
+        detail["negotiated_group"] = canonical_group(group)
+        alert_sender, alert_name = None, None
+        alert_source, alert_level, alert_description, alert_direction = None, None, None, None
+        if not response_ok:
+            wire_alerts = parse_proxy_plaintext_alerts(proxy_marker)
+            wire_alert = next(
+                (item for item in wire_alerts if item.get("name") not in ("close_notify", "alert", "none")),
+                wire_alerts[0] if wire_alerts else None,
+            )
+            if wire_alert is not None:
+                alert_sender = wire_alert["sender"]
+                alert_name = wire_alert["name"]
+                alert_source = "wire"
+                alert_level = wire_alert["level"]
+                alert_description = wire_alert["description"]
+                alert_direction = wire_alert["direction"]
+            else:
+                alert_sender, alert_name = extract_alert_details(peer, server_log, stdout, stderr)
+                alert_source = "log" if (alert_sender or alert_name) else "none"
+        detail["alert_sender"] = alert_sender
+        detail["alert_name"] = alert_name
+        detail["alert_source"] = alert_source
+        detail["alert_level"] = alert_level
+        detail["alert_description"] = alert_description
+        detail["alert_direction"] = alert_direction
+        detail["error_text"] = client_error_excerpt(stdout, stderr) or (runtime_client_cert_error(stdout, stderr) if is_mtls else "")
         if phase_info:
             detail["phase_timing"] = phase_info
+            if isinstance(phase_info, dict) and phase_info.get("total_seconds") is not None:
+                detail["seconds_to_exit"] = phase_info.get("total_seconds")
+        verify_lengths = [
+            int(match.group(1), 16)
+            for match in re.finditer(r"<<<\s+TLS [^\n]*, Handshake \[length ([0-9a-fA-F]+)\], CertificateVerify", server_log)
+        ]
+        if verify_lengths:
+            detail["client_certificate_verify_bytes"] = verify_lengths
+        if not reason and outcome in ("fail", "could_not_test"):
+            capture_error = detail.get("error_text") or client_error_line(stderr, stdout)
+            if alert_name:
+                reason = f"{alert_sender or 'peer'} sent {alert_name} alert: {capture_error}"[:400]
+            elif capture_error:
+                reason = capture_error[:400]
+            elif outcome == "could_not_test":
+                reason = "could not complete handshake without captured alert or client error"
+            else:
+                reason = "handshake failed without captured alert or client error"
+            detail["failure_classification"] = detail.get("failure_classification") or "fail_without_reason"
         if reason and not first_reason:
             first_reason = reason
         runs.append({
@@ -1557,7 +2063,20 @@ def check_payload(rows: list[dict[str, Any]], extra: dict[str, Any] | None = Non
         "runs": {row["peer"]: row["runs"] for row in rows},
     }
     reasons = [str(row.get("reason")) for row in rows if row.get("reason")]
-    if reasons and result in ("could_not_test", "not_tested"):
+    if not reasons:
+        for row in rows:
+            runs_obj = row.get("runs")
+            peer_lists = list(runs_obj.values()) if isinstance(runs_obj, dict) else (runs_obj if isinstance(runs_obj, list) else [])
+            for peer_items in peer_lists:
+                for run_item in (peer_items or []) if isinstance(peer_items, list) else [peer_items]:
+                    if isinstance(run_item, dict) and run_item.get("reason"):
+                        reasons.append(str(run_item.get("reason")))
+                        break
+                if reasons:
+                    break
+            if reasons:
+                break
+    if reasons and result in ("fail", "could_not_test", "not_tested"):
         payload["reason"] = reasons[0]
     if extra:
         payload.update(extra)
@@ -1565,7 +2084,13 @@ def check_payload(rows: list[dict[str, Any]], extra: dict[str, Any] | None = Non
 
 
 def profile_control_file() -> Path:
-    return Path(os.environ.get("PQ_PROFILE_CONTROL_FILE", str(PROFILE_CONTROLS_DEFAULT)))
+    override = os.environ.get("PQ_PROFILE_CONTROL_FILE")
+    if override:
+        return Path(override)
+    root = os.environ.get("PQ_PROFILE_CONTROLS_ROOT")
+    if root:
+        return Path(root) / "q2.json"
+    return PROFILE_CONTROLS_DEFAULT
 
 
 def profile_control_failure(check_id: str, path: Path | None = None) -> str:
@@ -1651,10 +2176,10 @@ def measure_row(
     try:
         client_command = client_command_for(product, case, str(result.get("key") or ""))
         mtls_dir = MTLS_DIR
-        go_client_key: Path | None = None
-        if str(product.get("id") or "") == "go":
-            go_client_key = lab.tmp_path / "go-client.key"
-            convert_go_key(mtls_dir / "client.key", go_client_key)
+        client_key_override: Path | None = None
+        if str(product.get("id") or "") in SEED_ONLY_CLIENT_KEY_PRODUCTS:
+            client_key_override = lab.tmp_path / "a5-client-seed-only.key"
+            convert_go_key(mtls_dir / "client.key", client_key_override)
         k2_peers: list[dict[str, Any]] = []
         k3_peers: list[dict[str, Any]] = []
         a5_peers: list[dict[str, Any]] = []
@@ -1758,18 +2283,21 @@ def measure_row(
                                 "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace",
                             },
                         },
+                        "preflight_runs": preflight.get("runs") or {},
                     })
+                    preflight_evidence = list(preflight.get("evidence") or [])
+                    k3["evidence"] = list(dict.fromkeys(list(k3.get("evidence") or []) + preflight_evidence))
         if "a5" in selected:
             if a5_override:
                 a5 = control_failure_payload(a5_override, result)
-            elif product.get("id") not in A5_CLIENT_CAPABLE:
+            elif str(product.get("id") or "") in A5_HARNESS_GAPS:
                 a5 = {
                     "result": "not_tested",
                     "evidence": [],
                     "peers": [],
                     "repeats": 0,
                     "controls_passed": None,
-                    "reason": "harness cannot present a client certificate for this client",
+                    "reason": A5_HARNESS_GAPS[str(product.get("id") or "")],
                 }
             else:
                 a5_peers = [
@@ -1778,19 +2306,51 @@ def measure_row(
                         client_command=client_command, cert_dir=mtls_dir,
                         ca=mtls_dir / "ca.crt", mode="mtls", server_cert="server.crt",
                         server_key="server.key", client_cert=mtls_dir / "client.crt",
-                        client_key=go_client_key or (mtls_dir / "client.key"), repeats=repeats,
+                        client_key=client_key_override or (mtls_dir / "client.key"), repeats=repeats,
                     ),
                     run_handshake(
                         lab, check_id="A5", peer="go", client_image=image,
                         client_command=client_command, cert_dir=mtls_dir,
                         ca=mtls_dir / "ca.crt", mode="mtls", server_cert="server.crt",
                         server_key="server.key", client_cert=mtls_dir / "client.crt",
-                        client_key=go_client_key or (mtls_dir / "client.key"), repeats=repeats,
+                        client_key=client_key_override or (mtls_dir / "client.key"), repeats=repeats,
                     ),
                 ]
                 a5_cert = certificate_record(mtls_dir / "client.crt", mtls_dir / "ca.crt", "ML-DSA-65 client certificate")
                 a5_cert["server_certificate"] = certificate_record(mtls_dir / "server.crt", mtls_dir / "ca.crt", "RSA server certificate")
-                a5 = check_payload(a5_peers, {"certificate": a5_cert})
+                control_peers = [
+                    run_handshake(
+                        lab, check_id="A5-control", peer="openssl", client_image=image,
+                        client_command=client_command, cert_dir=mtls_dir,
+                        ca=mtls_dir / "ca.crt", mode="mtls", server_cert="server.crt",
+                        server_key="server.key", client_cert=mtls_dir / "client-classical.crt",
+                        client_key=mtls_dir / "client-classical.key", repeats=1,
+                    ),
+                ]
+                control_cert = certificate_record(
+                    mtls_dir / "client-classical.crt", mtls_dir / "ca.crt",
+                    "P-384 classical control client certificate",
+                )
+                classical_control = check_payload(control_peers, {"certificate": control_cert})
+                a5 = check_payload(a5_peers, {"certificate": a5_cert, "classical_control": classical_control})
+                if a5.get("result") == "fail" and classical_control.get("result") != "pass":
+                    control_reason = str(classical_control.get("reason") or "").strip() or "classical P-384 control did not pass"
+                    a5["result"] = "could_not_test"
+                    a5["reason"] = f"classical P-384 mTLS control also failed: {control_reason}"[:400]
+                elif a5.get("result") == "fail" and not str(a5.get("reason") or "").strip():
+                    fail_detail = next(
+                        (
+                            str(run_item.get("reason") or "")
+                            for peer_row in a5_peers
+                            for run_item in (peer_row.get("runs") or [])
+                            if run_item.get("outcome") == "fail" and run_item.get("reason")
+                        ),
+                        "",
+                    )
+                    if fail_detail:
+                        a5["reason"] = fail_detail
+                    else:
+                        a5["reason"] = "ML-DSA mutual-TLS handshake failed; see captured client refusal"
         a6_override = profile_control_failure("A6") if "a6" in selected else ""
         if "a6" in selected and a6_override:
             base = control_failure_payload(a6_override, result)

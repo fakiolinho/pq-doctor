@@ -2,7 +2,7 @@
   "as_of": "2027-01-01",
   "cases": {
     "arch-linux/rolling/server/default/test-image": {
-      "certificate_origin": "product_default",
+      "certificate_origin": "harness",
       "checks": {
         "A1": {
           "controls_passed": null,
@@ -112,24 +112,25 @@
         "C2": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/arch-linux-rolling-server-default-test-image.json"
           ],
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C3": {
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
-          "certificate_origin": "product_default",
+          "certificate_origin": "harness",
           "controls_passed": null,
           "evidence": [
             "index/results/raw/2026-12-29/arch-linux-rolling-server-default-test-image.json"
@@ -137,13 +138,14 @@
           "p256_ca_in_chain": false,
           "peers": [
             {
-              "result": "pass",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
           "public_web_endpoint": false,
+          "reason": "certificate supplied by the harness",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_tested"
         },
         "C4": {
           "controls_passed": null,
@@ -298,12 +300,14 @@
           "evidence": [
             "index/results/raw/2026-12-29/arch-linux-rolling-server-default-test-image.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },

@@ -60,6 +60,7 @@
               "stack": "unrecorded"
             }
           ],
+          "reason": "Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: failed to parse private key.",
           "repeats": 1,
           "result": "fail"
         },
@@ -204,6 +205,7 @@
               "stack": "unrecorded"
             }
           ],
+          "reason": "profile verdict not_ready: Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: failed to parse private key.",
           "repeats": 1,
           "result": "fail"
         },
@@ -302,15 +304,16 @@
           "evidence": [
             "index/results/raw/2026-12-29/nats-2.11-server-default-alpine.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
-              "result": "not_tested",
+              "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
-          "result": "not_tested"
+          "result": "not_applicable"
         },
         "S1": {
           "controls_passed": null,
@@ -426,6 +429,7 @@
               "stack": "unrecorded"
             }
           ],
+          "reason": "Serves an ML-DSA-65 test certificate: no. Cannot load an ML-DSA key: failed to parse private key.",
           "repeats": 1,
           "result": "fail"
         },
@@ -666,15 +670,16 @@
           "evidence": [
             "index/results/raw/2026-12-29/nats-2.12-server-default-alpine.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
-              "result": "not_tested",
+              "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
-          "result": "not_tested"
+          "result": "not_applicable"
         },
         "S1": {
           "controls_passed": null,
@@ -1030,12 +1035,14 @@
           "evidence": [
             "index/results/raw/2026-12-29/nats-2.14-server-default-alpine.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -1393,12 +1400,14 @@
           "evidence": [
             "index/results/raw/2026-12-29/nats-2.15-server-default-alpine.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },

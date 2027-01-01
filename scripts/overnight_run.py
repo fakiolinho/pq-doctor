@@ -693,7 +693,7 @@ def run_morning() -> None:
         "",
         "- K2 and K3 reference servers now use the classical P-384 certificate; key-exchange checks no longer depend on ML-DSA certificates.",
         "- K3 reads the client's first ClientHello, chooses a listed hybrid that was not key-shared, and configures the server for it; clients listing no such hybrid are `not_tested` with the exact reason and never fail.",
-        "- A5 has per-runtime client-certificate capability handling; runtimes whose client cannot load or present the ML-DSA client certificate return `not_tested` with the exact reason \u201charness cannot present a client certificate for this client\u201d. Server `certificate required` with no client certificate is classified as a harness gap (`could_not_test`), not a fail; socket/trust/timeout errors stay `could_not_test`.",
+        "- A5 always runs the mutual-TLS attempt with the ML-DSA client certificate. A client with no ML-DSA signature support fails A5 and its captured key/certificate refusal is the failure evidence; the fail is never derived from A1 alone. The six ML-DSA-capable clients (BoringSSL, Deno 2.9, .NET 10 and 11, rustls, wolfSSL ML-DSA) are wired; if a future client supports ML-DSA but is not wired, it is a harness gap recorded `not_tested` with the exact reason.",
         "- Trust anchors are passed through one central environment helper for every check (PQ_INDEX_CA, NODE_EXTRA_CA_CERTS, SSL_CERT_FILE, REQUESTS_CA_BUNDLE, CURL_CA_BUNDLE, GIT_SSL_CAINFO, DENO_CERT); trust-verification errors become `could_not_test` with the original error text.",
         "- C4 and C6 now run against two reference peers (OpenSSL 3.5.10 and Go 1.27 crypto/tls). C4 remains a preference check; completed classical handshakes that select X25519 are fails while R1 is `not_applicable`.",
         "- A6 requires all three all-ML-DSA parameter sets (ML-DSA-44, ML-DSA-65, ML-DSA-87) per client, stores `a6_measured: true` and `evidence_commit` on every case, and old A6 evidence from before the corrected harness is excluded from the overlay.",
@@ -765,6 +765,7 @@ def run_morning() -> None:
         f"- Gate a (A2 pass with A6 fail at the A2 parameter set): **{len(gate_violations['a2_a6'])}** cells tripped.",
         f"- Gate b (gated check evidence commit predates `b6c88a5e`): **{len(gate_violations['evidence_commit'])}** cells tripped.",
         f"- Gate c (fail without a captured TLS alert or hello): **{len(gate_violations['fail_without_capture'])}** cells tripped.",
+        f"- Gate d (attempt attribution / resumption disabled): **{len(gate_violations.get('attempt_attribution', []))}** cells tripped.",
         "",
     ]
     if gate_violations["a2_a6"]:
@@ -778,6 +779,11 @@ def run_morning() -> None:
     if gate_violations["fail_without_capture"]:
         lines.append("- **Gate c cells**: " + ", ".join(
             f"`{item['row']}` {item['check']}" for item in gate_violations["fail_without_capture"]
+        ))
+    if gate_violations.get("attempt_attribution"):
+        lines.append("- **Gate d cells**: " + ", ".join(
+            f"`{item['row']}` {item['check']} ({item.get('reason', item.get('attempt_id', ''))})"
+            for item in gate_violations["attempt_attribution"][:40]
         ))
     if not any(gate_violations.values()):
         lines.append("- No cells tripped any consistency gate.")

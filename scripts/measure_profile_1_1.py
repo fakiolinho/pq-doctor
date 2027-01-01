@@ -22,7 +22,7 @@ if str(ROOT / "scripts") not in sys.path:
 
 import index_lib as lib  # noqa: E402
 import measure_profile_checks as mpc  # noqa: E402
-from profile_1_1_overlay import rel, update_measurement  # noqa: E402
+from profile_1_1_overlay import c4_rule_a3, rel, update_measurement  # noqa: E402
 
 P384_MIXED_DIR = ROOT / "index" / "harness" / "tls" / "mldsa-mixed-p384"
 CLASSICAL_REF_DIR = ROOT / "index" / "harness" / "tls" / "reference-classical-p384"
@@ -81,6 +81,9 @@ def _evidence_commit() -> str:
 
 def _control_path(check_id: str) -> Path:
     queue = "q3" if check_id == "A3" else "q4"
+    root = os.environ.get("PQ_PROFILE_CONTROLS_ROOT")
+    if root:
+        return Path(root) / f"{queue}.json"
     return mpc.PROFILE_EVIDENCE_ROOT / "controls" / f"{queue}.json"
 
 
@@ -108,7 +111,7 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.D
             "a3_p384_chain": payload,
             "test_chain": {"ca_key": "P-384"},
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        })
+        }, root_dir=out_root)
         return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
@@ -155,8 +158,26 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.D
         "a3_p384_chain": payload,
         "test_chain": test_chain,
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    })
+    }, root_dir=out_root)
     return payload
+
+
+def first_key_share_evidence(shares: list[str], server_groups: list[str], negotiated_group: str, hello_retry_request: bool) -> dict[str, Any]:
+    """C4 evidence: which offered key share the reference server accepted first."""
+    server_keys = {item.lower() for item in server_groups}
+    first_key_share = shares[0] if shares else ""
+    first_supported = next((item for item in shares if item.lower() in server_keys), "")
+    accepted_first = bool(
+        (not hello_retry_request)
+        and first_supported
+        and negotiated_group.lower() == first_supported.lower()
+    )
+    return {
+        "first_key_share": first_key_share,
+        "first_supported_key_share": first_supported,
+        "reference_server_accepted_first_key_share": accepted_first,
+        "selection_basis": "first key share",
+    }
 
 
 def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.DockerLab | None = None) -> dict[str, Any]:
@@ -170,7 +191,7 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
         update_measurement(case_key, {
             "c4_classical_fallback": payload,
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        })
+        }, root_dir=out_root)
         return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
@@ -206,28 +227,66 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
     selected_groups: list[str] = []
     supported: list[str] = []
     per_peer: dict[str, Any] = {}
+    key_shares_by_peer: dict[str, list[list[str]]] = {}
+    attempts_by_peer: dict[str, list[dict[str, Any]]] = {}
+    server_groups = [mpc.canonical_group(item) for item in C4_GROUPS.split(":")]
     for peer_row in peers:
         selected_for_peer: list[str] = []
+        shares_for_peer: list[list[str]] = []
+        attempts_for_peer: list[dict[str, Any]] = []
         for run_item in peer_row.get("runs") or []:
             trace = run_item.get("handshake_capture") or {}
             group = mpc.canonical_group(
-                str(run_item.get("group") or trace.get("selected_group") or "")
+                str(run_item.get("group") or run_item.get("negotiated_group") or trace.get("selected_group") or "")
             )
             selected_for_peer.append(group)
             selected_groups.append(group)
             hello = _client_hello(trace)
-            offered = [str(x) for x in (hello.get("supported_groups") or [])]
+            offered = [str(x) for x in (run_item.get("supported_groups") or hello.get("supported_groups") or [])]
+            offered = [mpc.canonical_group(x) for x in offered]
+            shares = [mpc.canonical_group(x) for x in (run_item.get("key_share_groups") or hello.get("key_share_groups") or [])]
+            hrr = run_item.get("hello_retry_request")
+            if hrr is None:
+                hrr = bool(trace.get("hello_retry_request"))
             if offered and not supported:
                 supported = offered
+            evidence = first_key_share_evidence(shares, server_groups, group, bool(hrr))
             run_item["selected_group"] = group
+            run_item["negotiated_group"] = group
             run_item["supported_groups"] = offered
+            run_item["key_share_groups"] = shares
+            run_item["hello_retry_request"] = bool(hrr)
+            run_item["first_key_share"] = evidence["first_key_share"]
+            run_item["first_supported_key_share"] = evidence["first_supported_key_share"]
+            run_item["reference_server_groups"] = server_groups
+            run_item["reference_server_accepted_first_key_share"] = evidence["reference_server_accepted_first_key_share"]
+            run_item["selection_basis"] = evidence["selection_basis"]
+            shares_for_peer.append(shares)
+            attempts_for_peer.append({
+                "attempt": run_item.get("attempt"),
+                "supported_groups": offered,
+                "key_share_groups": shares,
+                "hello_retry_request": bool(hrr),
+                "negotiated_group": group,
+                **evidence,
+            })
         per_peer[peer_row["peer"]] = selected_for_peer
+        key_shares_by_peer[peer_row["peer"]] = shares_for_peer
+        attempts_by_peer[peer_row["peer"]] = attempts_for_peer
         peer_row["selected_groups"] = selected_for_peer
         peer_row["supported_groups"] = supported
+        peer_row["key_share_groups"] = shares_for_peer
+        peer_row["first_key_share_accepted"] = all(
+            bool(item.get("reference_server_accepted_first_key_share")) for item in peer_row.get("runs") or []
+        )
 
     def acceptable(run_item: dict[str, Any]) -> bool:
         group = str(run_item.get("selected_group") or "").lower()
-        return bool(run_item.get("response_ok")) and group in ("secp384r1", "secp521r1")
+        return (
+            bool(run_item.get("response_ok"))
+            and group in ("secp384r1", "secp521r1")
+            and bool(run_item.get("reference_server_accepted_first_key_share"))
+        )
 
     for peer_row in peers:
         _recompute_single_peer(peer_row, acceptable)
@@ -236,20 +295,31 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
         "selected_groups": selected_groups,
         "peer_selected_groups": per_peer,
         "supported_groups": supported,
+        "key_share_groups": next((v[0] for v in key_shares_by_peer.values() if v and v[0]), []),
+        "selection_basis": "first key share",
+        "server_groups": server_groups,
+        "reference_server_acceptance": {
+            peer: bool(all(bool(run_item.get("reference_server_accepted_first_key_share")) for run_item in (peer_row.get("runs") or [])))
+            for peer_row in peers
+            for peer in [peer_row.get("peer")]
+        },
+        "peer_attempts": attempts_by_peer,
         "reference_server": {
             "groups": C4_GROUPS,
             "certificate": "EC P-384",
             "mode": "classical-only",
             "peers": ["openssl", "go"],
+            "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
         },
         "preference_only": True,
     })
     payload = _with_controls(payload, out_dir)
+    payload = c4_rule_a3(payload)
     payload["evidence_commit"] = _evidence_commit()
     update_measurement(case_key, {
         "c4_classical_fallback": payload,
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    })
+    }, root_dir=out_root)
     return payload
 
 
@@ -264,7 +334,7 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
         update_measurement(case_key, {
             "c6_interim_path": payload,
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        })
+        }, root_dir=out_root)
         return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
@@ -368,7 +438,7 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
     update_measurement(case_key, {
         "c6_interim_path": payload,
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    })
+    }, root_dir=out_root)
     return payload
 
 

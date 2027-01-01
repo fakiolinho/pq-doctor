@@ -26,6 +26,25 @@ int main(int argc, char **argv) {
     SSL_CTX *ctx = SSL_CTX_new(TLS_client_method());
     if (!ctx) { fprintf(stderr, "ctx failed\n"); return 1; }
     if (SSL_CTX_load_verify_locations(ctx, ca, NULL) != 1) { fprintf(stderr, "CA load failed\n"); return 1; }
+    const char *client_cert = getenv("PQ_CLIENT_CERT");
+    const char *client_key = getenv("PQ_CLIENT_KEY");
+    if (client_cert && client_key) {
+        if (SSL_CTX_use_certificate_chain_file(ctx, client_cert) != 1) {
+            fprintf(stderr, "client certificate load failed\n");
+            ERR_print_errors_fp(stderr);
+            return 1;
+        }
+        if (SSL_CTX_use_PrivateKey_file(ctx, client_key, SSL_FILETYPE_PEM) != 1) {
+            fprintf(stderr, "client private key load failed\n");
+            ERR_print_errors_fp(stderr);
+            return 1;
+        }
+        if (SSL_CTX_check_private_key(ctx) != 1) {
+            fprintf(stderr, "client private key does not match certificate\n");
+            ERR_print_errors_fp(stderr);
+            return 1;
+        }
+    }
     SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);
     SSL *ssl = SSL_new(ctx);
     if (!ssl) { fprintf(stderr, "ssl failed\n"); return 1; }

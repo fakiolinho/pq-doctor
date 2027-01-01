@@ -2,7 +2,6 @@
   "as_of": "2027-01-01",
   "cases": {
     "bitcoin-core/31.3/server/default/debian": {
-      "certificate_origin": null,
       "checks": {
         "A1": {
           "controls_passed": null,
@@ -300,13 +299,14 @@
           "evidence": [
             "index/results/raw/2026-12-29/bitcoin-core-31.3-server-default-debian.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "protocol blockchain is not in this check's protocols",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -366,7 +366,6 @@
       "role": "server"
     },
     "bitcoin-core/32.1/server/default/debian": {
-      "certificate_origin": null,
       "checks": {
         "A1": {
           "controls_passed": null,
@@ -664,13 +663,14 @@
           "evidence": [
             "index/results/raw/2026-12-29/bitcoin-core-32.1-server-default-debian.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "protocol blockchain is not in this check's protocols",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },

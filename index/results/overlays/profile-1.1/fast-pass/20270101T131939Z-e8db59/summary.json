@@ -1,0 +1,5440 @@
+{
+  "run_id": "20270101T131939Z-e8db59",
+  "harness_commit": "90133afe",
+  "rows": 126,
+  "cells_total": 882,
+  "cells_run": 1767,
+  "cells_reused": 35,
+  "rows_ok": 123,
+  "rows_failed": 3,
+  "wall_seconds": 4207.7,
+  "total_process_seconds": 4390.53,
+  "rows_per_minute": 1.797,
+  "total_rows_per_minute": 1.722,
+  "prep_timing": {
+    "build_pull": 30.55330991744995,
+    "prepare_images": 3.1746370792388916,
+    "go_server_build": 0.0006351470947265625,
+    "proxy_build": 0.0005221366882324219,
+    "prebuild_clients": 80.80890893936157,
+    "calibrate_start": 10.83775806427002,
+    "controls": 0.0,
+    "controls_b7": 0.0
+  },
+  "start_limits": {
+    "aws-lc": 0.23,
+    "boringssl": 0.2,
+    "bun": 0.22,
+    "curl": 0.2,
+    "dart": 0.2,
+    "deno": 0.2,
+    "dotnet": 0.2,
+    "elixir": 0.22,
+    "erlang": 0.21,
+    "go": 0.24,
+    "java": 0.22,
+    "libressl": 0.2,
+    "node": 0.2,
+    "openssl": 0.22,
+    "perl": 0.2,
+    "php": 0.2,
+    "python": 0.21,
+    "ruby": 0.23,
+    "rust": 0.2,
+    "wolfssl": 0.23
+  },
+  "gates": {
+    "a2_a6": 0,
+    "evidence_commit": 0,
+    "fail_without_capture": 1,
+    "attempt_attribution": 31
+  },
+  "start_limit_report": {
+    "generated_at": "2027-01-01T14:31:32Z",
+    "run_id": "20270101T131939Z-e8db59",
+    "initial": {
+      "generated_at": "2027-01-01T13:46:46Z",
+      "families": {
+        "aws-lc": {
+          "calibrated_start_limit_seconds": 0.23,
+          "calibration_p95_seconds": 0.1134,
+          "calibration_samples": [
+            0.0774,
+            0.0949,
+            0.1004,
+            0.1134,
+            0.128
+          ],
+          "attempts": 54,
+          "measured_p50_seconds": 0.0718,
+          "measured_p95_seconds": 0.175,
+          "start_phase_timeouts": 15
+        },
+        "boringssl": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0963,
+          "calibration_samples": [
+            0.0681,
+            0.0935,
+            0.0943,
+            0.0963,
+            0.1659
+          ],
+          "attempts": 42,
+          "measured_p50_seconds": 0.0798,
+          "measured_p95_seconds": 0.1502,
+          "start_phase_timeouts": 15
+        },
+        "bun": {
+          "calibrated_start_limit_seconds": 0.22,
+          "calibration_p95_seconds": 0.1103,
+          "calibration_samples": [
+            0.0827,
+            0.1023,
+            0.1066,
+            0.1103,
+            0.139
+          ],
+          "attempts": 144,
+          "measured_p50_seconds": 0.0733,
+          "measured_p95_seconds": 0.2181,
+          "start_phase_timeouts": 47
+        },
+        "curl": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0941,
+          "calibration_samples": [
+            0.0731,
+            0.084,
+            0.0871,
+            0.0941,
+            0.1282
+          ],
+          "attempts": 588,
+          "measured_p50_seconds": 0.0852,
+          "measured_p95_seconds": 0.1763,
+          "start_phase_timeouts": 82
+        },
+        "dart": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0952,
+          "calibration_samples": [
+            0.0746,
+            0.084,
+            0.0898,
+            0.0952,
+            0.1293
+          ],
+          "attempts": 144,
+          "measured_p50_seconds": 0.1011,
+          "measured_p95_seconds": 0.1899,
+          "start_phase_timeouts": 3
+        },
+        "deno": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0875,
+          "calibration_samples": [
+            0.0723,
+            0.0827,
+            0.0869,
+            0.0875,
+            0.0903
+          ],
+          "attempts": 324,
+          "measured_p50_seconds": 0.1356,
+          "measured_p95_seconds": 0.2253,
+          "start_phase_timeouts": 104
+        },
+        "dotnet": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0909,
+          "calibration_samples": [
+            0.0776,
+            0.0783,
+            0.0793,
+            0.0909,
+            0.1214
+          ],
+          "attempts": 168,
+          "measured_p50_seconds": 0.1457,
+          "measured_p95_seconds": 0.2182,
+          "start_phase_timeouts": 71
+        },
+        "elixir": {
+          "calibrated_start_limit_seconds": 0.22,
+          "calibration_p95_seconds": 0.1091,
+          "calibration_samples": [
+            0.0843,
+            0.0856,
+            0.0982,
+            0.1091,
+            0.1096
+          ],
+          "attempts": 248,
+          "measured_p50_seconds": 0.1509,
+          "measured_p95_seconds": 0.2516,
+          "start_phase_timeouts": 170
+        },
+        "erlang": {
+          "calibrated_start_limit_seconds": 0.21,
+          "calibration_p95_seconds": 0.1037,
+          "calibration_samples": [
+            0.0728,
+            0.073,
+            0.0865,
+            0.1037,
+            0.1043
+          ],
+          "attempts": 196,
+          "measured_p50_seconds": 0.1536,
+          "measured_p95_seconds": 0.229,
+          "start_phase_timeouts": 161
+        },
+        "go": {
+          "calibrated_start_limit_seconds": 0.24,
+          "calibration_p95_seconds": 0.1193,
+          "calibration_samples": [
+            0.0789,
+            0.0849,
+            0.0917,
+            0.1193,
+            0.1251
+          ],
+          "attempts": 507,
+          "measured_p50_seconds": 0.1047,
+          "measured_p95_seconds": 0.2314,
+          "start_phase_timeouts": 231
+        },
+        "java": {
+          "calibrated_start_limit_seconds": 0.22,
+          "calibration_p95_seconds": 0.1104,
+          "calibration_samples": [
+            0.0843,
+            0.0944,
+            0.0989,
+            0.1104,
+            0.1329
+          ],
+          "attempts": 212,
+          "measured_p50_seconds": 0.1066,
+          "measured_p95_seconds": 0.2175,
+          "start_phase_timeouts": 114
+        },
+        "libressl": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.1015,
+          "calibration_samples": [
+            0.0886,
+            0.089,
+            0.0989,
+            0.1015,
+            0.1048
+          ],
+          "attempts": 48,
+          "measured_p50_seconds": 0.1399,
+          "measured_p95_seconds": 0.234,
+          "start_phase_timeouts": 24
+        },
+        "node": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.099,
+          "calibration_samples": [
+            0.0828,
+            0.0928,
+            0.0961,
+            0.099,
+            0.1082
+          ],
+          "attempts": 582,
+          "measured_p50_seconds": 0.1153,
+          "measured_p95_seconds": 0.2045,
+          "start_phase_timeouts": 252
+        },
+        "openssl": {
+          "calibrated_start_limit_seconds": 0.22,
+          "calibration_p95_seconds": 0.1108,
+          "calibration_samples": [
+            0.0815,
+            0.0885,
+            0.0977,
+            0.1108,
+            0.1108
+          ],
+          "attempts": 445,
+          "measured_p50_seconds": 0.1179,
+          "measured_p95_seconds": 0.2288,
+          "start_phase_timeouts": 189
+        },
+        "perl": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.1011,
+          "calibration_samples": [
+            0.0674,
+            0.0861,
+            0.0941,
+            0.1011,
+            0.1168
+          ],
+          "attempts": 241,
+          "measured_p50_seconds": 0.1305,
+          "measured_p95_seconds": 0.2126,
+          "start_phase_timeouts": 107
+        },
+        "php": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0983,
+          "calibration_samples": [
+            0.089,
+            0.094,
+            0.0945,
+            0.0983,
+            0.1205
+          ],
+          "attempts": 676,
+          "measured_p50_seconds": 0.1337,
+          "measured_p95_seconds": 0.215,
+          "start_phase_timeouts": 285
+        },
+        "python": {
+          "calibrated_start_limit_seconds": 0.21,
+          "calibration_p95_seconds": 0.1064,
+          "calibration_samples": [
+            0.0746,
+            0.0756,
+            0.1028,
+            0.1064,
+            0.1147
+          ],
+          "attempts": 771,
+          "measured_p50_seconds": 0.1496,
+          "measured_p95_seconds": 0.2427,
+          "start_phase_timeouts": 439
+        },
+        "ruby": {
+          "calibrated_start_limit_seconds": 0.23,
+          "calibration_p95_seconds": 0.1126,
+          "calibration_samples": [
+            0.0916,
+            0.1049,
+            0.1072,
+            0.1126,
+            0.1158
+          ],
+          "attempts": 484,
+          "measured_p50_seconds": 0.1525,
+          "measured_p95_seconds": 0.2454,
+          "start_phase_timeouts": 302
+        },
+        "rust": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0958,
+          "calibration_samples": [
+            0.0673,
+            0.0739,
+            0.0792,
+            0.0958,
+            0.1164
+          ],
+          "attempts": 86,
+          "measured_p50_seconds": 0.1321,
+          "measured_p95_seconds": 0.2184,
+          "start_phase_timeouts": 59
+        },
+        "wolfssl": {
+          "calibrated_start_limit_seconds": 0.23,
+          "calibration_p95_seconds": 0.1126,
+          "calibration_samples": [
+            0.0674,
+            0.0959,
+            0.0982,
+            0.1126,
+            0.1265
+          ],
+          "attempts": 96,
+          "measured_p50_seconds": 0.0701,
+          "measured_p95_seconds": 0.1715,
+          "start_phase_timeouts": 69
+        }
+      },
+      "start_timeouts_total": 2739,
+      "affected_cells": {
+        "aws-lc/5.14/client/default/alpine": [
+          "A5",
+          "A6"
+        ],
+        "boringssl/f24cd3c/client/default/source": [
+          "A3",
+          "A6",
+          "C6"
+        ],
+        "bun/1.3/client/default/debian": [
+          "A5",
+          "A6",
+          "C6"
+        ],
+        "bun/1.4/client/default/debian": [
+          "A5",
+          "A6",
+          "K2"
+        ],
+        "bun/1.5/client/default/debian": [
+          "A5",
+          "A6"
+        ],
+        "curl/8.13/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "K2"
+        ],
+        "curl/8.14/client/default/alpine": [
+          "A5",
+          "A6"
+        ],
+        "curl/8.15/client/default/alpine": [
+          "A5",
+          "A6"
+        ],
+        "curl/8.16/client/default/alpine": [
+          "A5",
+          "A6"
+        ],
+        "curl/8.17/client/default/alpine": [
+          "A5",
+          "A6"
+        ],
+        "curl/8.18/client/default/alpine": [
+          "A6",
+          "C4",
+          "K2"
+        ],
+        "curl/8.19/client/default/alpine": [
+          "A6",
+          "K2"
+        ],
+        "curl/8.22/client/default/alpine": [
+          "A6",
+          "C6"
+        ],
+        "curl/8.23/client/default/alpine": [
+          "C6"
+        ],
+        "curl/8.24/client/default/alpine": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "dart/3.12/client/default/debian": [
+          "K2"
+        ],
+        "dart/3.13/client/default/debian": [
+          "A3"
+        ],
+        "dart/3.14/client/default/debian": [
+          "A6"
+        ],
+        "deno/2.3/client/default/debian": [
+          "A6",
+          "C4",
+          "C6"
+        ],
+        "deno/2.4/client/default/debian": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K3"
+        ],
+        "deno/2.5/client/default/debian": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "deno/2.6/client/default/debian": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "deno/2.7/client/default/debian": [
+          "A6",
+          "C4",
+          "C6",
+          "K3"
+        ],
+        "deno/2.8/client/default/debian": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K3"
+        ],
+        "deno/2.9/client/default/debian": [
+          "A3",
+          "A6",
+          "C4",
+          "C6"
+        ],
+        "dotnet/10/client/default/ubuntu2404": [
+          "A3",
+          "A6",
+          "C4",
+          "C6"
+        ],
+        "dotnet/10/client/default/ubuntu2604": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "dotnet/11/client/default/ubuntu2604": [
+          "A3",
+          "A6",
+          "C4",
+          "K2"
+        ],
+        "dotnet/8/client/default/debian12": [
+          "A6",
+          "C4",
+          "C6"
+        ],
+        "elixir/1.16/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "elixir/1.17/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "elixir/1.18/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "elixir/1.19/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "elixir/1.20/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "erlang/27/client/default/alpine325": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "erlang/27/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "erlang/28/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "erlang/29/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "go/1.23/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2",
+          "K3"
+        ],
+        "go/1.24/client/default/alpine": [
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "go/1.24/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "go/1.25/client/default/alpine": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "go/1.25/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K3"
+        ],
+        "go/1.26/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "go/1.26/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "go/1.27/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "java/17/client/default/temurin-jdk": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "java/21/client/default/temurin-jdk": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "java/26/client/default/temurin-jdk": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "java/27/client/default/temurin-jdk": [
+          "A3",
+          "A6",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "libressl/4.4/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "node/20/client/default/alpine": [
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "node/20/client/default/debian": [
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "node/22/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2",
+          "K3"
+        ],
+        "node/23/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "node/24/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4"
+        ],
+        "node/24/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "node/25/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2"
+        ],
+        "node/25/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2"
+        ],
+        "node/26/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "node/26/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2"
+        ],
+        "openssl/3.0/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "openssl/3.1/client/default/alpine": [
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "openssl/3.2/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6"
+        ],
+        "openssl/3.3/client/default/alpine": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "openssl/3.4/client/default/alpine": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "openssl/3.6/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C6",
+          "K2"
+        ],
+        "openssl/4.0/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "openssl/4.1/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2",
+          "K3"
+        ],
+        "perl/5.36/client/default/debian-bookworm": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "perl/5.38/client/default/debian-trixie": [
+          "A5",
+          "A6",
+          "C6",
+          "K2"
+        ],
+        "perl/5.40/client/default/debian-trixie": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2"
+        ],
+        "perl/5.42/client/default/debian-trixie": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2",
+          "K3"
+        ],
+        "perl/5.44/client/default/debian-trixie": [
+          "A3",
+          "A6",
+          "K2"
+        ],
+        "php/8.0/client/default/alpine": [
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "php/8.0/client/default/debian-cli": [
+          "A3",
+          "A6",
+          "C4"
+        ],
+        "php/8.1/client/default/alpine": [
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "php/8.1/client/default/debian-cli": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "php/8.2/client/default/alpine": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "php/8.2/client/default/debian-cli": [
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "php/8.3/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6"
+        ],
+        "php/8.3/client/default/debian-cli": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "php/8.4/client/default/alpine": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "php/8.4/client/default/debian-cli": [
+          "A3",
+          "A5",
+          "A6",
+          "C6",
+          "K2"
+        ],
+        "php/8.5/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "php/8.5/client/default/debian-cli": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "php/8.6/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "php/8.6/client/default/debian-cli": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.10/client/default/alpine": [
+          "A5",
+          "A6",
+          "C4",
+          "C6"
+        ],
+        "python/3.10/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.11/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2"
+        ],
+        "python/3.11/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.12/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C6",
+          "K2"
+        ],
+        "python/3.12/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "python/3.13/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.13/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "python/3.14/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "python/3.14/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.15/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.15/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.8/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.8/client/default/debian-slim": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "K2"
+        ],
+        "python/3.9/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "python/3.9/client/default/debian-slim": [
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "ruby/3.1/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "ruby/3.1/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "ruby/3.2/client/default/alpine": [
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "ruby/3.2/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "ruby/3.3/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "ruby/3.3/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K3"
+        ],
+        "ruby/3.4/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K3"
+        ],
+        "ruby/3.4/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "ruby/4.0/client/default/alpine": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2"
+        ],
+        "ruby/4.0/client/default/debian": [
+          "A3",
+          "A5",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "rust/0.22/client/default/rustls-test": [
+          "A3",
+          "A6",
+          "C4",
+          "K2",
+          "K3"
+        ],
+        "rust/0.23/client/default/rustls-test": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "wolfssl/5.9/client/default/alpine": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ],
+        "wolfssl/5.9/client/default/alpine-mldsa": [
+          "A3",
+          "A6",
+          "C4",
+          "C6",
+          "K2",
+          "K3"
+        ]
+      }
+    },
+    "final": {
+      "generated_at": "2027-01-01T14:31:32Z",
+      "families": {
+        "aws-lc": {
+          "calibrated_start_limit_seconds": 0.23,
+          "calibration_p95_seconds": 0.1134,
+          "calibration_samples": [
+            0.0774,
+            0.0949,
+            0.1004,
+            0.1134,
+            0.128
+          ],
+          "attempts": 54,
+          "measured_p50_seconds": 0.1068,
+          "measured_p95_seconds": 0.3171,
+          "start_phase_timeouts": 0
+        },
+        "boringssl": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0963,
+          "calibration_samples": [
+            0.0681,
+            0.0935,
+            0.0943,
+            0.0963,
+            0.1659
+          ],
+          "attempts": 42,
+          "measured_p50_seconds": 0.2682,
+          "measured_p95_seconds": 0.3435,
+          "start_phase_timeouts": 0
+        },
+        "bun": {
+          "calibrated_start_limit_seconds": 0.22,
+          "calibration_p95_seconds": 0.1103,
+          "calibration_samples": [
+            0.0827,
+            0.1023,
+            0.1066,
+            0.1103,
+            0.139
+          ],
+          "attempts": 144,
+          "measured_p50_seconds": 0.2433,
+          "measured_p95_seconds": 0.3406,
+          "start_phase_timeouts": 0
+        },
+        "curl": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0941,
+          "calibration_samples": [
+            0.0731,
+            0.084,
+            0.0871,
+            0.0941,
+            0.1282
+          ],
+          "attempts": 588,
+          "measured_p50_seconds": 0.1242,
+          "measured_p95_seconds": 0.3435,
+          "start_phase_timeouts": 0
+        },
+        "dart": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0952,
+          "calibration_samples": [
+            0.0746,
+            0.084,
+            0.0898,
+            0.0952,
+            0.1293
+          ],
+          "attempts": 144,
+          "measured_p50_seconds": 0.1095,
+          "measured_p95_seconds": 0.3054,
+          "start_phase_timeouts": 0
+        },
+        "deno": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0875,
+          "calibration_samples": [
+            0.0723,
+            0.0827,
+            0.0869,
+            0.0875,
+            0.0903
+          ],
+          "attempts": 324,
+          "measured_p50_seconds": 0.2885,
+          "measured_p95_seconds": 0.3973,
+          "start_phase_timeouts": 0
+        },
+        "dotnet": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0909,
+          "calibration_samples": [
+            0.0776,
+            0.0783,
+            0.0793,
+            0.0909,
+            0.1214
+          ],
+          "attempts": 168,
+          "measured_p50_seconds": 0.2887,
+          "measured_p95_seconds": 0.4102,
+          "start_phase_timeouts": 1
+        },
+        "elixir": {
+          "calibrated_start_limit_seconds": 0.22,
+          "calibration_p95_seconds": 0.1091,
+          "calibration_samples": [
+            0.0843,
+            0.0856,
+            0.0982,
+            0.1091,
+            0.1096
+          ],
+          "attempts": 252,
+          "measured_p50_seconds": 0.3193,
+          "measured_p95_seconds": 0.4492,
+          "start_phase_timeouts": 0
+        },
+        "erlang": {
+          "calibrated_start_limit_seconds": 0.21,
+          "calibration_p95_seconds": 0.1037,
+          "calibration_samples": [
+            0.0728,
+            0.073,
+            0.0865,
+            0.1037,
+            0.1043
+          ],
+          "attempts": 198,
+          "measured_p50_seconds": 0.3259,
+          "measured_p95_seconds": 0.4544,
+          "start_phase_timeouts": 0
+        },
+        "go": {
+          "calibrated_start_limit_seconds": 0.24,
+          "calibration_p95_seconds": 0.1193,
+          "calibration_samples": [
+            0.0789,
+            0.0849,
+            0.0917,
+            0.1193,
+            0.1251
+          ],
+          "attempts": 510,
+          "measured_p50_seconds": 0.3052,
+          "measured_p95_seconds": 0.4642,
+          "start_phase_timeouts": 0
+        },
+        "java": {
+          "calibrated_start_limit_seconds": 0.22,
+          "calibration_p95_seconds": 0.1104,
+          "calibration_samples": [
+            0.0843,
+            0.0944,
+            0.0989,
+            0.1104,
+            0.1329
+          ],
+          "attempts": 210,
+          "measured_p50_seconds": 0.303,
+          "measured_p95_seconds": 0.4633,
+          "start_phase_timeouts": 1
+        },
+        "libressl": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.1015,
+          "calibration_samples": [
+            0.0886,
+            0.089,
+            0.0989,
+            0.1015,
+            0.1048
+          ],
+          "attempts": 48,
+          "measured_p50_seconds": 0.2443,
+          "measured_p95_seconds": 0.6075,
+          "start_phase_timeouts": 0
+        },
+        "node": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.099,
+          "calibration_samples": [
+            0.0828,
+            0.0928,
+            0.0961,
+            0.099,
+            0.1082
+          ],
+          "attempts": 576,
+          "measured_p50_seconds": 0.2795,
+          "measured_p95_seconds": 0.4759,
+          "start_phase_timeouts": 0
+        },
+        "openssl": {
+          "calibrated_start_limit_seconds": 0.22,
+          "calibration_p95_seconds": 0.1108,
+          "calibration_samples": [
+            0.0815,
+            0.0885,
+            0.0977,
+            0.1108,
+            0.1108
+          ],
+          "attempts": 444,
+          "measured_p50_seconds": 0.1844,
+          "measured_p95_seconds": 0.4308,
+          "start_phase_timeouts": 1
+        },
+        "perl": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.1011,
+          "calibration_samples": [
+            0.0674,
+            0.0861,
+            0.0941,
+            0.1011,
+            0.1168
+          ],
+          "attempts": 240,
+          "measured_p50_seconds": 0.2573,
+          "measured_p95_seconds": 0.4483,
+          "start_phase_timeouts": 0
+        },
+        "php": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0983,
+          "calibration_samples": [
+            0.089,
+            0.094,
+            0.0945,
+            0.0983,
+            0.1205
+          ],
+          "attempts": 672,
+          "measured_p50_seconds": 0.2815,
+          "measured_p95_seconds": 0.4754,
+          "start_phase_timeouts": 3
+        },
+        "python": {
+          "calibrated_start_limit_seconds": 0.21,
+          "calibration_p95_seconds": 0.1064,
+          "calibration_samples": [
+            0.0746,
+            0.0756,
+            0.1028,
+            0.1064,
+            0.1147
+          ],
+          "attempts": 768,
+          "measured_p50_seconds": 0.2874,
+          "measured_p95_seconds": 0.4735,
+          "start_phase_timeouts": 1
+        },
+        "ruby": {
+          "calibrated_start_limit_seconds": 0.23,
+          "calibration_p95_seconds": 0.1126,
+          "calibration_samples": [
+            0.0916,
+            0.1049,
+            0.1072,
+            0.1126,
+            0.1158
+          ],
+          "attempts": 480,
+          "measured_p50_seconds": 0.3052,
+          "measured_p95_seconds": 0.4764,
+          "start_phase_timeouts": 1
+        },
+        "rust": {
+          "calibrated_start_limit_seconds": 0.2,
+          "calibration_p95_seconds": 0.0958,
+          "calibration_samples": [
+            0.0673,
+            0.0739,
+            0.0792,
+            0.0958,
+            0.1164
+          ],
+          "attempts": 84,
+          "measured_p50_seconds": 0.2539,
+          "measured_p95_seconds": 0.4957,
+          "start_phase_timeouts": 1
+        },
+        "wolfssl": {
+          "calibrated_start_limit_seconds": 0.23,
+          "calibration_p95_seconds": 0.1126,
+          "calibration_samples": [
+            0.0674,
+            0.0959,
+            0.0982,
+            0.1126,
+            0.1265
+          ],
+          "attempts": 96,
+          "measured_p50_seconds": 0.285,
+          "measured_p95_seconds": 0.4055,
+          "start_phase_timeouts": 0
+        }
+      },
+      "start_timeouts_total": 9,
+      "affected_cells": {
+        "dotnet/10/client/default/ubuntu2604": [
+          "C4"
+        ],
+        "java/21/client/default/temurin-jdk": [
+          "K2"
+        ],
+        "openssl/3.0/client/default/alpine": [
+          "K2"
+        ],
+        "php/8.1/client/default/alpine": [
+          "A6"
+        ],
+        "php/8.4/client/default/alpine": [
+          "A6"
+        ],
+        "php/8.5/client/default/debian-cli": [
+          "A3"
+        ],
+        "python/3.10/client/default/alpine": [
+          "A6"
+        ],
+        "ruby/3.3/client/default/debian": [
+          "C6"
+        ],
+        "rust/0.23/client/default/rustls-test": [
+          "K2"
+        ]
+      }
+    },
+    "retries": [
+      {
+        "round": 1,
+        "factor": 2.0,
+        "cells": {
+          "aws-lc/5.14/client/default/alpine": [
+            "A5",
+            "A6"
+          ],
+          "boringssl/f24cd3c/client/default/source": [
+            "A3",
+            "A6",
+            "C6"
+          ],
+          "bun/1.3/client/default/debian": [
+            "A5",
+            "A6",
+            "C6"
+          ],
+          "bun/1.4/client/default/debian": [
+            "A5",
+            "A6",
+            "K2"
+          ],
+          "bun/1.5/client/default/debian": [
+            "A5",
+            "A6"
+          ],
+          "curl/8.13/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "K2"
+          ],
+          "curl/8.14/client/default/alpine": [
+            "A5",
+            "A6"
+          ],
+          "curl/8.15/client/default/alpine": [
+            "A5",
+            "A6"
+          ],
+          "curl/8.16/client/default/alpine": [
+            "A5",
+            "A6"
+          ],
+          "curl/8.17/client/default/alpine": [
+            "A5",
+            "A6"
+          ],
+          "curl/8.18/client/default/alpine": [
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "curl/8.19/client/default/alpine": [
+            "A6",
+            "K2"
+          ],
+          "curl/8.22/client/default/alpine": [
+            "A6",
+            "C6"
+          ],
+          "curl/8.23/client/default/alpine": [
+            "C6"
+          ],
+          "curl/8.24/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "dart/3.12/client/default/debian": [
+            "K2"
+          ],
+          "dart/3.13/client/default/debian": [
+            "A3"
+          ],
+          "dart/3.14/client/default/debian": [
+            "A6"
+          ],
+          "deno/2.3/client/default/debian": [
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "deno/2.4/client/default/debian": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K3"
+          ],
+          "deno/2.5/client/default/debian": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "deno/2.6/client/default/debian": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "deno/2.7/client/default/debian": [
+            "A6",
+            "C4",
+            "C6",
+            "K3"
+          ],
+          "deno/2.8/client/default/debian": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K3"
+          ],
+          "deno/2.9/client/default/debian": [
+            "A3",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "dotnet/10/client/default/ubuntu2404": [
+            "A3",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "dotnet/10/client/default/ubuntu2604": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "dotnet/11/client/default/ubuntu2604": [
+            "A3",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "dotnet/8/client/default/debian12": [
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "elixir/1.16/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "elixir/1.17/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "elixir/1.18/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "elixir/1.19/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "elixir/1.20/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "erlang/27/client/default/alpine325": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "erlang/27/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "erlang/28/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "erlang/29/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "go/1.23/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2",
+            "K3"
+          ],
+          "go/1.24/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "go/1.24/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "go/1.25/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "go/1.25/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K3"
+          ],
+          "go/1.26/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "go/1.26/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "go/1.27/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "java/17/client/default/temurin-jdk": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "java/21/client/default/temurin-jdk": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "java/26/client/default/temurin-jdk": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "java/27/client/default/temurin-jdk": [
+            "A3",
+            "A6",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "libressl/4.4/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "node/20/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "node/20/client/default/debian": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "node/22/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2",
+            "K3"
+          ],
+          "node/23/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "node/24/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "node/24/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "node/25/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "node/25/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "node/26/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "node/26/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "openssl/3.0/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "openssl/3.1/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "openssl/3.2/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "openssl/3.3/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "openssl/3.4/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "openssl/3.6/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C6",
+            "K2"
+          ],
+          "openssl/4.0/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "openssl/4.1/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2",
+            "K3"
+          ],
+          "perl/5.36/client/default/debian-bookworm": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "perl/5.38/client/default/debian-trixie": [
+            "A5",
+            "A6",
+            "C6",
+            "K2"
+          ],
+          "perl/5.40/client/default/debian-trixie": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "perl/5.42/client/default/debian-trixie": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2",
+            "K3"
+          ],
+          "perl/5.44/client/default/debian-trixie": [
+            "A3",
+            "A6",
+            "K2"
+          ],
+          "php/8.0/client/default/alpine": [
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.0/client/default/debian-cli": [
+            "A3",
+            "A6",
+            "C4"
+          ],
+          "php/8.1/client/default/alpine": [
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.1/client/default/debian-cli": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.2/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.2/client/default/debian-cli": [
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.3/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "php/8.3/client/default/debian-cli": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "php/8.4/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "php/8.4/client/default/debian-cli": [
+            "A3",
+            "A5",
+            "A6",
+            "C6",
+            "K2"
+          ],
+          "php/8.5/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "php/8.5/client/default/debian-cli": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.6/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "php/8.6/client/default/debian-cli": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.10/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "python/3.10/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.11/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "python/3.11/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.12/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C6",
+            "K2"
+          ],
+          "python/3.12/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "python/3.13/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.13/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "python/3.14/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "python/3.14/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.15/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.15/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.8/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.8/client/default/debian-slim": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "python/3.9/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "python/3.9/client/default/debian-slim": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "ruby/3.1/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "ruby/3.1/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "ruby/3.2/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "ruby/3.2/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "ruby/3.3/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "ruby/3.3/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K3"
+          ],
+          "ruby/3.4/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K3"
+          ],
+          "ruby/3.4/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "ruby/4.0/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "ruby/4.0/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "rust/0.22/client/default/rustls-test": [
+            "A3",
+            "A6",
+            "C4",
+            "K2",
+            "K3"
+          ],
+          "rust/0.23/client/default/rustls-test": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "wolfssl/5.9/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ],
+          "wolfssl/5.9/client/default/alpine-mldsa": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2",
+            "K3"
+          ]
+        },
+        "results": [
+          {
+            "key": "aws-lc/5.14/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "bun/1.5/client/default/debian",
+            "ran": [
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "curl/8.16/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.17/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "boringssl/f24cd3c/client/default/source",
+            "ran": [
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.15/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.14/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "bun/1.4/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "bun/1.3/client/default/debian",
+            "ran": [
+              "A5",
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "dart/3.12/client/default/debian",
+            "ran": [
+              "K2"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "dart/3.13/client/default/debian",
+            "ran": [
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.23/client/default/alpine",
+            "ran": [
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "dart/3.14/client/default/debian",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.13/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.19/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.18/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.22/client/default/alpine",
+            "ran": [
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "deno/2.3/client/default/debian",
+            "ran": [
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "curl/8.24/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "deno/2.8/client/default/debian",
+            "ran": [
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "deno/2.5/client/default/debian",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "deno/2.7/client/default/debian",
+            "ran": [
+              "K3",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "deno/2.4/client/default/debian",
+            "ran": [
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "dotnet/10/client/default/ubuntu2404",
+            "ran": [
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "deno/2.6/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "dotnet/11/client/default/ubuntu2604",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "deno/2.9/client/default/debian",
+            "ran": [
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "dotnet/8/client/default/debian12",
+            "ran": [
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "dotnet/10/client/default/ubuntu2604",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "elixir/1.16/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "elixir/1.17/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "elixir/1.19/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "erlang/27/client/default/alpine325",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "elixir/1.20/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "elixir/1.18/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "erlang/27/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "go/1.23/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.48
+          },
+          {
+            "key": "erlang/28/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "erlang/29/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "go/1.25/client/default/debian",
+            "ran": [
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": false,
+            "limit": 0.48
+          },
+          {
+            "key": "go/1.24/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.48
+          },
+          {
+            "key": "go/1.24/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.48
+          },
+          {
+            "key": "go/1.25/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.48
+          },
+          {
+            "key": "go/1.26/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.48
+          },
+          {
+            "key": "java/17/client/default/temurin-jdk",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "go/1.27/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.48
+          },
+          {
+            "key": "go/1.26/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.48
+          },
+          {
+            "key": "node/20/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "libressl/4.4/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "java/21/client/default/temurin-jdk",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "node/20/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "java/27/client/default/temurin-jdk",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "java/26/client/default/temurin-jdk",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "node/22/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "node/24/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "node/23/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "node/24/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "node/25/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "node/25/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "node/26/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "openssl/3.0/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "node/26/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "openssl/3.1/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "openssl/3.2/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "openssl/3.3/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "openssl/3.6/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "openssl/3.4/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "perl/5.38/client/default/debian-trixie",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "openssl/4.0/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "perl/5.40/client/default/debian-trixie",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "perl/5.42/client/default/debian-trixie",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "perl/5.36/client/default/debian-bookworm",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "perl/5.44/client/default/debian-trixie",
+            "ran": [
+              "K2",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.0/client/default/debian-cli",
+            "ran": [
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.0/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "openssl/4.1/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.44
+          },
+          {
+            "key": "php/8.1/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.2/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.2/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.3/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": false,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.1/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.3/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.4/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.4/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.5/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.5/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "php/8.6/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "python/3.10/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "php/8.6/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "python/3.11/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.10/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.11/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.12/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.12/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.13/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.13/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.14/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.14/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.15/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.15/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.8/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.8/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.9/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "python/3.9/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.42
+          },
+          {
+            "key": "ruby/3.2/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "ruby/3.1/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "ruby/3.1/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "ruby/3.2/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "ruby/3.3/client/default/debian",
+            "ran": [
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "ruby/3.3/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "ruby/3.4/client/default/alpine",
+            "ran": [
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "ruby/4.0/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "ruby/3.4/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "rust/0.22/client/default/rustls-test",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "ruby/4.0/client/default/debian",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "rust/0.23/client/default/rustls-test",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.4
+          },
+          {
+            "key": "wolfssl/5.9/client/default/alpine-mldsa",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          },
+          {
+            "key": "wolfssl/5.9/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.46
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "factor": 4.0,
+        "cells": {
+          "bun/1.3/client/default/debian": [
+            "A6"
+          ],
+          "curl/8.13/client/default/alpine": [
+            "A3",
+            "A6"
+          ],
+          "curl/8.14/client/default/alpine": [
+            "A6"
+          ],
+          "curl/8.16/client/default/alpine": [
+            "A6"
+          ],
+          "curl/8.18/client/default/alpine": [
+            "C4"
+          ],
+          "curl/8.19/client/default/alpine": [
+            "K2"
+          ],
+          "curl/8.22/client/default/alpine": [
+            "C6"
+          ],
+          "curl/8.23/client/default/alpine": [
+            "C6"
+          ],
+          "curl/8.24/client/default/alpine": [
+            "C4",
+            "K2"
+          ],
+          "dart/3.14/client/default/debian": [
+            "A6"
+          ],
+          "deno/2.3/client/default/debian": [
+            "C6"
+          ],
+          "deno/2.4/client/default/debian": [
+            "A6",
+            "K3"
+          ],
+          "deno/2.5/client/default/debian": [
+            "A6"
+          ],
+          "deno/2.6/client/default/debian": [
+            "C4",
+            "C6"
+          ],
+          "deno/2.7/client/default/debian": [
+            "A6"
+          ],
+          "deno/2.8/client/default/debian": [
+            "C4",
+            "K3"
+          ],
+          "deno/2.9/client/default/debian": [
+            "C6"
+          ],
+          "dotnet/10/client/default/ubuntu2404": [
+            "C4",
+            "C6"
+          ],
+          "dotnet/10/client/default/ubuntu2604": [
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "dotnet/11/client/default/ubuntu2604": [
+            "A3",
+            "C4"
+          ],
+          "dotnet/8/client/default/debian12": [
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "elixir/1.16/client/default/debian-slim": [
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "elixir/1.17/client/default/debian-slim": [
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "elixir/1.18/client/default/debian-slim": [
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "elixir/1.19/client/default/debian-slim": [
+            "A3",
+            "A6",
+            "C4",
+            "K2",
+            "K3"
+          ],
+          "elixir/1.20/client/default/debian-slim": [
+            "A3",
+            "A6",
+            "C6",
+            "K2"
+          ],
+          "erlang/27/client/default/alpine325": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "erlang/27/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C6"
+          ],
+          "erlang/28/client/default/debian": [
+            "A5",
+            "A6"
+          ],
+          "erlang/29/client/default/debian": [
+            "A5",
+            "A6"
+          ],
+          "go/1.23/client/default/debian": [
+            "C4"
+          ],
+          "go/1.24/client/default/alpine": [
+            "A5",
+            "A6",
+            "K2"
+          ],
+          "go/1.24/client/default/debian": [
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "go/1.25/client/default/alpine": [
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "go/1.25/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "go/1.26/client/default/alpine": [
+            "A3",
+            "A6",
+            "C6"
+          ],
+          "go/1.26/client/default/debian": [
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "go/1.27/client/default/debian": [
+            "A5",
+            "C4",
+            "C6",
+            "K3"
+          ],
+          "java/17/client/default/temurin-jdk": [
+            "A6",
+            "C4"
+          ],
+          "java/21/client/default/temurin-jdk": [
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "java/26/client/default/temurin-jdk": [
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "java/27/client/default/temurin-jdk": [
+            "C6",
+            "K2"
+          ],
+          "libressl/4.4/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "node/20/client/default/alpine": [
+            "A6",
+            "C4"
+          ],
+          "node/20/client/default/debian": [
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "node/22/client/default/debian": [
+            "A3",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "node/23/client/default/debian": [
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "node/24/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "node/24/client/default/debian": [
+            "A3",
+            "A5",
+            "C6",
+            "K2"
+          ],
+          "node/25/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "node/25/client/default/debian": [
+            "A3",
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "node/26/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "node/26/client/default/debian": [
+            "A3",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "openssl/3.0/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "K2"
+          ],
+          "openssl/3.1/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "openssl/3.2/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "openssl/3.3/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "openssl/3.4/client/default/alpine": [
+            "A3",
+            "A6",
+            "K2"
+          ],
+          "openssl/3.6/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "K2"
+          ],
+          "openssl/4.0/client/default/alpine": [
+            "A6",
+            "C6",
+            "K3"
+          ],
+          "openssl/4.1/client/default/alpine": [
+            "A5",
+            "A6",
+            "K2",
+            "K3"
+          ],
+          "perl/5.36/client/default/debian-bookworm": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "perl/5.38/client/default/debian-trixie": [
+            "A6"
+          ],
+          "perl/5.40/client/default/debian-trixie": [
+            "A3",
+            "A5",
+            "A6"
+          ],
+          "perl/5.42/client/default/debian-trixie": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "perl/5.44/client/default/debian-trixie": [
+            "A3",
+            "A6",
+            "K2"
+          ],
+          "php/8.0/client/default/alpine": [
+            "A6",
+            "K2"
+          ],
+          "php/8.0/client/default/debian-cli": [
+            "A3",
+            "A6",
+            "C4"
+          ],
+          "php/8.1/client/default/alpine": [
+            "A6",
+            "C4"
+          ],
+          "php/8.1/client/default/debian-cli": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "php/8.2/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4"
+          ],
+          "php/8.2/client/default/debian-cli": [
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "php/8.3/client/default/alpine": [
+            "A6"
+          ],
+          "php/8.3/client/default/debian-cli": [
+            "A3",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.4/client/default/alpine": [
+            "A6",
+            "C6",
+            "K2"
+          ],
+          "php/8.4/client/default/debian-cli": [
+            "A5",
+            "A6",
+            "K2"
+          ],
+          "php/8.5/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.5/client/default/debian-cli": [
+            "A3",
+            "A5",
+            "A6"
+          ],
+          "php/8.6/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "php/8.6/client/default/debian-cli": [
+            "A6",
+            "K2"
+          ],
+          "python/3.10/client/default/alpine": [
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "python/3.10/client/default/debian-slim": [
+            "A6",
+            "C6"
+          ],
+          "python/3.11/client/default/alpine": [
+            "A5",
+            "K2"
+          ],
+          "python/3.11/client/default/debian-slim": [
+            "A5",
+            "A6",
+            "C4"
+          ],
+          "python/3.12/client/default/alpine": [
+            "A5",
+            "A6",
+            "K2"
+          ],
+          "python/3.12/client/default/debian-slim": [
+            "A5",
+            "A6",
+            "C6",
+            "K2"
+          ],
+          "python/3.13/client/default/alpine": [
+            "A6",
+            "C6"
+          ],
+          "python/3.13/client/default/debian-slim": [
+            "A3",
+            "A6",
+            "C4"
+          ],
+          "python/3.14/client/default/alpine": [
+            "A3",
+            "A6",
+            "C6"
+          ],
+          "python/3.14/client/default/debian-slim": [
+            "A5",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "python/3.15/client/default/alpine": [
+            "A3",
+            "A6",
+            "K2"
+          ],
+          "python/3.15/client/default/debian-slim": [
+            "A6",
+            "C6"
+          ],
+          "python/3.8/client/default/alpine": [
+            "A3",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "python/3.8/client/default/debian-slim": [
+            "A3",
+            "A6",
+            "C4"
+          ],
+          "python/3.9/client/default/alpine": [
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "python/3.9/client/default/debian-slim": [
+            "A5",
+            "A6",
+            "C4",
+            "C6",
+            "K2"
+          ],
+          "ruby/3.1/client/default/alpine": [
+            "A3",
+            "A5",
+            "A6"
+          ],
+          "ruby/3.1/client/default/debian": [
+            "A3",
+            "A6",
+            "K2"
+          ],
+          "ruby/3.2/client/default/alpine": [
+            "A6",
+            "K2"
+          ],
+          "ruby/3.2/client/default/debian": [
+            "A5",
+            "C4",
+            "K2"
+          ],
+          "ruby/3.3/client/default/alpine": [
+            "A5",
+            "C4",
+            "C6"
+          ],
+          "ruby/3.3/client/default/debian": [
+            "A6",
+            "C6"
+          ],
+          "ruby/3.4/client/default/alpine": [
+            "A3"
+          ],
+          "ruby/3.4/client/default/debian": [
+            "A3",
+            "A6",
+            "C4",
+            "C6"
+          ],
+          "ruby/4.0/client/default/alpine": [
+            "A3",
+            "C4",
+            "K2"
+          ],
+          "ruby/4.0/client/default/debian": [
+            "A3",
+            "A5",
+            "A6"
+          ],
+          "rust/0.22/client/default/rustls-test": [
+            "A3",
+            "A6",
+            "C4",
+            "K2"
+          ],
+          "rust/0.23/client/default/rustls-test": [
+            "A3",
+            "A6",
+            "K2",
+            "K3"
+          ],
+          "wolfssl/5.9/client/default/alpine-mldsa": [
+            "K2"
+          ]
+        },
+        "results": [
+          {
+            "key": "curl/8.19/client/default/alpine",
+            "ran": [
+              "K2"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "curl/8.18/client/default/alpine",
+            "ran": [
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "curl/8.23/client/default/alpine",
+            "ran": [
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "curl/8.22/client/default/alpine",
+            "ran": [
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "dart/3.14/client/default/debian",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "bun/1.3/client/default/debian",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "curl/8.24/client/default/alpine",
+            "ran": [
+              "K2",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "deno/2.3/client/default/debian",
+            "ran": [
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "deno/2.6/client/default/debian",
+            "ran": [
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "curl/8.16/client/default/alpine",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "curl/8.14/client/default/alpine",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "deno/2.7/client/default/debian",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "deno/2.9/client/default/debian",
+            "ran": [
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "dotnet/10/client/default/ubuntu2404",
+            "ran": [
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "curl/8.13/client/default/alpine",
+            "ran": [
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "deno/2.5/client/default/debian",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "deno/2.8/client/default/debian",
+            "ran": [
+              "K3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "deno/2.4/client/default/debian",
+            "ran": [
+              "K3",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "dotnet/11/client/default/ubuntu2604",
+            "ran": [
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "dotnet/8/client/default/debian12",
+            "ran": [
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "dotnet/10/client/default/ubuntu2604",
+            "ran": [
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "go/1.23/client/default/debian",
+            "ran": [
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.96
+          },
+          {
+            "key": "erlang/28/client/default/debian",
+            "ran": [
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "elixir/1.16/client/default/debian-slim",
+            "ran": [
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "elixir/1.20/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "elixir/1.17/client/default/debian-slim",
+            "ran": [
+              "A5",
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "erlang/29/client/default/debian",
+            "ran": [
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "elixir/1.18/client/default/debian-slim",
+            "ran": [
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "erlang/27/client/default/alpine325",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "elixir/1.19/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "erlang/27/client/default/debian",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "go/1.24/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.96
+          },
+          {
+            "key": "go/1.25/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.96
+          },
+          {
+            "key": "go/1.26/client/default/debian",
+            "ran": [
+              "A5",
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.96
+          },
+          {
+            "key": "go/1.26/client/default/alpine",
+            "ran": [
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.96
+          },
+          {
+            "key": "go/1.24/client/default/debian",
+            "ran": [
+              "K2",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.96
+          },
+          {
+            "key": "java/17/client/default/temurin-jdk",
+            "ran": [
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "go/1.27/client/default/debian",
+            "ran": [
+              "K3",
+              "A5",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.96
+          },
+          {
+            "key": "java/27/client/default/temurin-jdk",
+            "ran": [
+              "K2",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "java/26/client/default/temurin-jdk",
+            "ran": [
+              "K2",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "go/1.25/client/default/debian",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.96
+          },
+          {
+            "key": "node/20/client/default/alpine",
+            "ran": [
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "java/21/client/default/temurin-jdk",
+            "ran": [
+              "K2",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "node/20/client/default/debian",
+            "ran": [
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "libressl/4.4/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "node/22/client/default/debian",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "node/23/client/default/debian",
+            "ran": [
+              "K2",
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "node/24/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "node/25/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "node/25/client/default/debian",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "node/24/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "node/26/client/default/debian",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "node/26/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "openssl/3.0/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "openssl/3.1/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "openssl/3.4/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "openssl/3.2/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "openssl/3.3/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "perl/5.38/client/default/debian-trixie",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "openssl/4.1/client/default/alpine",
+            "ran": [
+              "K2",
+              "K3",
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "openssl/3.6/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "php/8.0/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "openssl/4.0/client/default/alpine",
+            "ran": [
+              "K3",
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.88
+          },
+          {
+            "key": "perl/5.40/client/default/debian-trixie",
+            "ran": [
+              "A5",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.1/client/default/alpine",
+            "ran": [
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.0/client/default/debian-cli",
+            "ran": [
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "perl/5.44/client/default/debian-trixie",
+            "ran": [
+              "K2",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "perl/5.36/client/default/debian-bookworm",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "perl/5.42/client/default/debian-trixie",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.3/client/default/alpine",
+            "ran": [
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.2/client/default/alpine",
+            "ran": [
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.2/client/default/debian-cli",
+            "ran": [
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.1/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.4/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.5/client/default/debian-cli",
+            "ran": [
+              "A5",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.3/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.6/client/default/debian-cli",
+            "ran": [
+              "K2",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "python/3.11/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "php/8.4/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.5/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "php/8.6/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "python/3.10/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.10/client/default/debian-slim",
+            "ran": [
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.11/client/default/debian-slim",
+            "ran": [
+              "A5",
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.13/client/default/alpine",
+            "ran": [
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.12/client/default/alpine",
+            "ran": [
+              "K2",
+              "A5",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.13/client/default/debian-slim",
+            "ran": [
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.12/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.14/client/default/alpine",
+            "ran": [
+              "A6",
+              "A3",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.15/client/default/debian-slim",
+            "ran": [
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.15/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.8/client/default/alpine",
+            "ran": [
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.14/client/default/debian-slim",
+            "ran": [
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.8/client/default/debian-slim",
+            "ran": [
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "python/3.9/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "ruby/3.1/client/default/debian",
+            "ran": [
+              "K2",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/3.2/client/default/alpine",
+            "ran": [
+              "K2",
+              "A6"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/3.4/client/default/alpine",
+            "ran": [
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/3.1/client/default/alpine",
+            "ran": [
+              "A5",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/3.2/client/default/debian",
+            "ran": [
+              "K2",
+              "A5",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/3.3/client/default/alpine",
+            "ran": [
+              "A5",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "python/3.9/client/default/debian-slim",
+            "ran": [
+              "K2",
+              "A5",
+              "A6",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.84
+          },
+          {
+            "key": "wolfssl/5.9/client/default/alpine-mldsa",
+            "ran": [
+              "K2"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/3.3/client/default/debian",
+            "ran": [
+              "A6",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/4.0/client/default/alpine",
+            "ran": [
+              "K2",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/3.4/client/default/debian",
+            "ran": [
+              "A6",
+              "A3",
+              "C4",
+              "C6"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "ruby/4.0/client/default/debian",
+            "ran": [
+              "A5",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.92
+          },
+          {
+            "key": "rust/0.22/client/default/rustls-test",
+            "ran": [
+              "K2",
+              "A6",
+              "A3",
+              "C4"
+            ],
+            "ok": true,
+            "limit": 0.8
+          },
+          {
+            "key": "rust/0.23/client/default/rustls-test",
+            "ran": [
+              "K2",
+              "K3",
+              "A6",
+              "A3"
+            ],
+            "ok": true,
+            "limit": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "failed_rows": [
+    "node/23/client/default/alpine",
+    "go/1.25/client/default/debian",
+    "php/8.3/client/default/debian-cli"
+  ],
+  "completed_at": "2027-01-01T14:32:49Z",
+  "void": "void: host mount race, do not use",
+  "void_reason": "host mount race in persistent client TLS/hosts handling (voided before review)"
+}

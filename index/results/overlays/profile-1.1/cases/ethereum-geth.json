@@ -2,7 +2,6 @@
   "as_of": "2027-01-01",
   "cases": {
     "ethereum-geth/1.17/server/default/alltools": {
-      "certificate_origin": null,
       "checks": {
         "A1": {
           "controls_passed": null,
@@ -300,13 +299,14 @@
           "evidence": [
             "index/results/raw/2026-12-29/ethereum-geth-1.17-server-default-alltools.json"
           ],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "protocol blockchain is not in this check's protocols",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
