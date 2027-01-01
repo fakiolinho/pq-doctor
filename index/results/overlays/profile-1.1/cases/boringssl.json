@@ -33,19 +33,77 @@
           "result": "pass"
         },
         "A3": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/boringssl-f24cd3c-client-default-source.json"
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run1.server.log",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run2.server.log",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run3.server.log",
+            "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/controls/controls.json"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/openssl-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run1.server.log",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run2.server.log",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/boringssl-f24cd3c-client-default-source/a3/A3/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "mixed chain CA key is not recorded as P-384 or RSA 3072 bits or larger (old P-256 test chain)",
-          "repeats": 1,
-          "result": "not_tested"
+          "repeats": 3,
+          "result": "pass",
+          "test_chain": {
+            "ca_curve": "secp384r1",
+            "ca_key": "P-384",
+            "certificate": {
+              "ca_path": "index/harness/tls/mldsa-mixed-p384/ca.crt",
+              "ca_pem_sha256": "28b779e84e2b571c059bc0537e5ceb642e91f9a0eab95d7e26e3d03102f5083d",
+              "ca_sha256": "a30773ad4d09890343ed4dc2fe9f7788f1683cc1097b8db6ad0a7783f8091cd0",
+              "chain_pem_sha256": "92ecb831a6fbeb5716115640ecec1054c335499f97d26364609d5975e0ef0cd1",
+              "leaf_path": "index/harness/tls/mldsa-mixed-p384/leaf.crt",
+              "leaf_pem_sha256": "12f0d1d43fef5347df567f7f84a95108b84bb051434fccd760662c2e72162cd4",
+              "leaf_sha256": "fff61e6708a1838312a8f03b6fb3f7bd74bffb2d7188e29e48ec6116c46b9292",
+              "param_set": "ML-DSA-65 leaf under P-384 CA"
+            },
+            "leaf": "ML-DSA-65"
+          }
         },
         "A4": {
           "controls_passed": null,
