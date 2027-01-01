@@ -45,19 +45,29 @@ func readFirstRecord(client net.Conn) ([]byte, string, error) {
 	return append(header, body...), random, nil
 }
 
-func handle(client net.Conn, dir string) {
-	defer client.Close()
-	data, err := os.ReadFile(filepath.Join(dir, "current.json"))
-	if err != nil {
-		return
-	}
+func readConfig(path string) (config, bool) {
 	var cfg config
-	if json.Unmarshal(data, &cfg) != nil || cfg.Upstream == "" || cfg.AttemptID == "" {
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for {
+		data, err := os.ReadFile(path)
+		if err == nil && json.Unmarshal(data, &cfg) == nil && cfg.Upstream != "" && cfg.AttemptID != "" {
+			return cfg, true
+		}
+		if time.Now().After(deadline) {
+			return config{}, false
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func handle(client net.Conn, configPath string, attemptsDir string) {
+	defer client.Close()
+	cfg, ok := readConfig(configPath)
+	if !ok {
 		return
 	}
-	attempts := filepath.Join(dir, "attempts")
-	_ = os.MkdirAll(attempts, 0755)
-	f, err := os.OpenFile(filepath.Join(attempts, cfg.AttemptID+".log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	_ = os.MkdirAll(attemptsDir, 0755)
+	f, err := os.OpenFile(filepath.Join(attemptsDir, cfg.AttemptID+".log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
 	if err != nil {
 		return
 	}
@@ -109,6 +119,16 @@ func main() {
 	if dir == "" {
 		dir = "/config"
 	}
+	configPath := os.Getenv("CONFIG_FILE")
+	if configPath == "" {
+		configPath = filepath.Join(dir, "current.json")
+	}
+	attemptsDir := os.Getenv("ATTEMPTS_DIR")
+	if attemptsDir == "" {
+		attemptsDir = filepath.Join(dir, "attempts")
+	}
+	_ = os.MkdirAll(filepath.Dir(configPath), 0755)
+	_ = os.MkdirAll(attemptsDir, 0755)
 	ln, err := net.Listen("tcp", ":8443")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -120,6 +140,6 @@ func main() {
 		if err != nil {
 			continue
 		}
-		go handle(conn, dir)
+		go handle(conn, configPath, attemptsDir)
 	}
 }

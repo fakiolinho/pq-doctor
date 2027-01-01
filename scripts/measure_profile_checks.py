@@ -780,6 +780,8 @@ class DockerLab:
                 "-v", f"{proxy_bin}:/attempt_proxy:ro",
                 "-v", f"{self.proxy_dir.resolve()}:/config",
                 "-e", "CONFIG_DIR=/config",
+                "-e", "CONFIG_FILE=/tmp/pq-proxy/current.json",
+                "-e", "ATTEMPTS_DIR=/config/attempts",
                 "--entrypoint", "/attempt_proxy", "alpine:3.22",
             ], timeout=120)
             deadline = time.time() + 15
@@ -1380,10 +1382,18 @@ def run_handshake(
     for attempt in range(1, repeats + 1):
         attempt_id = f"a-{uuid.uuid4().hex[:16]}"
         if proxy_dir is not None:
-            current = Path(proxy_dir) / "current.json"
-            tmp_current = Path(proxy_dir) / "current.json.tmp"
-            tmp_current.write_text(json.dumps({"attempt_id": attempt_id, "upstream": f"{server_ip}:8443"}), encoding="utf-8")
-            tmp_current.replace(current)
+            payload = json.dumps({"attempt_id": attempt_id, "upstream": f"{server_ip}:8443"})
+            # Write the per-attempt config inside the proxy container so no
+            # host->container bind-mount update race can drop a connection.
+            subprocess.run(
+                [
+                    "docker", "exec", "-i", str(getattr(lab, "proxy_name", "")),
+                    "sh", "-c",
+                    "cat > /tmp/pq-proxy/current.json.tmp && "
+                    "mv /tmp/pq-proxy/current.json.tmp /tmp/pq-proxy/current.json",
+                ],
+                input=payload, text=True, capture_output=True, timeout=20, check=True,
+            )
         log_start_offset = int(server_handle.get("log_offset") or 0)
         extra_env: dict[str, str] = {}
         if client_cert is not None and client_key is not None:
@@ -1440,10 +1450,13 @@ def run_handshake(
         combined_server_log = proxy_marker
         if combined_server_log and not combined_server_log.endswith("\n"):
             combined_server_log += "\n"
-        combined_server_log += f"attempt_id={attempt_id} raw_server_log_begin\n" + raw_server_log
-        if not combined_server_log.endswith("\n"):
-            combined_server_log += "\n"
-        combined_server_log += f"attempt_id={attempt_id} raw_server_log_end\n"
+        raw_part = raw_server_log
+        if not raw_part.endswith("\n"):
+            raw_part += "\n"
+        combined_server_log += (
+            f"attempt_id={attempt_id} raw_server_log_begin\n" + raw_part
+            + f"attempt_id={attempt_id} raw_server_log_end\n"
+        )
         client_out = check_dir / f"{peer}-run{attempt}.stdout.txt"
         client_err = check_dir / f"{peer}-run{attempt}.stderr.txt"
         server_log_path = check_dir / f"{peer}-run{attempt}.server.log"
