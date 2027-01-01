@@ -89,3 +89,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:58:32Z **Q3** product `libressl`: 1/1 rows measured (56/126 rows in queue).
 - 2027-01-01T05:00:18Z **Q3** product `node`: 12/12 rows measured (68/126 rows in queue).
 - 2027-01-01T05:03:09Z **Q3** product `openssl`: 9/9 rows measured (77/126 rows in queue).
+- 2027-01-01T05:03:53Z **Q3** product `perl`: 5/5 rows measured (82/126 rows in queue).
