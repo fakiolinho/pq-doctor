@@ -1,7 +1,7 @@
 {
   "format": "postquantumindex-profile-controls/1",
   "queue": "q2",
-  "run_at": "2027-01-01T06:39:43Z",
+  "run_at": "2027-01-01T09:09:22Z",
   "passed": true,
   "checks": {
     "K2": {
@@ -77,7 +77,78 @@
         ]
       },
       "passed": true,
-      "note": "positive is OpenSSL 3.5 with the ML-DSA-65 client certificate; negative has no certificate"
+      "note": "positive is OpenSSL 3.5 with the ML-DSA-65 client certificate; negative has no certificate",
+      "server_listening": {
+        "expected": "pass",
+        "result": "pass",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-positive/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-positive/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-positive/openssl-run1.server.log"
+        ],
+        "note": "mTLS control client with the client certificate must connect, proving the reference server is listening on the expected port"
+      }
+    },
+    "A6": {
+      "positive": {
+        "expected": "pass",
+        "result": "pass",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa44/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa44/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa44/openssl-run1.server.log",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa/openssl-run1.server.log",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa87/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa87/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa87/openssl-run1.server.log"
+        ]
+      },
+      "negative": {
+        "expected": "could_not_test",
+        "result": "could_not_test",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-negative/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-negative/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-negative/openssl-run1.server.log"
+        ]
+      },
+      "passed": true,
+      "parameter_sets": [
+        {
+          "parameter_set": "ML-DSA-44",
+          "result": "pass",
+          "evidence": [
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa44/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa44/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa44/openssl-run1.server.log"
+          ]
+        },
+        {
+          "parameter_set": "ML-DSA-65",
+          "result": "pass",
+          "evidence": [
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa/openssl-run1.server.log"
+          ]
+        },
+        {
+          "parameter_set": "ML-DSA-87",
+          "result": "pass",
+          "evidence": [
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa87/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa87/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/controls/q2-a6/A6-control-positive-mldsa87/openssl-run1.server.log"
+          ]
+        }
+      ],
+      "negative_reason": "certificate could not be verified: unable to verify the first certificate",
+      "note": "Node 22 with NODE_EXTRA_CA_CERTS must pass all three ML-DSA chains; without the CA it must report could_not_test"
     }
   }
 }
