@@ -158,3 +158,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T07:09:38Z **RERUN** product `deno`: 7/7 rows rerun (27/126 rows in rerun).
 - 2027-01-01T07:19:46Z **RERUN** product `dotnet`: 1/4 rows rerun; failures: `dotnet/10/client/default/ubuntu2604` (k2k3a5: timeout after 600s | c4c6: timeout after 600s); `dotnet/10/client/default/ubuntu2404` (c4c6: timeout after 600s | k2k3a5: timeout after 600s); `dotnet/11/client/default/ubuntu2604` (k2k3a5: timeout after 600s | c4c6: timeout after 600s) (31/126 rows in rerun).
 - 2027-01-01T07:27:25Z **RERUN** product `elixir`: 5/5 rows rerun (36/126 rows in rerun).
+- 2027-01-01T07:34:56Z **RERUN** product `erlang`: 4/4 rows rerun (40/126 rows in rerun).

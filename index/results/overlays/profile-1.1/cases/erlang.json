@@ -6,9 +6,7 @@
       "checks": {
         "A1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -21,9 +19,7 @@
         },
         "A2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -108,9 +104,7 @@
         },
         "A4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -143,6 +137,7 @@
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -234,9 +229,14 @@
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A6-all_mldsa_87/go-run2.server.log",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A6-all_mldsa_87/go-run3.stdout.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A6-all_mldsa_87/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A6-all_mldsa_87/go-run3.server.log",
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A6-all_mldsa_87/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
+          "parameter_sets": {
+            "all_mldsa_44": "fail",
+            "all_mldsa_65": "fail",
+            "all_mldsa_87": "fail"
+          },
           "peers": [
             {
               "result": "fail",
@@ -254,9 +254,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -270,9 +268,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -287,9 +283,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -312,8 +306,30 @@
             "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/controls/controls.json"
           ],
+          "evidence_commit": "e8acb96e",
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -329,18 +345,40 @@
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c4/C4/go-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
           "result": "fail",
           "selected_group": "X25519",
           "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519",
             "X25519",
             "X25519",
             "X25519"
@@ -358,18 +396,16 @@
         },
         "C5": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
-              "result": "fail",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
-          "reason": "DSA offered or accepted",
+          "reason": "TLS 1.2 or IKE evidence not recorded",
           "repeats": 1,
-          "result": "fail"
+          "result": "not_tested"
         },
         "C6": {
           "classical_path_exercised": true,
@@ -384,13 +420,45 @@
             "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/controls/controls.json"
           ],
+          "evidence_commit": "e8acb96e",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": true,
+              "selected_groups": [
+                "SecP384r1",
+                "SecP384r1",
+                "SecP384r1"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": true,
+              "selected_groups": [
+                "SecP384r1",
+                "SecP384r1",
+                "SecP384r1"
+              ]
             }
           },
           "peers": [
@@ -408,12 +476,30 @@
               ],
               "result": "pass",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-alpine325/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
           "result": "pass",
           "selected_group": "SecP384r1",
           "selected_groups": [
+            "SecP384r1",
+            "SecP384r1",
+            "SecP384r1",
             "SecP384r1",
             "SecP384r1",
             "SecP384r1"
@@ -432,9 +518,7 @@
         },
         "K1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -466,6 +550,7 @@
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -505,65 +590,24 @@
         "K3": {
           "controls_passed": true,
           "evidence": [
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run3.server.log"
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/openssl-run3.server.log"
-              ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K3/go-run3.server.log"
-              ],
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
+          "result": "not_tested"
         },
         "K4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -576,9 +620,7 @@
         },
         "M1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -591,9 +633,7 @@
         },
         "M2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -606,9 +646,7 @@
         },
         "M3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -622,7 +660,24 @@
         "R1": {
           "controls_passed": null,
           "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/openssl-run3.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/K2/go-run3.server.log"
           ],
           "peers": [
             {
@@ -630,15 +685,13 @@
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "K2 failed and peer sent TLS alert handshake_failure",
           "repeats": 1,
           "result": "pass"
         },
         "S1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -651,9 +704,7 @@
         },
         "S2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -666,9 +717,7 @@
         },
         "S3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-alpine325.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -694,9 +743,7 @@
       "checks": {
         "A1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -709,9 +756,7 @@
         },
         "A2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -796,9 +841,7 @@
         },
         "A4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -831,6 +874,7 @@
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -922,9 +966,14 @@
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A6-all_mldsa_87/go-run3.server.log",
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
+          "parameter_sets": {
+            "all_mldsa_44": "fail",
+            "all_mldsa_65": "fail",
+            "all_mldsa_87": "fail"
+          },
           "peers": [
             {
               "result": "fail",
@@ -942,9 +991,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -958,9 +1005,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -975,9 +1020,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1000,8 +1043,30 @@
             "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "e8acb96e",
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -1017,18 +1082,40 @@
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c4/C4/go-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
           "result": "fail",
           "selected_group": "X25519",
           "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519",
             "X25519",
             "X25519",
             "X25519"
@@ -1046,18 +1133,16 @@
         },
         "C5": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
-              "result": "fail",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
-          "reason": "DSA offered or accepted",
+          "reason": "TLS 1.2 or IKE evidence not recorded",
           "repeats": 1,
-          "result": "fail"
+          "result": "not_tested"
         },
         "C6": {
           "classical_path_exercised": true,
@@ -1072,13 +1157,45 @@
             "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "83e2e941",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": true,
+              "selected_groups": [
+                "SecP384r1",
+                "SecP384r1",
+                "SecP384r1"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": true,
+              "selected_groups": [
+                "SecP384r1",
+                "SecP384r1",
+                "SecP384r1"
+              ]
             }
           },
           "peers": [
@@ -1096,12 +1213,30 @@
               ],
               "result": "pass",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-27-client-default-debian/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
           "result": "pass",
           "selected_group": "SecP384r1",
           "selected_groups": [
+            "SecP384r1",
+            "SecP384r1",
+            "SecP384r1",
             "SecP384r1",
             "SecP384r1",
             "SecP384r1"
@@ -1120,9 +1255,7 @@
         },
         "K1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "fail",
@@ -1154,6 +1287,7 @@
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -1193,65 +1327,24 @@
         "K3": {
           "controls_passed": true,
           "evidence": [
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.server.log"
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.server.log"
-              ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.server.log"
-              ],
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
+          "result": "not_tested"
         },
         "K4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1264,9 +1357,7 @@
         },
         "M1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1279,9 +1370,7 @@
         },
         "M2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1294,9 +1383,7 @@
         },
         "M3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1310,7 +1397,24 @@
         "R1": {
           "controls_passed": null,
           "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run3.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.server.log"
           ],
           "peers": [
             {
@@ -1318,15 +1422,13 @@
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "K2 failed and peer sent TLS alert handshake_failure",
           "repeats": 1,
           "result": "pass"
         },
         "S1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1339,9 +1441,7 @@
         },
         "S2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1354,9 +1454,7 @@
         },
         "S3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-27-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1382,9 +1480,7 @@
       "checks": {
         "A1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1396,9 +1492,7 @@
         },
         "A2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1483,9 +1577,7 @@
         },
         "A4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1518,6 +1610,7 @@
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -1531,7 +1624,7 @@
                 "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A5/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A5/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -1546,12 +1639,12 @@
                 "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A5/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A5/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
-          "result": "fail"
+          "result": "pass"
         },
         "A6": {
           "controls_passed": true,
@@ -1609,9 +1702,14 @@
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A6-all_mldsa_87/go-run3.server.log",
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
+            "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
+          "parameter_sets": {
+            "all_mldsa_44": "pass",
+            "all_mldsa_65": "pass",
+            "all_mldsa_87": "pass"
+          },
           "peers": [
             {
               "result": "pass",
@@ -1629,9 +1727,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1645,9 +1741,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1662,9 +1756,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1687,8 +1779,30 @@
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "e8acb96e",
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -1704,18 +1818,40 @@
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c4/C4/go-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
           "result": "fail",
           "selected_group": "X25519",
           "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519",
             "X25519",
             "X25519",
             "X25519"
@@ -1739,21 +1875,19 @@
         },
         "C5": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
-              "result": "fail",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
-          "reason": "DSA offered or accepted",
+          "reason": "TLS 1.2 or IKE evidence not recorded",
           "repeats": 1,
-          "result": "fail"
+          "result": "not_tested"
         },
         "C6": {
-          "classical_path_exercised": true,
+          "classical_path_exercised": false,
           "controls_passed": true,
           "evidence": [
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/openssl-run1.stdout.txt",
@@ -1765,13 +1899,45 @@
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "83e2e941",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": true,
+              "selected_groups": [
+                "SecP384r1",
+                "SecP384r1",
+                "SecP384r1"
+              ]
             }
           },
           "peers": [
@@ -1789,6 +1955,21 @@
               ],
               "result": "pass",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-28-client-default-debian/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
@@ -1797,7 +1978,10 @@
           "selected_groups": [
             "SecP384r1",
             "SecP384r1",
-            "SecP384r1"
+            "SecP384r1",
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            "X25519MLKEM768"
           ],
           "server_signature_algorithm": "ecdsa_secp384r1_sha384",
           "supported_groups": [
@@ -1819,9 +2003,7 @@
         },
         "K1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1853,6 +2035,7 @@
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -1911,6 +2094,7 @@
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/K3/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-28-client-default-debian/K3/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -1948,9 +2132,7 @@
         },
         "K4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -1962,9 +2144,7 @@
         },
         "M1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -1977,9 +2157,7 @@
         },
         "M2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -1992,9 +2170,7 @@
         },
         "M3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -2007,24 +2183,20 @@
         },
         "R1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
-              "result": "not_tested",
+              "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "no handshake check failed with a capture from this run",
           "repeats": 1,
-          "result": "not_tested"
+          "result": "not_applicable"
         },
         "S1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2037,9 +2209,7 @@
         },
         "S2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2052,9 +2222,7 @@
         },
         "S3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-28-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2069,7 +2237,7 @@
       "key": "erlang/28/client/default/debian",
       "levels": {
         "1": "pass",
-        "2": "fail"
+        "2": "pass"
       },
       "profile_version": "1.1",
       "protocol": "tls",
@@ -2080,9 +2248,7 @@
       "checks": {
         "A1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -2094,9 +2260,7 @@
         },
         "A2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -2181,9 +2345,7 @@
         },
         "A4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2216,6 +2378,7 @@
             "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -2229,7 +2392,7 @@
                 "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A5/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A5/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -2244,12 +2407,12 @@
                 "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A5/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A5/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
-          "result": "fail"
+          "result": "pass"
         },
         "A6": {
           "controls_passed": true,
@@ -2307,9 +2470,14 @@
             "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
             "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
             "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A6-all_mldsa_87/go-run3.server.log",
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
+            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
+          "parameter_sets": {
+            "all_mldsa_44": "pass",
+            "all_mldsa_65": "pass",
+            "all_mldsa_87": "pass"
+          },
           "peers": [
             {
               "result": "pass",
@@ -2327,9 +2495,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -2343,9 +2509,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2360,9 +2524,7 @@
           "as_of": "2027-01-01",
           "catalog_version": "0.1.0",
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2385,8 +2547,30 @@
             "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "e8acb96e",
+          "peer_selected_groups": {
+            "go": [
+              "SecP384r1",
+              "SecP384r1",
+              "SecP384r1"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -2402,13 +2586,32 @@
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c4/C4/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
           "result": "fail",
@@ -2416,7 +2619,10 @@
           "selected_groups": [
             "X25519",
             "X25519",
-            "X25519"
+            "X25519",
+            "SecP384r1",
+            "SecP384r1",
+            "SecP384r1"
           ],
           "supported_groups": [
             "X25519MLKEM768",
@@ -2432,18 +2638,16 @@
         },
         "C5": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
-              "result": "fail",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
-          "reason": "DSA offered or accepted",
+          "reason": "TLS 1.2 or IKE evidence not recorded",
           "repeats": 1,
-          "result": "fail"
+          "result": "not_tested"
         },
         "C6": {
           "classical_path_exercised": false,
@@ -2458,13 +2662,45 @@
             "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "83e2e941",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
             }
           },
           "peers": [
@@ -2482,12 +2718,30 @@
               ],
               "result": "pass",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/erlang-29-client-default-debian/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
           "result": "pass",
           "selected_group": "X25519MLKEM768",
           "selected_groups": [
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            "X25519MLKEM768",
             "X25519MLKEM768",
             "X25519MLKEM768",
             "X25519MLKEM768"
@@ -2507,9 +2761,7 @@
         },
         "K1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "pass",
@@ -2541,6 +2793,7 @@
             "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
               "evidence": [
@@ -2580,65 +2833,24 @@
         "K3": {
           "controls_passed": true,
           "evidence": [
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run3.server.log"
+            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "83e2e941",
           "peers": [
             {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/openssl-run3.server.log"
-              ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/erlang-29-client-default-debian/K3/go-run3.server.log"
-              ],
-              "result": "pass",
-              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
+          "result": "not_tested"
         },
         "K4": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -2651,9 +2863,7 @@
         },
         "M1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -2666,9 +2876,7 @@
         },
         "M2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2681,9 +2889,7 @@
         },
         "M3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_tested",
@@ -2696,24 +2902,20 @@
         },
         "R1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
-              "result": "pass",
+              "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "R1 evaluated after another check failed",
+          "reason": "no handshake check failed with a capture from this run",
           "repeats": 1,
-          "result": "pass"
+          "result": "not_applicable"
         },
         "S1": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2726,9 +2928,7 @@
         },
         "S2": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2741,9 +2941,7 @@
         },
         "S3": {
           "controls_passed": null,
-          "evidence": [
-            "index/results/raw/2026-12-30/erlang-29-client-default-debian.json"
-          ],
+          "evidence": [],
           "peers": [
             {
               "result": "not_applicable",
@@ -2757,8 +2955,8 @@
       },
       "key": "erlang/29/client/default/debian",
       "levels": {
-        "1": "fail",
-        "2": "fail"
+        "1": "incomplete",
+        "2": "pass"
       },
       "profile_version": "1.1",
       "protocol": "tls",

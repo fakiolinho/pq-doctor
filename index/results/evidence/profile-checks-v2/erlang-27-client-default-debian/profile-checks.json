@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "erlang/27/client/default/debian",
-  "measured_at": "2027-01-01T02:20:19Z",
+  "measured_at": "2027-01-01T07:33:54Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "fail",
@@ -64,6 +64,8 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run1.stdout.txt",
@@ -131,11 +133,14 @@
             "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
+          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run2.stdout.txt",
@@ -203,11 +208,14 @@
             "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
+          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run3.stdout.txt",
@@ -275,13 +283,16 @@
             "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
+          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run1.stdout.txt",
@@ -291,11 +302,14 @@
           "group": "",
           "response_ok": false,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
+          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run2.stdout.txt",
@@ -305,11 +319,14 @@
           "group": "",
           "response_ok": false,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
+          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.stdout.txt",
@@ -319,410 +336,48 @@
           "group": "",
           "response_ok": false,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
+          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         }
       ]
     },
+    "evidence_commit": "83e2e941",
     "pq_only_offer": false
   },
   "retry_handshake": {
-    "result": "fail",
+    "result": "not_tested",
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.server.log"
+    ],
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.server.log",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.server.log",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.server.log"
-        ]
-      },
-      {
-        "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.server.log",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.server.log",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.server.log"
-        ]
+        "result": "not_tested"
       }
     ],
-    "repeats": 3,
+    "repeats": 0,
     "controls_passed": true,
-    "evidence": [
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.server.log",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.server.log",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.server.log",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.server.log",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.server.log",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.server.log"
-    ],
-    "runs": {
-      "openssl": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 127,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run1.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "TLS_AES_128_CCM_8_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xc0af",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc0ae",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519",
-              "X448",
-              "SecP521r1",
-              "SecP384r1",
-              "SecP256r1",
-              "0x0021",
-              "0x0020",
-              "0x001f"
-            ],
-            "key_share_groups": [
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": ""
-          }
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 127,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run2.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "TLS_AES_128_CCM_8_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xc0af",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc0ae",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519",
-              "X448",
-              "SecP521r1",
-              "SecP384r1",
-              "SecP256r1",
-              "0x0021",
-              "0x0020",
-              "0x001f"
-            ],
-            "key_share_groups": [
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": ""
-          }
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 127,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/openssl-run3.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "TLS_AES_128_CCM_8_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xc0af",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc0ae",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519",
-              "X448",
-              "SecP521r1",
-              "SecP384r1",
-              "SecP256r1",
-              "0x0021",
-              "0x0020",
-              "0x001f"
-            ],
-            "key_share_groups": [
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": ""
-          }
-        }
-      ],
-      "go": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 127,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 127,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run2.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 127,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run3.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace"
-        }
-      ]
-    },
+    "reason": "client offers no hybrid without a key share, retry cannot be triggered",
     "retry_evidence": {
-      "openssl": {
-        "supported_groups": [
-          "X25519",
-          "X448",
-          "SecP521r1",
-          "SecP384r1",
-          "SecP256r1",
-          "0x0021",
-          "0x0020",
-          "0x001f"
-        ],
-        "key_share_groups": [
-          "X25519"
-        ],
-        "hello_retry_request": false,
-        "selected_group": ""
-      },
-      "go": {
-        "final_groups": [
-          "",
-          "",
-          ""
-        ],
-        "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
-      }
-    }
+      "supported_groups": [
+        "X25519",
+        "X448",
+        "SecP521r1",
+        "SecP384r1",
+        "SecP256r1",
+        "0x0021",
+        "0x0020",
+        "0x001f"
+      ],
+      "key_share_groups": [
+        "X25519"
+      ],
+      "hello_retry_request": false,
+      "expected_group": ""
+    },
+    "evidence_commit": "83e2e941"
   },
   "mtls_handshake": {
     "result": "fail",
@@ -785,254 +440,88 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.server.log"
           },
-          "group": "X25519",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "TLS_AES_128_CCM_8_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xc0af",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc0ae",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.server.log"
           },
-          "group": "X25519",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "TLS_AES_128_CCM_8_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xc0af",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc0ae",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.server.log"
           },
-          "group": "X25519",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "0x00ff",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_CCM_SHA256",
-                  "TLS_AES_128_CCM_8_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc0ad",
-                  "0xc0af",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc0ac",
-                  "0xc0ae",
-                  "0xc02e",
-                  "0xc032",
-                  "0xc02d",
-                  "0xc031",
-                  "0x009f",
-                  "0x00a3",
-                  "0x009e",
-                  "0x00a2",
-                  "0xccaa"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "X448",
-                  "SecP521r1",
-                  "SecP384r1",
-                  "SecP256r1",
-                  "0x0021",
-                  "0x0020",
-                  "0x001f"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "captured_tls_failure"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stdout.txt",
@@ -1043,11 +532,14 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.stdout.txt",
@@ -1058,11 +550,14 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stdout.txt",
@@ -1073,7 +568,8 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "captured_tls_failure"
         }
       ]
     },
@@ -1096,7 +592,8 @@
         "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
-    }
+    },
+    "evidence_commit": "83e2e941"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1428,7 +925,8 @@
         "leaf_pem_sha256": "e57e21d25212f60821ce15c09070c6857f1fb56e51d42afa62bd77157d0cea71",
         "ca_pem_sha256": "63448f3a3c7b586677acb5168731875c5d219c4def111e278cb83ff43c93933a",
         "chain_pem_sha256": "c3e679253c51471d07417dcb7b8a1ffb9897f3d669ef1d18510cf9c33e544033"
-      }
+      },
+      "evidence_commit": "83e2e941"
     },
     "all_mldsa_65": {
       "result": "fail",
@@ -1759,7 +1257,8 @@
         "leaf_pem_sha256": "ec5265829d2fc7e27a773ba0f52bc6c047caf53dd1d2e77f274261994d84ef76",
         "ca_pem_sha256": "167a6937b42c209caddcf1011783f86cea1ef92cea44ce24f6f12df6ef2960d9",
         "chain_pem_sha256": "66c7103d29af412a00a06eb5216271ab96d03e0fa980e2caf7f079c971131769"
-      }
+      },
+      "evidence_commit": "83e2e941"
     },
     "all_mldsa_87": {
       "result": "fail",
@@ -2090,7 +1589,8 @@
         "leaf_pem_sha256": "76e61b8ac8aac839e94a8c5f16180d93fa50bebb5569b71542880ef505d4a46f",
         "ca_pem_sha256": "276abdc5e0a26ee21d815cdc3f86731a66a11d05fe9505d5743307f56f63f9fc",
         "chain_pem_sha256": "aa05b4a75c2cbbc8377c7851c8eb91de107477fed37d8a1b7816dda1cf8a74a0"
-      }
+      },
+      "evidence_commit": "83e2e941"
     },
     "mtls_peer_mldsa": {
       "result": "fail",
@@ -2153,254 +1653,88 @@
           {
             "attempt": 1,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.server.log"
             },
-            "group": "X25519",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "0x00ff",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "TLS_AES_128_CCM_SHA256",
-                    "TLS_AES_128_CCM_8_SHA256",
-                    "0xc02c",
-                    "0xc030",
-                    "0xc0ad",
-                    "0xc0af",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc0ac",
-                    "0xc0ae",
-                    "0xc02e",
-                    "0xc032",
-                    "0xc02d",
-                    "0xc031",
-                    "0x009f",
-                    "0x00a3",
-                    "0x009e",
-                    "0x00a2",
-                    "0xccaa"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "X448",
-                    "SecP521r1",
-                    "SecP384r1",
-                    "SecP256r1",
-                    "0x0021",
-                    "0x0020",
-                    "0x001f"
-                  ],
-                  "key_share_groups": [
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519",
-              "cipher_suite": "TLS_AES_256_GCM_SHA384",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "captured_tls_failure"
           },
           {
             "attempt": 2,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.server.log"
             },
-            "group": "X25519",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "0x00ff",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "TLS_AES_128_CCM_SHA256",
-                    "TLS_AES_128_CCM_8_SHA256",
-                    "0xc02c",
-                    "0xc030",
-                    "0xc0ad",
-                    "0xc0af",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc0ac",
-                    "0xc0ae",
-                    "0xc02e",
-                    "0xc032",
-                    "0xc02d",
-                    "0xc031",
-                    "0x009f",
-                    "0x00a3",
-                    "0x009e",
-                    "0x00a2",
-                    "0xccaa"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "X448",
-                    "SecP521r1",
-                    "SecP384r1",
-                    "SecP256r1",
-                    "0x0021",
-                    "0x0020",
-                    "0x001f"
-                  ],
-                  "key_share_groups": [
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519",
-              "cipher_suite": "TLS_AES_256_GCM_SHA384",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "captured_tls_failure"
           },
           {
             "attempt": 3,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.server.log"
             },
-            "group": "X25519",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "0x00ff",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "TLS_AES_128_CCM_SHA256",
-                    "TLS_AES_128_CCM_8_SHA256",
-                    "0xc02c",
-                    "0xc030",
-                    "0xc0ad",
-                    "0xc0af",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc0ac",
-                    "0xc0ae",
-                    "0xc02e",
-                    "0xc032",
-                    "0xc02d",
-                    "0xc031",
-                    "0x009f",
-                    "0x00a3",
-                    "0x009e",
-                    "0x00a2",
-                    "0xccaa"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "X448",
-                    "SecP521r1",
-                    "SecP384r1",
-                    "SecP256r1",
-                    "0x0021",
-                    "0x0020",
-                    "0x001f"
-                  ],
-                  "key_share_groups": [
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519",
-              "cipher_suite": "TLS_AES_256_GCM_SHA384",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "captured_tls_failure"
           }
         ],
         "go": [
           {
             "attempt": 1,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stdout.txt",
@@ -2411,11 +1745,14 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "captured_tls_failure"
           },
           {
             "attempt": 2,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.stdout.txt",
@@ -2426,11 +1763,14 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "captured_tls_failure"
           },
           {
             "attempt": 3,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stdout.txt",
@@ -2441,7 +1781,8 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "captured_tls_failure"
           }
         ]
       },
@@ -2519,8 +1860,6 @@
       "cases": {
         "K2:openssl": false,
         "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2537,8 +1876,6 @@
       "cases": {
         "K2:openssl": false,
         "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2555,8 +1892,6 @@
       "cases": {
         "K2:openssl": false,
         "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2569,96 +1904,100 @@
     }
   ],
   "repetitions_stable": true,
+  "profile_controls": {
+    "evidence": "index/results/evidence/profile-1.1/controls/q2.json",
+    "failed_checks": []
+  },
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.server.log",
-      "sha256": "c48757aa56d61674898e3ddebdbc893bf16aca2fd7ccc4bc2eae4c423cee9486",
-      "bytes": 121
+      "sha256": "63584b8cfa0e3a2d29baac6fcb1157537a1c1b923d39113c69c4812c220ec795",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stderr.txt",
-      "sha256": "fabeac240a597e9c0db5fc6cac19782c82b9f707f5a427842bf4cd4538b0ac63",
-      "bytes": 828
+      "sha256": "5d15aace0c3d417e17bef31f249d5df2328162760580341a26f7e52e052a4b3e",
+      "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stdout.txt",
-      "sha256": "117c0e7450ca4aa303079c6f271bb5f77749eae434c4af87719087909c045a48",
-      "bytes": 136
+      "sha256": "44b2624ffc65ab1fd699de5ede0a227f8882e8f9f37c2b59c3b2c724e07ece8c",
+      "bytes": 69594
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.server.log",
-      "sha256": "86330c8c1511a54082f052ed30ea16602ee5ac6db0f7bc068f13dbd82ab5cbd2",
-      "bytes": 121
+      "sha256": "5b883303628167d14c8f29104c63c50bf41e86c37126ae5b1ef320b0df7eca6c",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.stderr.txt",
-      "sha256": "496fe0f2057e30b3232f67c1a2d929adfa014fb77b4f62bf85a73316115a427d",
-      "bytes": 473
+      "sha256": "0c3465be21e8aa7ba4b18a1e383aa28cdf853f008ae8603a1f787dfca0afc5cd",
+      "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "861d14640ceb57892e5697dc2a2e6e41a3f98debc3f100798ee64430bdb54470",
+      "bytes": 112128
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.server.log",
-      "sha256": "e2bd83b8efafe262e72615bf8614ddf3b7045cdf4897090324e45f1c0e0d3859",
-      "bytes": 121
+      "sha256": "e84ddab52ed56bdab9bf6503f0cdce547ac5994b916c609613c57e7dc9e2e178",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stderr.txt",
-      "sha256": "ae98e8b6f565d403df68c759f267dcd7681dd3b9ac487e7b88199a658a2b8ef3",
-      "bytes": 471
+      "sha256": "93fc6c9eae3a4bef7237516e11a8990a5e86df547037ad4877baafac99d97188",
+      "bytes": 2299
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "664ec26f65c3f7414527b5ba5cfbb4178d6a0ffb766da334ec1ab6eecc2dc77a",
+      "bytes": 69559
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.server.log",
-      "sha256": "0ef98588bb12a86670a77e7a7aed98ac9077f5ecb83a500c4cc2daf4deea8649",
-      "bytes": 10086
+      "sha256": "32a132d31b6c994ff45956fdaed0d475d9d05652278ef9e496bc19a2d3c9f89b",
+      "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stderr.txt",
-      "sha256": "d2bdd5dad7864258bd6d2f021295b31affefd249d5d8adf0380fe51ac2a483c0",
-      "bytes": 828
+      "sha256": "e7beb137317f707657c501bb397488ea7f05fd4953d891a61b4d101d386eecc8",
+      "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stdout.txt",
-      "sha256": "0d41148d2f244cd72e718ab8442f21b012299efa0facbb8bf1d538a4f849f9fa",
-      "bytes": 136
+      "sha256": "795dd74e1f0d328f35a2ff6c2d6c1c6c76c9921683135081d91db9b46c8eef2c",
+      "bytes": 69559
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.server.log",
-      "sha256": "c36c77b997a4748caf596859981c0ff19d8d7d296749bb630c1478f34cdfc6e7",
-      "bytes": 10086
+      "sha256": "16d3a5565d4fb8dd146af5e0e2ce8b613df0742780529be15aefe9d192809af3",
+      "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stderr.txt",
-      "sha256": "5d8c695997e9f7b7c285dbd056a45fa7c13ae1f05a321a08569d0e92e082756e",
-      "bytes": 473
+      "sha256": "554057eea43a299168fbf77173515022ee1849f0a68bb76b6d250b4655265f96",
+      "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "1bb38982d3abb3cd32c818c4f8250d9cedde4221d16569bbd8d558907f9d7775",
+      "bytes": 112130
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.server.log",
-      "sha256": "e61fabfe817c746953e8356c3f59ccd8b18103b16f4d4cccede336bc067ca60b",
-      "bytes": 10086
+      "sha256": "baf6463325b6dbb461b2aefa39a6801b57cb2769fd0b9924d7a84346ae4f951e",
+      "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stderr.txt",
-      "sha256": "12dd3be48650ab89099e7f8bd5faddb467340ff4466481949b59e1cf2ecce62c",
-      "bytes": 828
+      "sha256": "e4219ebb33a229425394075f5c2d0c4e27cacd647ff0232f1ff85c563805af4b",
+      "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stdout.txt",
-      "sha256": "144a1d1c0407d7e58493b7b4bed20e8bcf12dcc8bcd72faf28411ed4c592b36e",
-      "bytes": 4222
+      "sha256": "a9b1bbfbb76eb62ec31f43decee19d876560f98bb8518e90c951bc5fa74d88ae",
+      "bytes": 112130
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A6-all_mldsa_44/go-run1.server.log",
@@ -2932,93 +2271,93 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run1.server.log",
-      "sha256": "fa162ec2b06cc1207c1747d0923aa10bfac5d9258ad372a824570af0a9ac3625",
+      "sha256": "357b5b6545f364c850a040d0178d679a955105c2135b38e49cc56ed7310374e2",
       "bytes": 138
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run1.stderr.txt",
-      "sha256": "f42bc0d0273c498fec432a01996265eca894796e45a07c0e6d0d57a8639614a2",
-      "bytes": 798
+      "sha256": "52d55a317af8a80608c7132da2c09e1012b0e3e6349cfa3722af5c25b5d6f448",
+      "bytes": 801
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run1.stdout.txt",
-      "sha256": "70059f75ff38b6ad4c12c7d151a4d10b380b3122aad3df68d82a71c73cce7ac9",
-      "bytes": 251
+      "sha256": "79f7ac7c0cdf8a4565847422ec3827b99b453672f9a0c7bdf63453bccc8d51ed",
+      "bytes": 128
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run2.server.log",
-      "sha256": "8ca8c33f59892182f0f9bd8e9e867708c1546c757eaf9701cab54c5d3d261fff",
+      "sha256": "8e65bd062e61db5992850fe46b9310a5683bc98d1476e2621835343867aed5d9",
       "bytes": 138
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run2.stderr.txt",
-      "sha256": "76cb4d5d9f0ec0dfb2d48d624ba71e1ea86aa0f9259b2b937b63a2f2f9b0cdc6",
+      "sha256": "837cc4d3b54f6232ac0922cfade18fb2b88c45881193a70347f6aae216b6a121",
       "bytes": 801
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run2.stdout.txt",
-      "sha256": "4e7b927af205155fd93a659c38c0bee40f85f86742947480b9f35bcad14332f5",
-      "bytes": 251
+      "sha256": "41c8a12efb5cd772e05c7a43529586ee4384a6835a2874a54b059b0c1a007aee",
+      "bytes": 128
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.server.log",
-      "sha256": "6ee388a587407e11e5f789673538fbe6472211091fa3f10c05591500db94e002",
+      "sha256": "ddc2010da25d12c12cd88e819789c76c65a53ac735ec976d5da020c12423e327",
       "bytes": 138
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.stderr.txt",
-      "sha256": "fa568cf9ffa356044fd78d06d8782bdb544a71e11226f82114ee6ccb5449b10b",
+      "sha256": "c4f0c573df74c3293b0eacb79c4e83b0dcfe7931658b39778d2eda0da9990dc4",
       "bytes": 801
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/go-run3.stdout.txt",
-      "sha256": "2f5e2e1c2d391267317f97902334d75c5952093e7189f08a749ffb14c2b685a2",
-      "bytes": 251
+      "sha256": "289fe3af2b6ebf4d1302f677c0d85c6cf5959c4f0e41096d664e375cd758cf90",
+      "bytes": 128
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run1.server.log",
-      "sha256": "86e312f2f7d90570e1dc78aca50230b50824d9fafee4ea113cd3cd5bcae97983",
+      "sha256": "d938a1a4375120b3b09ec5ccef20359d20130cbff5450b390e1b140c9b7da064",
       "bytes": 1418
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run1.stderr.txt",
-      "sha256": "d7b363327f137e02d05457666133a81ddd2476cb8112e9340d2755a4584fb26e",
+      "sha256": "69569f491f53681b42b68cd671baafa8d34c366c53d4318e249ad2e70afa2b36",
       "bytes": 801
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run1.stdout.txt",
-      "sha256": "ddb01864f33ca0533210d54699a403eb29861ef1e6505e98f0bd322e048df6c9",
-      "bytes": 251
+      "sha256": "859f9f10d7f3cb76460f072000909f30a5c206592a5a38b497d78f91b6307b4e",
+      "bytes": 128
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run2.server.log",
-      "sha256": "4cdb02c99407e9dfea94843e944e6c1588b2032be7269e36fcd74bafa56c3343",
+      "sha256": "aa25927e2c0ae7285ad1305c0cbf15d508d8d9e063d01222bfd4bc03e9b285ab",
       "bytes": 1418
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run2.stderr.txt",
-      "sha256": "0c30d8370184a6f447bd63919418ff1a61870283138b0231f044e4ecb8db1e13",
+      "sha256": "e17c9073fb03493adbbe9125e91978da452563c8de6b2e51023b56377e23e66f",
       "bytes": 801
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run2.stdout.txt",
-      "sha256": "14ac2fc572effe6657f3ecd941196c8b84e733ce633452802d6ae99ad10e29b1",
-      "bytes": 251
+      "sha256": "44356a76b1c02f2620e9955d09ec74f103547f79c80884a5cd952075c67c730e",
+      "bytes": 128
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run3.server.log",
-      "sha256": "2a64a443e40197d2f085eca91a5bafd2713379b6fd2176a09c3ac3cee56654a9",
+      "sha256": "ba94cd3a3482bf4aa7c9b50827aedbf45ed1b3586bc65692b35a87ecb84356ea",
       "bytes": 1418
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run3.stderr.txt",
-      "sha256": "7a063476f475a46dfb15fce6ced58e84e2b1594b5df38db645699a0f0b287198",
+      "sha256": "43b7dc06ed06ddc0c2b71377c25612b3b85c070d72cbcd4145bd932708769b6f",
       "bytes": 798
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K2/openssl-run3.stdout.txt",
-      "sha256": "76f1ba0cf52dc78f14382aa17c57dec7af49ff5bebaf8e1e160b916672e6d3c2",
-      "bytes": 251
+      "sha256": "21fd5339b52804895b6c39cd41757338690ab72dd3f52406d118a93bb2297f7d",
+      "bytes": 128
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3/go-run1.server.log",
@@ -3111,9 +2450,24 @@
       "bytes": 251
     },
     {
+      "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.server.log",
+      "sha256": "f137ed644c995216fa2cf0a1d4f64b22c29bda8ce3c3d99044717059bbf64253",
+      "bytes": 7720
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
+    },
+    {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/controls/controls.json",
-      "sha256": "e06411ee19a165836a7a04de4a912654b04b2e39d3d31afa3b5d2f0fa74ff9db",
-      "bytes": 1355
+      "sha256": "e1f1a3ab677723b8a09c2b5c3bfd785d851c1137931c863ee5f04e018b1314f9",
+      "bytes": 1034
     }
   ]
 }
