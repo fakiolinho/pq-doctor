@@ -265,15 +265,14 @@ namespaces.
 
 See [`lab/RUNBOOK.md`](RUNBOOK.md) for creating the server, DNS, first deploy,
 certificates, renewal, rotating intermediates and what to do when `/readyz` is
-red. Deployment is pull-based: the `Lab` workflow signs and publishes release
-artifacts on a `lab-v<semver>` tag, and on the server an unprivileged systemd
-timer (`pq-lab-updater`) checks for a newer tag, verifies the signature and
-checksum with the on-server public key, and installs through one root-owned
-helper (`pq-lab-install`), which restarts the service and rolls back if
-`/readyz` is not green within 60 s or `/version` does not match. CI needs no
-cloud token or SSH key. The owner creates the signing keypair, adds the
-private half as the `PQ_LAB_SIGNING_KEY` GitHub secret, installs the public
-half and timer with `lab/deploy/setup-updater.sh`, and deploys by hand until
-then; no account or key is created by this repository. Scripts and systemd
-units are in [`lab/deploy/`](deploy/). No cloud accounts, DNS records or
-payment methods are created by this repository; the owner runs those steps.
+red. Every push to `main` that touches `lab/` runs the `Lab` workflow: tests,
+release build, then a deploy job over SSH through the `lab-production`
+environment. The deploy job temporarily opens the runner IPv4 on the Hetzner
+SSH firewall, reissues the public certificate on P-384 when the live leaf is
+smaller, installs the staged bundle with `lab/deploy/provision.sh`, verifies
+`/readyz` and the `/version` commit, restores the firewall even on failure,
+and rolls back the previous binary, hostnames and roots if provisioning or
+verification fails. The older pull-deploy updater files remain in
+[`lab/deploy/`](deploy/) as an optional fallback. Scripts and systemd units
+are in [`lab/deploy/`](deploy/). No cloud accounts, DNS records or payment
+methods are created by this repository; the owner runs those steps.

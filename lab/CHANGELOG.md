@@ -18,6 +18,10 @@ entry here, never silent.
   build captures until the owner deploys and they are rerun against the live
   hostnames. Java 26 on the ML-DSA hosts is recorded as A2 fail with the
   named alert.
+- Deployment: pushes to `main` that touch `lab/` now run the Lab workflow
+  tests, release build and live deploy job; the deploy reissues the public
+  certificate on P-384 when needed, verifies `/readyz` and the `/version`
+  commit, restores the SSH firewall, and rolls back on failure.
 
 ## 0.2.0
 

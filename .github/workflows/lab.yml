@@ -213,3 +213,132 @@ jobs:
           git -C "$WORK" add index.json "releases/$TAG"
           git -C "$WORK" commit -m "release: $TAG"
           git -C "$WORK" push origin HEAD:lab-releases
+
+  deploy:
+    name: Deploy main to live (lab-production)
+    needs: [release]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+    environment:
+      name: lab-production
+      url: https://lab.postquantumindex.org
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: pq-lab-linux-x86_64
+          path: dist
+      - name: Configure SSH deploy identity
+        env:
+          PQ_LAB_SSH_KEY: ${{ secrets.PQ_LAB_SSH_KEY }}
+          PQ_LAB_KNOWN_HOSTS: ${{ secrets.PQ_LAB_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 ~/.ssh
+          umask 077
+          printf '%s\n' "$PQ_LAB_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$PQ_LAB_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'CFG'
+          Host *
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            BatchMode yes
+          CFG
+          chmod 600 ~/.ssh/config
+      - name: Allow this runner IPv4 on the SSH firewall temporarily
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          HCLOUD_FIREWALL_ID: ${{ vars.HCLOUD_FIREWALL_ID || '12547155' }}
+        run: python3 lab/deploy/ci_hcloud_firewall.py open --state-file "$RUNNER_TEMP/pq-lab-firewall-original.json"
+      - name: Deploy main build and verify
+        env:
+          PQ_LAB_HOST: ${{ vars.PQ_LAB_HOST || '46.62.168.183' }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(cat dist/COMMIT)" = "$COMMIT"
+          (cd dist && sha256sum -c SHA256SUMS)
+          STAGE="$(mktemp -d)"
+          install -m 0755 dist/pq-lab-linux-x86_64 "$STAGE/pq-lab"
+          printf '%s  pq-lab\n' "$(awk '{print $1}' dist/SHA256SUMS)" > "$STAGE/SHA256SUMS"
+          cp lab/hostnames.json lab/config.example.toml "$STAGE/"
+          mkdir -p "$STAGE/roots"
+          cp lab/testca/roots/*.pem "$STAGE/roots/"
+          cp lab/deploy/provision.sh lab/deploy/certbot-deploy.sh \
+             lab/deploy/issue-public-cert.sh "$STAGE/"
+          cp lab/testca/issue-leaves.sh "$STAGE/"
+          cp lab/scripts/self-probe.py lab/scripts/self-probe.sh \
+             lab/scripts/renew-leaves.sh "$STAGE/"
+          cp lab/deploy/*.service lab/deploy/*.timer "$STAGE/"
+          COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/pq-lab-bundle.tgz" -C "$STAGE" .
+          ssh "root@${PQ_LAB_HOST}" 'cat > /tmp/pq-lab-bundle.tgz' < "$RUNNER_TEMP/pq-lab-bundle.tgz"
+          ssh "root@${PQ_LAB_HOST}" "COMMIT='${COMMIT}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          COMMIT="${COMMIT:?missing commit}"
+          STAGE="$(mktemp -d /tmp/pq-lab-stage.XXXXXX)"
+          BACKUP="$(mktemp -d /var/lib/pq-lab/deploy-backup.XXXXXX)"
+          cleanup() { rm -rf "$STAGE" "$BACKUP" /tmp/pq-lab-bundle.tgz; }
+          trap cleanup EXIT
+          tar -xzf /tmp/pq-lab-bundle.tgz -C "$STAGE" --no-same-owner --no-same-permissions
+          (cd "$STAGE" && sha256sum -c SHA256SUMS)
+          cp -a /usr/local/bin/pq-lab "$BACKUP/pq-lab"
+          cp -a /etc/pq-lab/hostnames.json "$BACKUP/hostnames.json"
+          cp -a /etc/pq-lab/roots "$BACKUP/roots"
+          rollback() {
+            echo "deploy verification failed; restoring previous pq-lab" >&2
+            install -m 0755 -o root -g root "$BACKUP/pq-lab" /usr/local/bin/pq-lab
+            install -m 0644 -o root -g root "$BACKUP/hostnames.json" /etc/pq-lab/hostnames.json
+            rm -rf /etc/pq-lab/roots
+            cp -a "$BACKUP/roots" /etc/pq-lab/roots
+            systemctl restart pq-lab.service || true
+          }
+          bits="$(openssl x509 -in /etc/pq-lab/public/fullchain.pem -noout -text | awk '/Public-Key:/ {gsub(/[()]/,"",$2); print $2; exit}')"
+          if [ "${bits:-0}" -lt 384 ]; then
+            echo "reissuing public certificate on P-384 (current key: ${bits:-unknown} bits)"
+            if ! bash "$STAGE/issue-public-cert.sh"; then
+              echo "public certificate reissue failed" >&2
+              exit 1
+            fi
+          fi
+          if ! bash "$STAGE/provision.sh" "$STAGE"; then
+            rollback
+            exit 1
+          fi
+          BASE_DOMAIN="$(sed -n 's/^base_domain[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' /etc/pq-lab/config.toml | head -1)"
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 --resolve "$BASE_DOMAIN:443:127.0.0.1" "https://$BASE_DOMAIN/readyz" 2>/dev/null \
+                | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ready") is True' 2>/dev/null \
+              && curl -fsS --max-time 5 --resolve "$BASE_DOMAIN:443:127.0.0.1" "https://$BASE_DOMAIN/version" 2>/dev/null \
+                | COMMIT="$COMMIT" python3 -c 'import json,os,sys; d=json.load(sys.stdin); assert d.get("commit")==os.environ["COMMIT"], d' 2>/dev/null; then
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ok" -ne 1 ]; then
+            rollback
+            exit 1
+          fi
+          echo "deployed main $COMMIT; /readyz ready and /version commit matches"
+          REMOTE
+      - name: Restore Hetzner firewall
+        if: always()
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          HCLOUD_FIREWALL_ID: ${{ vars.HCLOUD_FIREWALL_ID || '12547155' }}
+        run: |
+          set -euo pipefail
+          if [ -f lab/deploy/ci_hcloud_firewall.py ] && [ -f "$RUNNER_TEMP/pq-lab-firewall-original.json" ]; then
+            python3 lab/deploy/ci_hcloud_firewall.py restore --state-file "$RUNNER_TEMP/pq-lab-firewall-original.json"
+          fi

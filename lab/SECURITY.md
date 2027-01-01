@@ -19,23 +19,19 @@ connections.
   root-only in `/etc/pq-lab/cloudflare.ini` (0600). It is not in the repo or
   in CI.
 - **Control plane:** no accounts, no database, no admin HTTP interface.
-  Deployment is pull-based. On a `lab-v<semver>` tag from `main`, the `Lab`
-  workflow builds the binary, signs `SHA256SUMS` with an Ed25519 key (private
-  key only in the GitHub Actions repository secret `PQ_LAB_SIGNING_KEY`) and
-  publishes the binary, `SHA256SUMS`, `SHA256SUMS.sig`, `TAG` and `COMMIT` to
-  the public `lab-releases` branch. CI holds no cloud token or SSH key, and
-  there is no push deploy workflow. On the server, `pq-lab-updater.timer` runs
-  as the unprivileged `pq-lab-updater` user, verifies the signature against
-  the public key `/etc/pq-lab/release-signing.pub.pem` and the binary checksum,
-  and invokes the one root-owned helper `/usr/local/sbin/pq-lab-install`
-  through a single sudoers rule. That helper only accepts regular,
-  non-symlinked files staged under `/var/lib/pq-lab-updater/staging/<tag>`,
-  copies them to a root-only directory and re-verifies signature and checksum
-  itself. It installs, restarts, and rolls back if `/readyz` is not green
-  within 60 s or `/version` does not report the installed tag and commit.
-  The owner installs the timer, public key and signing secret; until then the
-  owner deploys by hand. The signing private key is never on the server or in
-  the repository.
+  Deployment is push-to-main: the `Lab` workflow runs tests and a release
+  build on every push to `main` that touches `lab/`, then deploys through the
+  GitHub `lab-production` environment using the repository secrets
+  `PQ_LAB_SSH_KEY`, `PQ_LAB_KNOWN_HOSTS` and `HCLOUD_TOKEN`. The deploy job
+  temporarily adds the runner IPv4 to the SSH firewall, reissues the public
+  certificate on P-384 when the live leaf is smaller, installs the staged
+  bundle with `provision.sh`, verifies `/readyz` and the `/version` commit,
+  restores the firewall even on failure, and rolls back the previous binary,
+  hostnames and roots if provisioning or verification fails. The older
+  pull-deploy updater files remain as an optional fallback; they verify an
+  Ed25519 signature and checksum and roll back on failed readiness. No private
+  key material is stored in the repository or on the server except the
+  server's TLS keys and the owner's offline test CA roots.
 
 ## Test CA name constraints
 
