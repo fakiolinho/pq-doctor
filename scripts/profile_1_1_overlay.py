@@ -368,7 +368,7 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
     if not isinstance(payload, dict):
         return None
     result = clean_result(
-        payload.get("result"),
+        "could_not_test" if payload.get("result") == "unstable" else payload.get("result"),
         ("pass", "fail", "could_not_test", "interop_gap", "not_tested", "not_applicable"),
     )
     out: dict[str, Any] = {
@@ -383,6 +383,9 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "classical_path_exercised", "selected_group", "server_signature_algorithm",
         "p256_ca_in_chain", "chrome_date", "public_web_endpoint", "changes_on",
         "as_of", "catalog_version", "mapping_note", "note",
+        "selected_groups", "supported_groups", "preference_only", "reference_server",
+        "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
+        "ssh_host_key_tiers",
     ):
         if extra in payload:
             out[extra] = payload[extra]

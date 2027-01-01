@@ -305,21 +305,20 @@ def parse_openssl_trace(log_text: str) -> dict[str, Any]:
     }
 
 
-class DockerLab:
-    def __init__(self, out_dir: Path) -> None:
-        self.out_dir = out_dir
-        self.counter = 0
-        self.network = f"pq-v2-{os.getpid()}"
-        run(["docker", "network", "create", self.network], check=False)
-        self.tmp = tempfile.TemporaryDirectory(prefix="pq-profile-v2-")
-        self.tmp_path = Path(self.tmp.name)
-        self.go_server = self._build_go_server()
+CACHE_DIR = Path(os.environ.get("PQ_PROFILE_CACHE_DIR", str(Path(tempfile.gettempdir()) / "pq-profile-cache")))
+_CONTROLS_CACHE: dict[str, Any] | None = None
 
-    def _build_go_server(self) -> Path:
-        dest = self.tmp_path / "reference_server"
-        src = ROOT / "index" / "harness" / "v2" / "reference_server.go"
-        out = self.tmp_path / "out"
-        out.mkdir(parents=True, exist_ok=True)
+
+def _cached_go_server() -> Path:
+    src = ROOT / "index" / "harness" / "v2" / "reference_server.go"
+    digest = sha256_file(src)[:16]
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    dest = CACHE_DIR / f"reference_server-{digest}"
+    if dest.is_file():
+        dest.chmod(0o755)
+        return dest
+    out = Path(tempfile.mkdtemp(prefix="pq-go-server-"))
+    try:
         run([
             "docker", "run", "--rm", "--entrypoint", "sh",
             "-v", f"{src}:/src/reference_server.go:ro",
@@ -331,6 +330,31 @@ class DockerLab:
         shutil.copy2(built, dest)
         dest.chmod(0o755)
         return dest
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
+def _cached_controls(out_dir: Path) -> dict[str, Any]:
+    global _CONTROLS_CACHE
+    if _CONTROLS_CACHE is None:
+        _CONTROLS_CACHE = v2.run_controls(None)
+    controls_dir = out_dir / "controls"
+    controls_dir.mkdir(parents=True, exist_ok=True)
+    (controls_dir / "controls.json").write_text(
+        json.dumps(_CONTROLS_CACHE, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return _CONTROLS_CACHE
+
+
+class DockerLab:
+    def __init__(self, out_dir: Path) -> None:
+        self.out_dir = out_dir
+        self.counter = 0
+        self.network = f"pq-v2-{os.getpid()}"
+        self.tmp = tempfile.TemporaryDirectory(prefix="pq-profile-v2-")
+        self.tmp_path = Path(self.tmp.name)
+        run(["docker", "network", "create", self.network], check=False)
+        self.go_server = _cached_go_server()
 
     def next_name(self, prefix: str) -> str:
         self.counter += 1
@@ -379,6 +403,7 @@ def start_openssl_server(
     *,
     groups: str = "",
     mtls: bool = False,
+    sigalgs: str = "",
 ) -> str:
     if mtls:
         args = [
@@ -393,6 +418,8 @@ def start_openssl_server(
         ]
         if groups:
             args += ["-groups", groups]
+        if sigalgs:
+            args += ["-sigalgs", sigalgs]
     command = ["docker", "run", "-d", "--rm", "--name", name,
                "--network", lab.network, "--network-alias", "subject",
                "-v", f"{cert_dir.resolve()}:/tls:ro",
@@ -447,15 +474,26 @@ def parse_go_group(log: str) -> str:
 
 
 def convert_go_key(source: Path, dest: Path) -> Path:
+    digest = sha256_file(source)[:16]
+    cache_dir = CACHE_DIR / "go-keys"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cached = cache_dir / f"{digest}-{source.name}"
+    if not cached.is_file():
+        tmp = Path(tempfile.mkdtemp(prefix="pq-go-key-"))
+        try:
+            src_dir = source.parent
+            run([
+                "docker", "run", "--rm", "--entrypoint", "sh",
+                "-v", f"{src_dir.resolve()}:/in:ro",
+                "-v", f"{tmp.resolve()}:/out",
+                OPENSSL_IMAGE, "-c",
+                f"openssl pkey -in /in/{source.name} -provparam ml-dsa.output_formats=seed-only -out /out/{source.name}",
+            ])
+            shutil.copy2(tmp / source.name, cached)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    src_dir = source.parent
-    run([
-        "docker", "run", "--rm", "--entrypoint", "sh",
-        "-v", f"{src_dir.resolve()}:/in:ro",
-        "-v", f"{dest.parent.resolve()}:/out",
-        OPENSSL_IMAGE, "-c",
-        f"openssl pkey -in /in/{source.name} -provparam ml-dsa.output_formats=seed-only -out /out/{dest.name}",
-    ])
+    shutil.copy2(cached, dest)
     return dest
 
 
@@ -497,6 +535,7 @@ def run_handshake(
     client_cert: Path | None = None,
     client_key: Path | None = None,
     groups: str = "",
+    sigalgs: str = "",
 ) -> dict[str, Any]:
     slug = f"{check_id}-{peer}"
     check_dir = lab.out_dir / check_id
@@ -512,8 +551,9 @@ def run_handshake(
             if peer == "openssl":
                 server_command = start_openssl_server(
                     lab, name, cert_dir, www,
-                    groups=groups if check_id in ("K2", "K3") else (groups or ""),
+                    groups=groups,
                     mtls=check_id == "A5",
+                    sigalgs=sigalgs,
                 )
             else:
                 server_command = start_go_server(
@@ -654,7 +694,7 @@ def measure_row(product: dict[str, Any], case: dict[str, Any], result: dict[str,
     if inspect.returncode != 0:
         run(["docker", "pull", image], timeout=600)
     controls_dir = out_dir / "controls"
-    controls = v2.run_controls(controls_dir)
+    controls = _cached_controls(out_dir)
     if not controls.get("passed"):
         raise SystemExit(f"B7 controls failed: {controls}")
     lab = DockerLab(out_dir)
@@ -745,10 +785,30 @@ def measure_row(product: dict[str, Any], case: dict[str, Any], result: dict[str,
     ]
     stable = len({json.dumps(item["cases"], sort_keys=True) for item in repetitions}) == 1
 
+    pq_only_offer: bool | None = None
+    for peer_row in k2_peers:
+        if peer_row.get("peer") != "openssl":
+            continue
+        for run_item in peer_row.get("runs") or []:
+            trace = run_item.get("handshake_capture") or {}
+            hellos = trace.get("client_hellos") or []
+            if hellos:
+                groups = [str(g) for g in (hellos[0].get("supported_groups") or [])]
+                if groups:
+                    pq_only_offer = all(
+                        any(token in g.upper() for token in ("MLKEM", "ML-KEM", "KYBER"))
+                        for g in groups
+                    )
+                break
+        if pq_only_offer is not None:
+            break
+    if pq_only_offer is not None:
+        k2["pq_only_offer"] = pq_only_offer
     stored: dict[str, Any] = {
         "profile_checks_version": "v2",
         "case_key": str(result.get("key")),
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "pq_only_offer": pq_only_offer,
         "pq_only_handshake": k2,
         "retry_handshake": k3,
         "mtls_handshake": a5,
