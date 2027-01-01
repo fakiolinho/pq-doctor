@@ -1,0 +1,59 @@
+{
+  "key": "node/23/client/default/alpine",
+  "worker": 3,
+  "started_at": "2027-01-01T13:33:39Z",
+  "reused": [],
+  "ran": [
+    "K2",
+    "K3",
+    "A5",
+    "A6",
+    "A3",
+    "C4",
+    "C6"
+  ],
+  "timing": {
+    "categories": {
+      "client_container_start": 15.708,
+      "client_start": 1.4587,
+      "handshake": 24.4582,
+      "server_logs": 0.3873,
+      "tcp_connect": 0.655,
+      "tls_handshake": 1.6074,
+      "wait": 0.7836
+    },
+    "by_check": {
+      "A5": {
+        "categories": {
+          "handshake": 3.1544,
+          "server_logs": 0.0848,
+          "wait": 0.3149
+        },
+        "total": 3.554
+      },
+      "K2": {
+        "categories": {
+          "handshake": 20.8602,
+          "server_logs": 0.3015,
+          "wait": 0.4137
+        },
+        "total": 21.5754
+      },
+      "K3-preflight": {
+        "categories": {
+          "handshake": 0.4437,
+          "server_logs": 0.001,
+          "wait": 0.055
+        },
+        "total": 0.4997
+      }
+    },
+    "event_count": 62
+  },
+  "wall_seconds": 46.36,
+  "ok": false,
+  "retry_checks": [],
+  "start_limit_used": 0.2,
+  "error": "Command '['docker', 'exec', '-i', 'pq-worker3-proxy-1', 'sh', '-c', 'cat > /tmp/pq-proxy/current.json.tmp && mv /tmp/pq-proxy/current.json.tmp /tmp/pq-proxy/current.json']' returned non-zero exit status 1.",
+  "trace_tail": ""
+}
