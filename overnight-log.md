@@ -56,3 +56,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T03:34:40Z **Q2** started: 20 products, 126 client-tls rows, workers=6.
 - 2027-01-01T03:34:40Z **Q2** product `aws-lc`: 1/1 rows measured (1/126 rows in queue).
 - 2027-01-01T03:34:44Z **Q2** product `boringssl`: 1/1 rows measured (2/126 rows in queue).
+- 2027-01-01T03:34:47Z **Q2** product `bun`: 3/3 rows measured (5/126 rows in queue).
