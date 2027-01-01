@@ -1,0 +1,3295 @@
+{
+  "profile_checks_version": "v2",
+  "case_key": "python/3.8/client/default/alpine",
+  "measured_at": "2027-01-01T04:19:59Z",
+  "pq_only_offer": false,
+  "pq_only_handshake": {
+    "result": "fail",
+    "peers": [
+      {
+        "stack": "OpenSSL 3.5.10",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.server.log"
+        ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.server.log"
+        ]
+      }
+    ],
+    "repeats": 3,
+    "controls_passed": true,
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.server.log"
+    ],
+    "runs": {
+      "openssl": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [],
+            "hello_retry_request": false,
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [],
+            "hello_retry_request": false,
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [],
+            "hello_retry_request": false,
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        }
+      ]
+    },
+    "pq_only_offer": false
+  },
+  "retry_handshake": {
+    "result": "fail",
+    "peers": [
+      {
+        "stack": "OpenSSL 3.5.10",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.server.log"
+        ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.server.log"
+        ]
+      }
+    ],
+    "repeats": 3,
+    "controls_passed": true,
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.server.log"
+    ],
+    "runs": {
+      "openssl": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [],
+            "hello_retry_request": false,
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "retry_evidence": {
+            "supported_groups": [
+              "X25519",
+              "SecP256r1",
+              "X448",
+              "SecP521r1",
+              "SecP384r1",
+              "0x0100",
+              "0x0101",
+              "0x0102",
+              "0x0103",
+              "0x0104"
+            ],
+            "key_share_groups": [
+              "X25519"
+            ],
+            "hello_retry_request": false,
+            "selected_group": ""
+          }
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [],
+            "hello_retry_request": false,
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "retry_evidence": {
+            "supported_groups": [
+              "X25519",
+              "SecP256r1",
+              "X448",
+              "SecP521r1",
+              "SecP384r1",
+              "0x0100",
+              "0x0101",
+              "0x0102",
+              "0x0103",
+              "0x0104"
+            ],
+            "key_share_groups": [
+              "X25519"
+            ],
+            "hello_retry_request": false,
+            "selected_group": ""
+          }
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [],
+            "hello_retry_request": false,
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "retry_evidence": {
+            "supported_groups": [
+              "X25519",
+              "SecP256r1",
+              "X448",
+              "SecP521r1",
+              "SecP384r1",
+              "0x0100",
+              "0x0101",
+              "0x0102",
+              "0x0103",
+              "0x0104"
+            ],
+            "key_share_groups": [
+              "X25519"
+            ],
+            "hello_retry_request": false,
+            "selected_group": ""
+          }
+        }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+        }
+      ]
+    },
+    "retry_evidence": {
+      "openssl": {
+        "supported_groups": [
+          "X25519",
+          "SecP256r1",
+          "X448",
+          "SecP521r1",
+          "SecP384r1",
+          "0x0100",
+          "0x0101",
+          "0x0102",
+          "0x0103",
+          "0x0104"
+        ],
+        "key_share_groups": [
+          "X25519"
+        ],
+        "hello_retry_request": false,
+        "selected_group": ""
+      },
+      "go": {
+        "final_groups": [
+          "",
+          "",
+          ""
+        ],
+        "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
+      }
+    }
+  },
+  "mtls_handshake": {
+    "result": "fail",
+    "peers": [
+      {
+        "stack": "OpenSSL 3.5.10",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.server.log"
+        ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.server.log",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.server.log"
+        ]
+      }
+    ],
+    "repeats": 3,
+    "controls_passed": true,
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.server.log",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.server.log"
+    ],
+    "runs": {
+      "openssl": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.server.log"
+          },
+          "group": "X25519",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.server.log"
+          },
+          "group": "X25519",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.server.log"
+          },
+          "group": "X25519",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02c",
+                  "0xc030",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc02b",
+                  "0xc02f",
+                  "0x009e",
+                  "0xc024",
+                  "0xc028",
+                  "0x006b",
+                  "0xc023",
+                  "0xc027",
+                  "0x0067",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x009d",
+                  "0x009c",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP521r1",
+                  "SecP384r1",
+                  "0x0100",
+                  "0x0101",
+                  "0x0102",
+                  "0x0103",
+                  "0x0104"
+                ],
+                "key_share_groups": [
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+          "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        }
+      ]
+    },
+    "certificate": {
+      "param_set": "ML-DSA-65 client certificate",
+      "leaf_path": "index/harness/tls/mtls/client.crt",
+      "ca_path": "index/harness/tls/mtls/ca.crt",
+      "leaf_sha256": "58d2d82a74690f0812841fe87fabd10ebab190b175db26a585ea165df42209d0",
+      "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
+      "leaf_pem_sha256": "0970ff2d6c50b34a47aa4007c2c55911509d529016e51e331f8dfe137c6f3dc5",
+      "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
+      "chain_pem_sha256": "595c6bcfe87c5e6295caab4c7f1941511201457d30a92d971d6542532feb4138",
+      "server_certificate": {
+        "param_set": "RSA server certificate",
+        "leaf_path": "index/harness/tls/mtls/server.crt",
+        "ca_path": "index/harness/tls/mtls/ca.crt",
+        "leaf_sha256": "d9e0b853248f5572901111796bfeb2e29514f98772306e46f5bef1bc8b267a2f",
+        "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
+        "leaf_pem_sha256": "70d3739c1072c95ce47429c47aebc465a66c181cc20a4b4e3d29d0b1d64036cd",
+        "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
+        "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
+      }
+    }
+  },
+  "signature_cases": {
+    "all_mldsa_44": {
+      "result": "fail",
+      "peers": [
+        {
+          "stack": "OpenSSL 3.5.10",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.server.log"
+          ]
+        },
+        {
+          "stack": "Go 1.27.5 crypto/tls",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.server.log"
+          ]
+        }
+      ],
+      "repeats": 3,
+      "controls_passed": true,
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.server.log"
+      ],
+      "runs": {
+        "openssl": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          }
+        ],
+        "go": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          }
+        ]
+      },
+      "certificate": {
+        "param_set": "ML-DSA-44",
+        "leaf_path": "index/harness/tls/mldsa44/leaf.crt",
+        "ca_path": "index/harness/tls/mldsa44/ca.crt",
+        "leaf_sha256": "d0433744595b0e4d3e80e4807f87f8cfa2433c4128621aed556c5a74f9ecc21f",
+        "ca_sha256": "aaeab858f4ab9b2102fdfd27341671c1f15993e078469c36f62923eadeefb57f",
+        "leaf_pem_sha256": "e57e21d25212f60821ce15c09070c6857f1fb56e51d42afa62bd77157d0cea71",
+        "ca_pem_sha256": "63448f3a3c7b586677acb5168731875c5d219c4def111e278cb83ff43c93933a",
+        "chain_pem_sha256": "c3e679253c51471d07417dcb7b8a1ffb9897f3d669ef1d18510cf9c33e544033"
+      }
+    },
+    "all_mldsa_65": {
+      "result": "fail",
+      "peers": [
+        {
+          "stack": "OpenSSL 3.5.10",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.server.log"
+          ]
+        },
+        {
+          "stack": "Go 1.27.5 crypto/tls",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.server.log"
+          ]
+        }
+      ],
+      "repeats": 3,
+      "controls_passed": true,
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.server.log"
+      ],
+      "runs": {
+        "openssl": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          }
+        ],
+        "go": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          }
+        ]
+      },
+      "certificate": {
+        "param_set": "ML-DSA-65",
+        "leaf_path": "index/harness/tls/mldsa/leaf.crt",
+        "ca_path": "index/harness/tls/mldsa/ca.crt",
+        "leaf_sha256": "d169b6c06c713aa9942422fa5bb1c16684a5c96661d7c2c017552030d9351ae8",
+        "ca_sha256": "9d203190f7844c889b31dccec8d69174ba218a3ed6cc6102b50af807e3052f3b",
+        "leaf_pem_sha256": "ec5265829d2fc7e27a773ba0f52bc6c047caf53dd1d2e77f274261994d84ef76",
+        "ca_pem_sha256": "167a6937b42c209caddcf1011783f86cea1ef92cea44ce24f6f12df6ef2960d9",
+        "chain_pem_sha256": "66c7103d29af412a00a06eb5216271ab96d03e0fa980e2caf7f079c971131769"
+      }
+    },
+    "all_mldsa_87": {
+      "result": "fail",
+      "peers": [
+        {
+          "stack": "OpenSSL 3.5.10",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.server.log"
+          ]
+        },
+        {
+          "stack": "Go 1.27.5 crypto/tls",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
+          ]
+        }
+      ],
+      "repeats": 3,
+      "controls_passed": true,
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
+      ],
+      "runs": {
+        "openssl": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [],
+              "hello_retry_request": false,
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          }
+        ],
+        "go": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace"
+          }
+        ]
+      },
+      "certificate": {
+        "param_set": "ML-DSA-87",
+        "leaf_path": "index/harness/tls/mldsa87/leaf.crt",
+        "ca_path": "index/harness/tls/mldsa87/ca.crt",
+        "leaf_sha256": "3fdcd607e8d1c299204319437f1fceebb9e4481951a607573123e041c47ddb7b",
+        "ca_sha256": "85234b16e8b02c8566841f85eb1ed3cae7d2e951ee438da4572513546df34744",
+        "leaf_pem_sha256": "76e61b8ac8aac839e94a8c5f16180d93fa50bebb5569b71542880ef505d4a46f",
+        "ca_pem_sha256": "276abdc5e0a26ee21d815cdc3f86731a66a11d05fe9505d5743307f56f63f9fc",
+        "chain_pem_sha256": "aa05b4a75c2cbbc8377c7851c8eb91de107477fed37d8a1b7816dda1cf8a74a0"
+      }
+    },
+    "mtls_peer_mldsa": {
+      "result": "fail",
+      "peers": [
+        {
+          "stack": "OpenSSL 3.5.10",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.server.log"
+          ]
+        },
+        {
+          "stack": "Go 1.27.5 crypto/tls",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.server.log"
+          ]
+        }
+      ],
+      "repeats": 3,
+      "controls_passed": true,
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.server.log"
+      ],
+      "runs": {
+        "openssl": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.server.log"
+            },
+            "group": "X25519",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.server.log"
+            },
+            "group": "X25519",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.server.log"
+            },
+            "group": "X25519",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02c",
+                    "0xc030",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc02b",
+                    "0xc02f",
+                    "0x009e",
+                    "0xc024",
+                    "0xc028",
+                    "0x006b",
+                    "0xc023",
+                    "0xc027",
+                    "0x0067",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x009d",
+                    "0x009c",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f",
+                    "0x00ff"
+                  ],
+                  "supported_groups": [
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP521r1",
+                    "SecP384r1",
+                    "0x0100",
+                    "0x0101",
+                    "0x0102",
+                    "0x0103",
+                    "0x0104"
+                  ],
+                  "key_share_groups": [
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          }
+        ],
+        "go": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+            "client_command": "python3 /harness/clients/python/request.py https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          }
+        ]
+      },
+      "certificate": {
+        "param_set": "ML-DSA-65 client certificate",
+        "leaf_path": "index/harness/tls/mtls/client.crt",
+        "ca_path": "index/harness/tls/mtls/ca.crt",
+        "leaf_sha256": "58d2d82a74690f0812841fe87fabd10ebab190b175db26a585ea165df42209d0",
+        "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
+        "leaf_pem_sha256": "0970ff2d6c50b34a47aa4007c2c55911509d529016e51e331f8dfe137c6f3dc5",
+        "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
+        "chain_pem_sha256": "595c6bcfe87c5e6295caab4c7f1941511201457d30a92d971d6542532feb4138",
+        "server_certificate": {
+          "param_set": "RSA server certificate",
+          "leaf_path": "index/harness/tls/mtls/server.crt",
+          "ca_path": "index/harness/tls/mtls/ca.crt",
+          "leaf_sha256": "d9e0b853248f5572901111796bfeb2e29514f98772306e46f5bef1bc8b267a2f",
+          "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
+          "leaf_pem_sha256": "70d3739c1072c95ce47429c47aebc465a66c181cc20a4b4e3d29d0b1d64036cd",
+          "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
+          "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
+        }
+      }
+    }
+  },
+  "controls": {
+    "positive_pq": {
+      "passed": true,
+      "evidence": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/controls/controls.json"
+    },
+    "negative_classical": {
+      "passed": true,
+      "evidence": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/controls/controls.json"
+    },
+    "mldsa": {
+      "passed": true,
+      "evidence": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/controls/controls.json"
+    },
+    "passed": true
+  },
+  "reference_peers": {
+    "primary": {
+      "stack": "OpenSSL 3.5.10",
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.server.log"
+      ]
+    },
+    "secondary": {
+      "stack": "Go 1.27.5 crypto/tls",
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.server.log"
+      ]
+    }
+  },
+  "repetitions": [
+    {
+      "attempt": 1,
+      "verdict": "fail",
+      "cases": {
+        "K2:openssl": false,
+        "K2:go": false,
+        "K3:openssl": false,
+        "K3:go": false,
+        "A5:openssl": false,
+        "A5:go": false,
+        "A6-all_mldsa_44:openssl": false,
+        "A6-all_mldsa_44:go": false,
+        "A6-all_mldsa_65:openssl": false,
+        "A6-all_mldsa_65:go": false,
+        "A6-all_mldsa_87:openssl": false,
+        "A6-all_mldsa_87:go": false
+      }
+    },
+    {
+      "attempt": 2,
+      "verdict": "fail",
+      "cases": {
+        "K2:openssl": false,
+        "K2:go": false,
+        "K3:openssl": false,
+        "K3:go": false,
+        "A5:openssl": false,
+        "A5:go": false,
+        "A6-all_mldsa_44:openssl": false,
+        "A6-all_mldsa_44:go": false,
+        "A6-all_mldsa_65:openssl": false,
+        "A6-all_mldsa_65:go": false,
+        "A6-all_mldsa_87:openssl": false,
+        "A6-all_mldsa_87:go": false
+      }
+    },
+    {
+      "attempt": 3,
+      "verdict": "fail",
+      "cases": {
+        "K2:openssl": false,
+        "K2:go": false,
+        "K3:openssl": false,
+        "K3:go": false,
+        "A5:openssl": false,
+        "A5:go": false,
+        "A6-all_mldsa_44:openssl": false,
+        "A6-all_mldsa_44:go": false,
+        "A6-all_mldsa_65:openssl": false,
+        "A6-all_mldsa_65:go": false,
+        "A6-all_mldsa_87:openssl": false,
+        "A6-all_mldsa_87:go": false
+      }
+    }
+  ],
+  "repetitions_stable": true,
+  "evidence_files": [
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.server.log",
+      "sha256": "f30d6f1dee1679ea068dbe428558bb64446268aee77ada7d323fc7883bd65a77",
+      "bytes": 123
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stderr.txt",
+      "sha256": "94e60fb194fab80e73dd35056d90534e49afa937210982b7d74cf999172deab2",
+      "bytes": 1648
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.server.log",
+      "sha256": "6d681a25f2c1ccd2336c8deec078e5a28789feabcc289a63b3d2f53ed2374b3c",
+      "bytes": 123
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stderr.txt",
+      "sha256": "94e60fb194fab80e73dd35056d90534e49afa937210982b7d74cf999172deab2",
+      "bytes": 1648
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.server.log",
+      "sha256": "32659f9edafc801ee1a0a24b7a7819de88afc076a8faf9dfd8067cbf8dc93e3f",
+      "bytes": 123
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stderr.txt",
+      "sha256": "94e60fb194fab80e73dd35056d90534e49afa937210982b7d74cf999172deab2",
+      "bytes": 1648
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.server.log",
+      "sha256": "5ce0be128b2f1ab41f9d7e19bc2e00b92ef10b586ed82cd4e37f2eb5d0212dd1",
+      "bytes": 10722
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stderr.txt",
+      "sha256": "94e60fb194fab80e73dd35056d90534e49afa937210982b7d74cf999172deab2",
+      "bytes": 1648
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.server.log",
+      "sha256": "79dd6a8d902f41748e1be384edb7ea544b4cd70893036cdbeb62baceb6f1039d",
+      "bytes": 10722
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stderr.txt",
+      "sha256": "94e60fb194fab80e73dd35056d90534e49afa937210982b7d74cf999172deab2",
+      "bytes": 1648
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.server.log",
+      "sha256": "a4b67966f3a90d85a472e06738e21ed641b0a43bd0f814ebbdcfbc218f87df9f",
+      "bytes": 10722
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stderr.txt",
+      "sha256": "94e60fb194fab80e73dd35056d90534e49afa937210982b7d74cf999172deab2",
+      "bytes": 1648
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A5/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.server.log",
+      "sha256": "e7b02509c53c4cc228bc6ac8c067d94da7d7c7dbb65cfd85727269387351451b",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.server.log",
+      "sha256": "bd7e24662a730ee56ca9fe7766a90bc3ef25d4b511b4f22030ffe2f1e9466a57",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.server.log",
+      "sha256": "e971bc0f4f10f24f554c53ac04652ac4dc6d2cb4ac28f5673e93aeee33745c51",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
+      "sha256": "6653528e48b90ec21e95cdbb7a791b440bc014ff422ef7302e832a897a8c5e83",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.server.log",
+      "sha256": "1029d833133df2953888b2988b5a9ba977b8674c8d62e685ef36067b31edf907",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.server.log",
+      "sha256": "bba5242aeb3460fef17b17d4fb2f4830247add26312340b7d3a1dedb9422bfbb",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_44/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.server.log",
+      "sha256": "f16976128a81f252f56a407481529ca4bfda16a6f7d058f6c5474acbcfa58ea1",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.server.log",
+      "sha256": "d54e74e015718a6b612b1ce3bbf3556a5d0fbafbd0a67b0c9ac2e9c1e21d73d3",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.server.log",
+      "sha256": "a6371ee3fb7f149ec87b1516718cc8a607766d0369372dd9c3d81ce7b5d803cc",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.server.log",
+      "sha256": "a237f7724346a8e106ffb52cee4d2e169c1b549eb0087f87a06821df70764f6c",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.server.log",
+      "sha256": "461ef64ba4f6b917070119d0218953f1f6f7fb11861f113da58487b5dbb2fff6",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.server.log",
+      "sha256": "0c12bf76496fd2f99420a44bdf2bf0c305f5d4cb5ad9e36aeb50f9a092875e05",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_65/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.server.log",
+      "sha256": "4a14921162daa9b6c1715be072f9d323cc94509c6257a89ca688966f7a12d306",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.server.log",
+      "sha256": "153c5dd55bac4009570bb6b21668f5d346c7a3cee9eedf184fab0fe55984ac68",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.server.log",
+      "sha256": "7f6a4033388fae8693cb863047424470b6ef5e50010a241d5226bb748b54fcf3",
+      "bytes": 154
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.server.log",
+      "sha256": "6ca68052aa53d1ea5666746d03cd964e003ba9088bf122c11f644307f9ec55a5",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.server.log",
+      "sha256": "c46ad28c5d321408a3cde28cb2e2b6d9a2e2ee74e5c323989a765937c647d7e0",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.server.log",
+      "sha256": "475e8bdf626ff4a80ee58560abee35d297775eb936c50633e127467012120a51",
+      "bytes": 2055
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/A6-all_mldsa_87/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.server.log",
+      "sha256": "139f3c83e04c59c62db21654cd316a7bd32dce1c704b902a570d580126a9a4c7",
+      "bytes": 140
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.server.log",
+      "sha256": "65ddbbbba9a795fe91d55e671be80b3cbdf3ff9a5978e18f80f90242e144def8",
+      "bytes": 140
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.server.log",
+      "sha256": "5e1fe607f086eb211ec58e29e7faa3833ac5eb3657c0fde0a6b244646b19b927",
+      "bytes": 140
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.server.log",
+      "sha256": "ae0c057d2be724d9b142c9f2b3a72908c414ae6297e62fd83f0de29bac86ef83",
+      "bytes": 2054
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.server.log",
+      "sha256": "ab39c38b0dfd047887a82956ee3981133c212bbd77e41cfa10a035c24684597e",
+      "bytes": 2054
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.server.log",
+      "sha256": "fbb29fe23203ee82c50d5b7b06d2bfd6b3fbe444b15868a0685ceb72c9b71f63",
+      "bytes": 2054
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K2/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.server.log",
+      "sha256": "649847339ec84622147257576783fbd29b9bb0ac0b9922d33ded8a2114dbdaa6",
+      "bytes": 140
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.server.log",
+      "sha256": "2461381ecfebac350c5d1b6c8f322865c6cd9c3ee944c684334800bbcab2ef94",
+      "bytes": 140
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.server.log",
+      "sha256": "554d14815c7f39b25dbac3445609d7d3099516cbcd4630b4410401c98b666e3c",
+      "bytes": 140
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.server.log",
+      "sha256": "134ba22a60d65060c956b05e74b9b8c7f5b6f22563183c4a9dc16f9dc01ea27f",
+      "bytes": 2054
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.server.log",
+      "sha256": "a6fe3fcf32d6020b58a5889784d16d93cd4f9f39ec2c8f857aa094ae96715648",
+      "bytes": 2054
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.server.log",
+      "sha256": "2ab1fbfe494b9ddb25a62229dd1463f1be3e607f3375a0eb120a7cb2520f3c49",
+      "bytes": 2054
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.stderr.txt",
+      "sha256": "4770aefe84ed6452f1409dbeb5b601429b8fa8a67a1ca5865f19ede776dee6d6",
+      "bytes": 2369
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/K3/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/python-3.8-client-default-alpine/controls/controls.json",
+      "sha256": "e1f1a3ab677723b8a09c2b5c3bfd785d851c1137931c863ee5f04e018b1314f9",
+      "bytes": 1034
+    }
+  ]
+}
