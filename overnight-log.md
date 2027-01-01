@@ -108,3 +108,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:29:08Z **Q4** product `go`: 10/10 rows measured (50/134 rows in queue).
 - 2027-01-01T05:30:14Z **Q4** product `java`: 5/5 rows measured (55/134 rows in queue).
 - 2027-01-01T05:30:52Z **Q4** product `libressl`: 1/1 rows measured (56/134 rows in queue).
+- 2027-01-01T05:32:26Z **Q4** product `node`: 12/12 rows measured (68/134 rows in queue).
