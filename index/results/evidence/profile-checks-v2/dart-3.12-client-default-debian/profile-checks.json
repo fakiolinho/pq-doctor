@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "dart/3.12/client/default/debian",
-  "measured_at": "2027-01-01T06:58:44Z",
+  "measured_at": "2027-01-01T09:31:52Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "fail",
@@ -120,7 +120,8 @@
             "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 2,
@@ -181,7 +182,8 @@
             "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 3,
@@ -242,7 +244,8 @@
             "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         }
       ],
       "go": [
@@ -260,7 +263,8 @@
           "group": "",
           "response_ok": false,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 2,
@@ -276,7 +280,8 @@
           "group": "",
           "response_ok": false,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         },
         {
           "attempt": 3,
@@ -292,12 +297,13 @@
           "group": "",
           "response_ok": false,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "captured_tls_failure"
         }
       ]
     },
-    "pq_only_offer": false,
-    "evidence_commit": "11b713cb"
+    "evidence_commit": "023afc58",
+    "pq_only_offer": false
   },
   "retry_handshake": {
     "result": "not_tested",
@@ -327,14 +333,14 @@
       "hello_retry_request": false,
       "expected_group": ""
     },
-    "evidence_commit": "11b713cb"
+    "evidence_commit": "023afc58"
   },
   "mtls_handshake": {
-    "result": "fail",
+    "result": "not_tested",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run1.stderr.txt",
@@ -349,7 +355,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run1.stderr.txt",
@@ -390,8 +396,8 @@
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -410,13 +416,15 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -435,13 +443,15 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -460,15 +470,17 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run1.stdout.txt",
@@ -479,13 +491,15 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run2.stdout.txt",
@@ -496,13 +510,15 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run3.stdout.txt",
@@ -513,10 +529,13 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
         }
       ]
     },
+    "reason": "harness cannot present a client certificate for this client",
     "certificate": {
       "param_set": "ML-DSA-65 client certificate",
       "leaf_path": "index/harness/tls/mtls/client.crt",
@@ -537,7 +556,7 @@
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
     },
-    "evidence_commit": "11b713cb"
+    "evidence_commit": "023afc58"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1417,11 +1436,11 @@
       }
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
+      "result": "not_tested",
       "peers": [
         {
           "stack": "OpenSSL 3.5.10",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run1.stderr.txt",
@@ -1436,7 +1455,7 @@
         },
         {
           "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run1.stderr.txt",
@@ -1477,8 +1496,8 @@
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -1497,13 +1516,15 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -1522,13 +1543,15 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -1547,15 +1570,17 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
           }
         ],
         "go": [
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run1.stdout.txt",
@@ -1566,13 +1591,15 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run2.stdout.txt",
@@ -1583,13 +1610,15 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run3.stdout.txt",
@@ -1600,7 +1629,9 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "TlsException: Failure in useCertificateChainBytes (OS Error:"
           }
         ]
       },
@@ -1623,7 +1654,8 @@
           "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
           "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
         }
-      }
+      },
+      "reason": "harness cannot present a client certificate for this client"
     }
   },
   "controls": {
@@ -2089,7 +2121,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run1.server.log",
-      "sha256": "13067484c42e84de4451bab095a51a00ff6c97a4093224fa2c5fc5fd98258f84",
+      "sha256": "dd90a4c308465d5996ca0cc8caf6a05339a8a36f4db48914f49ea8a415c2945f",
       "bytes": 138
     },
     {
@@ -2104,7 +2136,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run2.server.log",
-      "sha256": "a5894f030cceb33d76ae0606513997199e7803646fbc014a268b9e2bf76d7707",
+      "sha256": "3065031d5e2341b91dced6d2ae61719649a296d2d0e22ee823cca8c0a9e7bc52",
       "bytes": 138
     },
     {
@@ -2119,7 +2151,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run3.server.log",
-      "sha256": "bc6c77fac9671db67d59794a00ced2d0cfd24859ef2de7dd8ea4c922e4bc6d3e",
+      "sha256": "b153cf1cb0d036f1058fed3e7c3e7064cd39b4a766dc4ef26d66bf48d201347e",
       "bytes": 138
     },
     {
@@ -2134,13 +2166,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run1.server.log",
-      "sha256": "7e82486cc7b1faba9ad6efcbc56cee5dcafe8c1d9d825e7c6252335f0cff8ec3",
+      "sha256": "9d834038ac23073644d4eae8d5d2c2a775847fe8b709bb91a4a109f4071f3541",
       "bytes": 1167
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run1.stderr.txt",
-      "sha256": "ae612bbd483b91da5e040598ef87d4f4310736e1f657d7d8f8b8dd00e2bead11",
-      "bytes": 529
+      "sha256": "ece4244bddcaf5f9da048f8d4d6c99a18d92573a63acb77838831a2d65017274",
+      "bytes": 836
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run1.stdout.txt",
@@ -2149,7 +2181,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run2.server.log",
-      "sha256": "b4fcecb3203c3e36e0ed34dcb2b3d6acdfe504eeb4f61a47049960e173793cdd",
+      "sha256": "393176e04ab8e068e6a853f1aca74324662637f1b776a2fcb3e0da309b161188",
       "bytes": 1167
     },
     {
@@ -2164,7 +2196,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run3.server.log",
-      "sha256": "aaa795d9f58eecc5108c4d77f5954c6d7e98cacb909e6682d5917a2a00da260f",
+      "sha256": "9eecc7464a4125874fd014e5aa725628268c645fe595227766910307460f1ba5",
       "bytes": 1167
     },
     {
@@ -2269,8 +2301,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K3-preflight/openssl-run1.server.log",
-      "sha256": "d07b7c0a3794e7a375191375b1776a1e551a39885b13efa49b9f6fbe7ac588e7",
-      "bytes": 7084
+      "sha256": "30c60be637ddacf82b4ca6dcafc980ee5b3da1de70e46ebb00ca19f908f3ad68",
+      "bytes": 7090
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
@@ -2284,8 +2316,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/controls/controls.json",
-      "sha256": "e1f1a3ab677723b8a09c2b5c3bfd785d851c1137931c863ee5f04e018b1314f9",
-      "bytes": 1034
+      "sha256": "e570378fca8be3d9586d0b8a5c8a59d7e334160bd940b62e34d7228f1bbc97f1",
+      "bytes": 1355
     }
   ]
 }

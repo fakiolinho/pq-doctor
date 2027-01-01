@@ -318,7 +318,7 @@
       "chain_pem_sha256": "92ecb831a6fbeb5716115640ecec1054c335499f97d26364609d5975e0ef0cd1"
     }
   },
-  "measured_at": "2027-01-01T07:02:37Z",
+  "measured_at": "2027-01-01T09:34:20Z",
   "profile_checks_version": "1.1",
   "case_key": "dart/3.13/client/default/debian",
   "c4_classical_fallback": {
@@ -384,7 +384,7 @@
           "attempt": 1,
           "passed": false,
           "outcome": "could_not_test",
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c4/C4/openssl-run1.stdout.txt",
@@ -451,7 +451,7 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519:secp256r1:secp384r1",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "failure_classification": "timeout",
+          "failure_classification": "trust_error",
           "selected_group": "X25519",
           "supported_groups": [
             "X25519MLKEM768",
@@ -464,7 +464,7 @@
           "attempt": 2,
           "passed": false,
           "outcome": "could_not_test",
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c4/C4/openssl-run2.stdout.txt",
@@ -531,7 +531,7 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519:secp256r1:secp384r1",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "failure_classification": "timeout",
+          "failure_classification": "trust_error",
           "selected_group": "X25519",
           "supported_groups": [
             "X25519MLKEM768",
@@ -544,7 +544,7 @@
           "attempt": 3,
           "passed": false,
           "outcome": "could_not_test",
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c4/C4/openssl-run3.stdout.txt",
@@ -611,7 +611,7 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519:secp256r1:secp384r1",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "failure_classification": "timeout",
+          "failure_classification": "trust_error",
           "selected_group": "X25519",
           "supported_groups": [
             "X25519MLKEM768",
@@ -625,7 +625,7 @@
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "pass",
+          "outcome": "fail",
           "reason": "",
           "client_exit_code": 0,
           "probe_output": {
@@ -643,7 +643,7 @@
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "pass",
+          "outcome": "fail",
           "reason": "",
           "client_exit_code": 0,
           "probe_output": {
@@ -661,7 +661,7 @@
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "pass",
+          "outcome": "fail",
           "reason": "",
           "client_exit_code": 0,
           "probe_output": {
@@ -678,7 +678,7 @@
         }
       ]
     },
-    "reason": "reference handshake timed out after 40s",
+    "reason": "certificate could not be verified: reference handshake timed out after 40s",
     "selected_group": "X25519",
     "selected_groups": [
       "X25519",
@@ -716,7 +716,7 @@
       ]
     },
     "preference_only": true,
-    "evidence_commit": "11b713cb"
+    "evidence_commit": "023afc58"
   },
   "c6_interim_path": {
     "result": "could_not_test",
@@ -781,7 +781,7 @@
           "attempt": 1,
           "passed": false,
           "outcome": "could_not_test",
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c6/C6/openssl-run1.stdout.txt",
@@ -848,7 +848,7 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "failure_classification": "timeout",
+          "failure_classification": "trust_error",
           "selected_group": "X25519MLKEM768",
           "supported_groups": [
             "X25519MLKEM768",
@@ -862,7 +862,7 @@
           "attempt": 2,
           "passed": false,
           "outcome": "could_not_test",
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c6/C6/openssl-run2.stdout.txt",
@@ -929,7 +929,7 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "failure_classification": "timeout",
+          "failure_classification": "trust_error",
           "selected_group": "X25519MLKEM768",
           "supported_groups": [
             "X25519MLKEM768",
@@ -943,7 +943,7 @@
           "attempt": 3,
           "passed": false,
           "outcome": "could_not_test",
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c6/C6/openssl-run3.stdout.txt",
@@ -1010,7 +1010,7 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "failure_classification": "timeout",
+          "failure_classification": "trust_error",
           "selected_group": "X25519MLKEM768",
           "supported_groups": [
             "X25519MLKEM768",
@@ -1081,7 +1081,7 @@
         }
       ]
     },
-    "reason": "reference handshake timed out after 40s",
+    "reason": "certificate could not be verified: reference handshake timed out after 40s",
     "selected_group": "X25519MLKEM768",
     "selected_groups": [
       "X25519MLKEM768",
@@ -1128,6 +1128,6 @@
         ]
       }
     },
-    "evidence_commit": "11b713cb"
+    "evidence_commit": "023afc58"
   }
 }

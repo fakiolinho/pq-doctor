@@ -137,6 +137,7 @@
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
               "evidence": [
@@ -150,7 +151,7 @@
                 "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -165,12 +166,13 @@
                 "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/A5/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "harness cannot present a client certificate for this client",
           "repeats": 3,
-          "result": "fail"
+          "result": "not_tested"
         },
         "A6": {
           "controls_passed": null,
@@ -252,6 +254,7 @@
             "index/results/evidence/profile-1.1/dart-3.12-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/dart-3.12-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "023afc58",
           "peer_selected_groups": {
             "go": [
               "X25519",
@@ -297,7 +300,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
@@ -361,6 +364,7 @@
             "index/results/evidence/profile-1.1/dart-3.12-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/dart-3.12-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "023afc58",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
@@ -422,7 +426,7 @@
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "repeats": 3,
           "result": "could_not_test",
           "selected_group": "SecP384r1",
@@ -475,6 +479,7 @@
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
               "evidence": [
@@ -518,6 +523,7 @@
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
             "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
               "result": "not_tested",
@@ -582,16 +588,35 @@
         },
         "R1": {
           "controls_passed": null,
-          "evidence": [],
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/openssl-run3.server.log",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.12-client-default-debian/K2/go-run3.server.log"
+          ],
           "peers": [
             {
-              "result": "not_applicable",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a capture from this run",
+          "reason": "K2 failed and peer sent TLS alert handshake_failure",
           "repeats": 1,
-          "result": "not_applicable"
+          "result": "pass"
         },
         "S1": {
           "controls_passed": null,
@@ -778,6 +803,7 @@
             "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
               "evidence": [
@@ -791,7 +817,7 @@
                 "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/A5/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/A5/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -806,12 +832,13 @@
                 "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/A5/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/A5/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "harness cannot present a client certificate for this client",
           "repeats": 3,
-          "result": "fail"
+          "result": "not_tested"
         },
         "A6": {
           "controls_passed": null,
@@ -893,6 +920,7 @@
             "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "023afc58",
           "peer_selected_groups": {
             "go": [
               "X25519",
@@ -938,7 +966,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
@@ -1003,6 +1031,7 @@
             "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/dart-3.13-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "023afc58",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
@@ -1064,7 +1093,7 @@
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "repeats": 3,
           "result": "could_not_test",
           "selected_group": "X25519MLKEM768",
@@ -1118,6 +1147,7 @@
             "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
               "evidence": [
@@ -1131,7 +1161,7 @@
                 "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K2/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K2/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -1146,70 +1176,32 @@
                 "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K2/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K2/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "pq_only_offer": false,
+          "reason": "certificate could not be verified: reference handshake timed out after 90s",
           "repeats": 3,
-          "result": "fail"
+          "result": "could_not_test"
         },
         "K3": {
           "controls_passed": true,
           "evidence": [
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run3.server.log"
+            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/openssl-run3.server.log"
-              ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/dart-3.13-client-default-debian/K3/go-run3.server.log"
-              ],
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
+          "result": "not_tested"
         },
         "K4": {
           "controls_passed": null,
@@ -1318,7 +1310,7 @@
       },
       "key": "dart/3.13/client/default/debian",
       "levels": {
-        "1": "fail",
+        "1": "incomplete",
         "2": "fail"
       },
       "profile_version": "1.1",
@@ -1461,6 +1453,7 @@
             "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
               "evidence": [
@@ -1474,7 +1467,7 @@
                 "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -1489,12 +1482,13 @@
                 "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "harness cannot present a client certificate for this client",
           "repeats": 3,
-          "result": "fail"
+          "result": "not_tested"
         },
         "A6": {
           "controls_passed": null,
@@ -1576,6 +1570,7 @@
             "index/results/evidence/profile-1.1/dart-3.14-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/dart-3.14-client-default-debian/c4/controls/controls.json"
           ],
+          "evidence_commit": "023afc58",
           "peer_selected_groups": {
             "go": [
               "X25519",
@@ -1621,7 +1616,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
@@ -1686,6 +1681,7 @@
             "index/results/evidence/profile-1.1/dart-3.14-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/dart-3.14-client-default-debian/c6/controls/controls.json"
           ],
+          "evidence_commit": "023afc58",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
@@ -1747,7 +1743,7 @@
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "reference handshake timed out after 40s",
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "repeats": 3,
           "result": "could_not_test",
           "selected_group": "X25519MLKEM768",
@@ -1801,6 +1797,7 @@
             "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.stderr.txt",
             "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
               "evidence": [
@@ -1834,7 +1831,7 @@
             }
           ],
           "pq_only_offer": false,
-          "reason": "reference handshake timed out after 90s",
+          "reason": "certificate could not be verified: reference handshake timed out after 90s",
           "repeats": 3,
           "result": "could_not_test"
         },
@@ -1845,6 +1842,7 @@
             "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
             "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
+          "evidence_commit": "023afc58",
           "peers": [
             {
               "result": "not_tested",
