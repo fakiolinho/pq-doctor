@@ -683,12 +683,12 @@ PROXY_ACCEPT_RE = re.compile(
 HEX_LINE_RE = re.compile(r"^\s+(?:[0-9a-fA-F]{2}(?:\s+|$))+$")
 
 
-def _raw_server_log(text: str, attempt_id: str) -> str:
+def _raw_server_log(text: str, attempt_id: str) -> str | None:
     match = re.search(
         rf"attempt_id={re.escape(attempt_id)} raw_server_log_begin\n(.*?)\nattempt_id={re.escape(attempt_id)} raw_server_log_end",
         text, re.S,
     )
-    return match.group(1) if match else ""
+    return match.group(1) if match else None
 
 
 def _openssl_client_hello_randoms(text: str) -> set[str]:
@@ -807,7 +807,7 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
                                     r"ClientHello|tcp_accept remote=|request kex=|TLS handshake error|<<< TLS|>>> TLS",
                                     raw,
                                 ))
-                                if not raw:
+                                if raw is None:
                                     reason = "raw server log section missing"
                                 elif not accepts and raw_has_tls:
                                     reason = "server log lacks proxy connection marker"
