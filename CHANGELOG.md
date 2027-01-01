@@ -2,10 +2,15 @@
 
 All notable changes to pq-doctor are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 0.65.5 - 2027-01-01
+
+### Added
+
+- **NIST classical-tier profile.** `--profile nist` reports the NIST catalog classical-tier status and change date on every finding without changing verdicts; `--as-of YYYY-MM-DD` judges tiers on a chosen date and `--nist-catalog FILE` uses a supplied catalog copy. Tier output is included in tables, JSON, Markdown, HTML and SARIF.
 
 ### Fixed
 
+- **sshd advice.** The SSH daemon advice now names `ssh-mldsa44-ed25519` for post-quantum host/user keys and never recommends ML-KEM-1024 SSH methods that the target's `ssh -Q kex` does not list.
 - **Docs: OpenSSH 8.9 already offers sntrup761**, after its ECDH methods. The SSH server finding named 9.8 or older as a typical cause of not PQ ready; it is 8.8 or older. Contributed by @thedaemon-wizard in #391; follow-ups fix the SSH client finding and fixtures.
 
 ## 0.65.4 - 2026-12-31
