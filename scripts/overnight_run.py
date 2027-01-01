@@ -276,8 +276,6 @@ def _cleanup_product_images(product: dict[str, Any]) -> None:
 
 def _rerun_row(product: dict[str, Any], key: str, timeout: int) -> dict[str, Any]:
     started = time.time()
-    details: list[str] = []
-    ok = True
     commands: list[tuple[str, list[str], Path]] = [
         (
             "k2k3a5",
@@ -285,32 +283,70 @@ def _rerun_row(product: dict[str, Any], key: str, timeout: int) -> dict[str, Any
             control_file_for("q2"),
         ),
         (
+            "c4c6a3" if product.get("id") in ("node", "bun") else "c4c6",
+            [
+                PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key,
+                "--checks", "c4,c6,a3" if product.get("id") in ("node", "bun") else "c4,c6",
+            ],
+            control_file_for("q4") if product.get("id") not in ("node", "bun") else control_file_for("q4"),
+        ),
+    ]
+    # Node/Bun need separate control files for A3 (q3) and C4/C6 (q4); run
+    # A3 after C4/C6 in its own command to keep the control mapping honest.
+    if product.get("id") in ("node", "bun"):
+        commands[1] = (
             "c4c6",
             [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "c4,c6"],
             control_file_for("q4"),
-        ),
-    ]
-    if product.get("id") in ("node", "bun"):
+        )
         commands.append((
             "a3",
             [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "a3"],
             control_file_for("q3"),
         ))
-    for label, cmd, control_file in commands:
+
+    def execute(label: str, cmd: list[str], control_file: Path) -> tuple[str, str]:
         env = os.environ.copy()
         if control_file.is_file():
             env["PQ_PROFILE_CONTROL_FILE"] = str(control_file)
         try:
             proc = run(cmd, timeout=timeout, check=False, env=env)
             if proc.returncode != 0:
-                ok = False
-                details.append(f"{label}: exit {proc.returncode}: {(proc.stderr or proc.stdout)[-400:]}")
+                return label, f"{label}: exit {proc.returncode}: {(proc.stderr or proc.stdout)[-400:]}"
+            return label, ""
         except subprocess.TimeoutExpired:
-            ok = False
-            details.append(f"{label}: timeout after {timeout}s")
+            return label, f"{label}: timeout after {timeout}s"
         except Exception as exc:  # noqa: BLE001
+            return label, f"{label}: {exc}"
+
+    details: list[str] = []
+    ok = True
+    # Run k2k3a5 alongside the C4/C6 command; node/bun A3 follows its C4/C6
+    # command so the two writers do not race on measurements.json.
+    if len(commands) == 2:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(execute, *commands[0]), pool.submit(execute, *commands[1])]
+            for future in concurrent.futures.as_completed(futures):
+                _, error = future.result()
+                if error:
+                    ok = False
+                    details.append(error)
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(execute, *commands[0])
+            second = pool.submit(execute, *commands[1])
+            _, error = first.result()
+            if error:
+                ok = False
+                details.append(error)
+            _, error = second.result()
+            if error:
+                ok = False
+                details.append(error)
+        _, error = execute(*commands[2])
+        if error:
             ok = False
-            details.append(f"{label}: {exc}")
+            details.append(error)
     return {"key": key, "ok": ok, "detail": " | ".join(details), "seconds": round(time.time() - started, 1)}
 
 
