@@ -143,3 +143,9 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:56:06Z **Q6** started: probing public endpoints.
 - 2027-01-01T05:57:33Z **Q6** public endpoints: 40 endpoints measured, provisional result counts {"deprecated": 17, "fail": 63, "not_applicable": 400, "not_in_nist_catalog": 4, "not_tested": 279, "pass": 157}
 - 2027-01-01T06:00:50Z **Morning report** written to `overnight-report.md`; tests Ran 134 tests in 52.562s OK; rows at profile 1.1 0/296.
+- 2027-01-01T06:39:05Z **RERUN** controls q2: running.
+- 2027-01-01T06:39:43Z **RERUN** controls q2: passed {"A5": true, "K2": true, "K3": true}
+- 2027-01-01T06:39:43Z **RERUN** controls q3: running.
+- 2027-01-01T06:39:54Z **RERUN** controls q3: passed {"A3": true}
+- 2027-01-01T06:39:54Z **RERUN** controls q4: running.
+- 2027-01-01T06:40:15Z **RERUN** controls q4: passed {"C4": true, "C6": true}

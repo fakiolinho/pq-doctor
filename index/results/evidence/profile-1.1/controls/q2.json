@@ -1,0 +1,83 @@
+{
+  "format": "postquantumindex-profile-controls/1",
+  "queue": "q2",
+  "run_at": "2027-01-01T06:39:43Z",
+  "passed": true,
+  "checks": {
+    "K2": {
+      "positive": {
+        "expected": "pass",
+        "result": "pass",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2/K2-control-positive/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K2-control-positive/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K2-control-positive/openssl-run1.server.log"
+        ]
+      },
+      "negative": {
+        "expected": "fail",
+        "result": "fail",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2/K2-control-negative/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K2-control-negative/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K2-control-negative/openssl-run1.server.log"
+        ]
+      },
+      "passed": true,
+      "note": "positive is Go 1.27 (hybrid, no ML-DSA); negative is classical-only OpenSSL"
+    },
+    "K3": {
+      "positive": {
+        "expected": "pass",
+        "result": "pass",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-positive/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-positive/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-positive/openssl-run1.server.log",
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-negative/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-negative/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-negative/openssl-run1.server.log"
+        ]
+      },
+      "negative": {
+        "expected": "fail",
+        "result": "fail",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-negative/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-negative/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2/K3-control-negative/openssl-run1.server.log"
+        ]
+      },
+      "passed": true,
+      "note": "positive lists X25519 then X25519MLKEM768 and key-shares only X25519"
+    },
+    "A5": {
+      "positive": {
+        "expected": "pass",
+        "result": "pass",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-positive/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-positive/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-positive/openssl-run1.server.log"
+        ]
+      },
+      "negative": {
+        "expected": "fail",
+        "result": "fail",
+        "passed": true,
+        "evidence": [
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-negative/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-negative/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/controls/q2/A5-control-negative/openssl-run1.server.log"
+        ]
+      },
+      "passed": true,
+      "note": "positive is OpenSSL 3.5 with the ML-DSA-65 client certificate; negative has no certificate"
+    }
+  }
+}
