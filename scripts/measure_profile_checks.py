@@ -1238,9 +1238,11 @@ def measure_row(
     for payload in (k2, k3, a5):
         if isinstance(payload, dict):
             payload.setdefault("evidence_commit", commit)
-    for name, payload in a6_cases.items():
-        if isinstance(payload, dict):
-            payload.setdefault("evidence_commit", commit)
+    if "a6" in selected:
+        for name, payload in a6_cases.items():
+            if isinstance(payload, dict):
+                payload["a6_measured"] = True
+                payload.setdefault("evidence_commit", commit)
     signature_cases = dict(a6_cases)
     old_mtls = (existing.get("signature_cases") or {}).get("mtls_peer_mldsa")
     if isinstance(old_mtls, dict):

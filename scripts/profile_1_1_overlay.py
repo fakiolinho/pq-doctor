@@ -431,7 +431,8 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
         if not present:
             return None
         commits = {str(entry.get("evidence_commit") or "") for entry in entries if isinstance(entry, dict)}
-        if len(commits) != 1 or not evidence_commit_is_current(next(iter(commits)) if commits else ""):
+        measured_flags = all(isinstance(entry, dict) and entry.get("a6_measured") is True for entry in entries)
+        if not measured_flags or len(commits) != 1 or not evidence_commit_is_current(next(iter(commits)) if commits else ""):
             return empty_payload(
                 "not_tested", row,
                 reason="A6 evidence from before the corrected harness commit is not used; rerun required",
