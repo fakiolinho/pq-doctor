@@ -300,19 +300,58 @@
           "result": "not_applicable"
         },
         "C4": {
-          "controls_passed": null,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/aws-lc-5.14-client-default-alpine.json"
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/controls/controls.json"
           ],
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c4/C4/openssl-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no classical-only reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "preference_only": true,
+          "reference_server": {
+            "certificate": "EC P-384",
+            "groups": "X25519:secp256r1:secp384r1",
+            "mode": "classical-only"
+          },
+          "repeats": 3,
+          "result": "fail",
+          "selected_group": "X25519",
+          "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519"
+          ],
+          "supported_groups": [
+            "X25519MLKEM768",
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "X25519",
+            "SecP256r1",
+            "SecP384r1"
+          ]
         },
         "C5": {
           "controls_passed": null,
@@ -330,19 +369,61 @@
           "result": "fail"
         },
         "C6": {
-          "controls_passed": null,
+          "classical_path_exercised": false,
+          "controls_passed": true,
           "evidence": [
-            "index/results/raw/2026-12-30/aws-lc-5.14-client-default-alpine.json"
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run1.server.log",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run2.server.log",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/controls/controls.json"
           ],
+          "interim_path_handshake": {
+            "reference_server": {
+              "certificate": "EC P-384",
+              "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run1.server.log",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run2.server.log",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/aws-lc-5.14-client-default-alpine/c6/C6/openssl-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no interim-path reference-server handshake stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "repeats": 3,
+          "result": "pass",
+          "selected_group": "X25519MLKEM768",
+          "selected_groups": [
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            "X25519MLKEM768"
+          ],
+          "server_signature_algorithm": "ecdsa_secp384r1_sha384",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "X25519",
+            "SecP256r1",
+            "SecP384r1"
+          ]
         },
         "K1": {
           "controls_passed": null,
