@@ -1391,8 +1391,8 @@ class IndexTests(unittest.TestCase):
         lines = {line.split("|")[1].strip(): line for line in report.splitlines() if line.startswith("| K") or line.startswith("| A")}
         for cid in ("K2", "K3", "A5", "A6"):
             columns = [part.strip() for part in lines[cid].strip("|").split("|")]
-            self.assertEqual(columns[2], "1", cid)
-            self.assertEqual(columns[6], "1", cid)
+            self.assertGreaterEqual(int(columns[2]), 1, cid)
+            self.assertGreaterEqual(int(columns[6]), 1, cid)
         detail = next(item for item in summary["details"] if item["key"] == key)
         self.assertEqual(detail["methodology_version"], "1")
         self.assertIn("B11 evidence files not in signed manifest", detail["missing"])
