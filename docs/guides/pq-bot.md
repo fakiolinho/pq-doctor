@@ -38,12 +38,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: fakiolinho/pq-doctor/pq-bot@v0.65.5
+      - uses: fakiolinho/pq-doctor/pq-bot@v0.66.0
         with:
           mode: comment
 ```
 
-Pin the action to a release tag that contains `pq-bot/` (`v0.65.5` or newer). Copyable workflow files are in `examples/workflows/pq-bot-comment.yml` and `examples/workflows/pq-bot-upgrade.yml`.
+Pin the action to a release tag that contains `pq-bot/` (`v0.66.0` or newer). Copyable workflow files are in `examples/workflows/pq-bot-comment.yml` and `examples/workflows/pq-bot-upgrade.yml`.
 
 The workflow posts one sticky comment per pull request with:
 
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: fakiolinho/pq-doctor/pq-bot@v0.65.5
+      - uses: fakiolinho/pq-doctor/pq-bot@v0.66.0
         with:
           mode: upgrade
 ```
@@ -99,7 +99,7 @@ For upgrade mode to open pull requests with the workflow `GITHUB_TOKEN`, enable 
 
 The GitLab and Bitbucket providers are experimental. They share the same index and upgrade logic and have tests, but they have not had a real-world run in those systems yet.
 
-For GitLab, use `pq-bot/gitlab/templates/pq-bot.yml` as a component, or run the container image `ghcr.io/fakiolinho/pq-bot:0.65.5` with `--provider gitlab`. Set a masked `GITLAB_TOKEN` with `api` and `write_repository` scope. Comment mode runs in a merge request pipeline; upgrade mode runs from a scheduled pipeline and opens merge requests or issues.
+For GitLab, use `pq-bot/gitlab/templates/pq-bot.yml` as a component, or run the container image `ghcr.io/fakiolinho/pq-bot:0.66.0` with `--provider gitlab`. Set a masked `GITLAB_TOKEN` with `api` and `write_repository` scope. Comment mode runs in a merge request pipeline; upgrade mode runs from a scheduled pipeline and opens merge requests or issues.
 
 For Bitbucket, use the Docker image with `--provider bitbucket` (or the Pipe metadata in `pq-bot/bitbucket/pipe.yml`). Set a secured repository variable `BITBUCKET_TOKEN` with pull-request write and repository write permissions. Comment mode runs in a pull-request pipeline; upgrade mode runs from a scheduled or custom pipeline. Bitbucket Cloud repository issues must be enabled for major-line issue creation.
 

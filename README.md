@@ -36,7 +36,7 @@
 <details><summary>Text version</summary>
 
 ```
-  █▀▀▄ ▄▀▀█   pq-doctor  0.65.5
+  █▀▀▄ ▄▀▀█   pq-doctor  0.66.0
   █▄▄▀ ▀▄▄█   post-QUANTUM readiness, layer by layer
   █       █   host · 11 rows checked
 
@@ -152,7 +152,7 @@ scoop install fakiolinho/pq-doctor
 
 winget's first package is still in Microsoft's review ([#498206](https://github.com/microsoft/winget-pkgs/pull/498206)); Scoop and `install.ps1` work today.
 
-For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.65.5` adds a pq-doctor tab: scan this host, audit a source repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
+For Docker Desktop, the preview extension `fakiolinho/pq-doctor-extension:0.66.0` adds a pq-doctor tab: scan this host, audit a source repository or probe an endpoint. See the [Docker guide](https://fakiolinho.github.io/pq-doctor/guides/docker/#docker-desktop-extension) (not yet in the Docker Marketplace while submissions are paused).
 
 There are also signed apt and dnf repositories (`apt-get install pq-doctor`, `dnf install pq-doctor`), a Fedora COPR repository (`sudo dnf copr enable fakiolinho/pq-doctor`), an openSUSE OBS repository for Tumbleweed and Leap 16.0 (`zypper addrepo`), `.deb` and `.rpm` packages, static binaries (Linux, macOS, Windows, FreeBSD) and a container image (`ghcr.io/fakiolinho/pq-doctor`) on every [release](https://github.com/fakiolinho/pq-doctor/releases). For the repository setup commands, see [Installation](https://fakiolinho.github.io/pq-doctor/getting-started/installation/). Homebrew, the packages and `install.sh` also install shell completions (bash, zsh, fish) and `man pq-doctor`; elsewhere, `pq-doctor completions <shell>` and `pq-doctor man` print them ([setup](https://fakiolinho.github.io/pq-doctor/getting-started/installation/#shell-completions-and-man-page)).
 
@@ -177,7 +177,7 @@ pq-doctor probe example.com ssh://git.example.com postgres://db.internal smtp://
 pq-doctor logs /var/log/nginx/pq.log
 
 # 5. Audit a whole Kubernetes cluster (or kubectl apply -f deploy/k8s/pq-doctor.yaml)
-helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.65.5 -n pq-doctor --create-namespace
+helm install pq-doctor oci://ghcr.io/fakiolinho/charts/pq-doctor --version 0.66.0 -n pq-doctor --create-namespace
 
 # 6. Vendor/bank handoff: one signed evidence zip with report, HTML, CBOM and labels
 pq-doctor bundle . --no-host --supplier "Acme Payments" --owner "Platform Security" \
@@ -295,7 +295,7 @@ The [composite action](https://fakiolinho.github.io/pq-doctor/guides/github-acti
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: fakiolinho/pq-doctor@v0.65.5
+- uses: fakiolinho/pq-doctor@v0.66.0
   with:
     command: audit
     args: >-
@@ -381,7 +381,7 @@ If a row is wrong, open a "wrong verdict" issue. Those are fixed first.
 
 If you use pq-doctor in research, documentation or policy work, cite the software:
 
-> Fakiolas, M. (2026). *pq-doctor: post-quantum readiness audit, layer by layer* (Version 0.65.5) [Computer software]. HelloWorld PC. https://doi.org/10.5281/zenodo.25815052
+> Fakiolas, M. (2026). *pq-doctor: post-quantum readiness audit, layer by layer* (Version 0.66.0) [Computer software]. HelloWorld PC. https://doi.org/10.5281/zenodo.25815052
 
 Machine-readable software metadata is in [CITATION.cff](CITATION.cff); the [How to cite](https://fakiolinho.github.io/pq-doctor/how-to-cite/) page has BibTeX and measured-row examples. Dataset: Fakiolas, M. (2026). *Post-Quantum Index: measured post-quantum readiness of software versions* [Dataset]. HelloWorld PC. https://postquantumindex.org/data/ DOI: https://doi.org/10.5281/zenodo.25835401 (concept DOI, all versions); version 1.1.7: https://doi.org/10.5281/zenodo.25835402 (CC BY 4.0; [CITATION.cff](index/CITATION.cff)).
 
