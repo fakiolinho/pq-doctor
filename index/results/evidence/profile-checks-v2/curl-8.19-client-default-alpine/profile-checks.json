@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "curl/8.19/client/default/alpine",
-  "measured_at": "2027-01-01T02:03:01Z",
+  "measured_at": "2027-01-01T06:53:44Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "pass",
@@ -64,6 +64,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run1.stdout.txt",
@@ -154,6 +156,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run2.stdout.txt",
@@ -244,6 +248,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run3.stdout.txt",
@@ -336,6 +342,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/go-run1.stdout.txt",
@@ -350,6 +358,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/go-run2.stdout.txt",
@@ -364,6 +374,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/go-run3.stdout.txt",
@@ -380,468 +392,46 @@
     "pq_only_offer": false
   },
   "retry_handshake": {
-    "result": "fail",
+    "result": "not_tested",
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3-preflight/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3-preflight/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3-preflight/openssl-run1.server.log"
+    ],
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.server.log",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.server.log",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.server.log"
-        ]
-      },
-      {
-        "stack": "Go 1.27.5 crypto/tls",
-        "result": "pass",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.server.log",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.server.log",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.server.log"
-        ]
+        "result": "not_tested"
       }
     ],
-    "repeats": 3,
+    "repeats": 0,
     "controls_passed": true,
-    "evidence": [
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.server.log",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.server.log",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.server.log",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.server.log",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.server.log",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.server.log"
-    ],
-    "runs": {
-      "openssl": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0x009f",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xccaa",
-                  "0xc02b",
-                  "0xc02f",
-                  "0x009e",
-                  "0xc024",
-                  "0xc028",
-                  "0x006b",
-                  "0xc023",
-                  "0xc027",
-                  "0x0067",
-                  "0xc00a",
-                  "0xc014",
-                  "0x0039",
-                  "0xc009",
-                  "0xc013",
-                  "0x0033",
-                  "0x009d",
-                  "0x009c",
-                  "0x003d",
-                  "0x003c",
-                  "0x0035",
-                  "0x002f"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "X448",
-                  "SecP384r1",
-                  "SecP521r1",
-                  "0x0100",
-                  "0x0101"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "X448",
-              "SecP384r1",
-              "SecP521r1",
-              "0x0100",
-              "0x0101"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0x009f",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xccaa",
-                  "0xc02b",
-                  "0xc02f",
-                  "0x009e",
-                  "0xc024",
-                  "0xc028",
-                  "0x006b",
-                  "0xc023",
-                  "0xc027",
-                  "0x0067",
-                  "0xc00a",
-                  "0xc014",
-                  "0x0039",
-                  "0xc009",
-                  "0xc013",
-                  "0x0033",
-                  "0x009d",
-                  "0x009c",
-                  "0x003d",
-                  "0x003c",
-                  "0x0035",
-                  "0x002f"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "X448",
-                  "SecP384r1",
-                  "SecP521r1",
-                  "0x0100",
-                  "0x0101"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "X448",
-              "SecP384r1",
-              "SecP521r1",
-              "0x0100",
-              "0x0101"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "0xc02c",
-                  "0xc030",
-                  "0x009f",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xccaa",
-                  "0xc02b",
-                  "0xc02f",
-                  "0x009e",
-                  "0xc024",
-                  "0xc028",
-                  "0x006b",
-                  "0xc023",
-                  "0xc027",
-                  "0x0067",
-                  "0xc00a",
-                  "0xc014",
-                  "0x0039",
-                  "0xc009",
-                  "0xc013",
-                  "0x0033",
-                  "0x009d",
-                  "0x009c",
-                  "0x003d",
-                  "0x003c",
-                  "0x0035",
-                  "0x002f"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "X448",
-                  "SecP384r1",
-                  "SecP521r1",
-                  "0x0100",
-                  "0x0101"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "X448",
-              "SecP384r1",
-              "SecP521r1",
-              "0x0100",
-              "0x0101"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        }
-      ],
-      "go": [
-        {
-          "attempt": 1,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 2,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 3,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/go-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace"
-        }
-      ]
-    },
+    "reason": "client offers no hybrid without a key share, retry cannot be triggered",
     "retry_evidence": {
-      "openssl": {
-        "supported_groups": [
-          "X25519MLKEM768",
-          "X25519",
-          "SecP256r1",
-          "X448",
-          "SecP384r1",
-          "SecP521r1",
-          "0x0100",
-          "0x0101"
-        ],
-        "key_share_groups": [
-          "X25519MLKEM768",
-          "X25519"
-        ],
-        "hello_retry_request": false,
-        "selected_group": "X25519MLKEM768"
-      },
-      "go": {
-        "final_groups": [
-          "X25519MLKEM768",
-          "X25519MLKEM768",
-          "X25519MLKEM768"
-        ],
-        "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
-      }
+      "supported_groups": [
+        "X25519MLKEM768",
+        "X25519",
+        "SecP256r1",
+        "X448",
+        "SecP384r1",
+        "SecP521r1",
+        "0x0100",
+        "0x0101"
+      ],
+      "key_share_groups": [
+        "X25519MLKEM768",
+        "X25519"
+      ],
+      "hello_retry_request": false,
+      "expected_group": ""
     }
   },
   "mtls_handshake": {
-    "result": "fail",
+    "result": "pass",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stderr.txt",
@@ -856,7 +446,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stderr.txt",
@@ -896,15 +486,17 @@
       "openssl": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.server.log"
           },
           "group": "X25519MLKEM768",
-          "response_ok": false,
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -983,19 +575,21 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": true
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.server.log"
           },
           "group": "X25519MLKEM768",
-          "response_ok": false,
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -1074,19 +668,21 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": true
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.server.log"
           },
           "group": "X25519MLKEM768",
-          "response_ok": false,
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -1165,54 +761,60 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": true
         }
       ],
       "go": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519",
+          "response_ok": true,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": true
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519",
+          "response_ok": true,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": true
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519",
+          "response_ok": true,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": true
         }
       ]
     },
@@ -2394,11 +1996,11 @@
       }
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
+      "result": "pass",
       "peers": [
         {
           "stack": "OpenSSL 3.5.10",
-          "result": "fail",
+          "result": "pass",
           "evidence": [
             "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stderr.txt",
@@ -2413,7 +2015,7 @@
         },
         {
           "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
+          "result": "pass",
           "evidence": [
             "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stderr.txt",
@@ -2453,15 +2055,17 @@
         "openssl": [
           {
             "attempt": 1,
-            "passed": false,
-            "client_exit_code": 1,
+            "passed": true,
+            "outcome": "pass",
+            "reason": "",
+            "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.server.log"
             },
             "group": "X25519MLKEM768",
-            "response_ok": false,
+            "response_ok": true,
             "handshake_capture": {
               "client_hellos": [
                 {
@@ -2540,19 +2144,21 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": true
           },
           {
             "attempt": 2,
-            "passed": false,
-            "client_exit_code": 1,
+            "passed": true,
+            "outcome": "pass",
+            "reason": "",
+            "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.server.log"
             },
             "group": "X25519MLKEM768",
-            "response_ok": false,
+            "response_ok": true,
             "handshake_capture": {
               "client_hellos": [
                 {
@@ -2631,19 +2237,21 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": true
           },
           {
             "attempt": 3,
-            "passed": false,
-            "client_exit_code": 1,
+            "passed": true,
+            "outcome": "pass",
+            "reason": "",
+            "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.server.log"
             },
             "group": "X25519MLKEM768",
-            "response_ok": false,
+            "response_ok": true,
             "handshake_capture": {
               "client_hellos": [
                 {
@@ -2722,54 +2330,60 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": true
           }
         ],
         "go": [
           {
             "attempt": 1,
-            "passed": false,
-            "client_exit_code": 1,
+            "passed": true,
+            "outcome": "pass",
+            "reason": "",
+            "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.server.log"
             },
-            "group": "",
-            "response_ok": false,
+            "group": "X25519",
+            "response_ok": true,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": true
           },
           {
             "attempt": 2,
-            "passed": false,
-            "client_exit_code": 1,
+            "passed": true,
+            "outcome": "pass",
+            "reason": "",
+            "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.server.log"
             },
-            "group": "",
-            "response_ok": false,
+            "group": "X25519",
+            "response_ok": true,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": true
           },
           {
             "attempt": 3,
-            "passed": false,
-            "client_exit_code": 1,
+            "passed": true,
+            "outcome": "pass",
+            "reason": "",
+            "client_exit_code": 0,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.server.log"
             },
-            "group": "",
-            "response_ok": false,
+            "group": "X25519",
+            "response_ok": true,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": true
           }
         ]
       },
@@ -2843,14 +2457,12 @@
   "repetitions": [
     {
       "attempt": 1,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
-        "A5:openssl": false,
-        "A5:go": false,
+        "A5:openssl": true,
+        "A5:go": true,
         "A6-all_mldsa_44:openssl": true,
         "A6-all_mldsa_44:go": true,
         "A6-all_mldsa_65:openssl": true,
@@ -2861,14 +2473,12 @@
     },
     {
       "attempt": 2,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
-        "A5:openssl": false,
-        "A5:go": false,
+        "A5:openssl": true,
+        "A5:go": true,
         "A6-all_mldsa_44:openssl": true,
         "A6-all_mldsa_44:go": true,
         "A6-all_mldsa_65:openssl": true,
@@ -2879,14 +2489,12 @@
     },
     {
       "attempt": 3,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
-        "A5:openssl": false,
-        "A5:go": false,
+        "A5:openssl": true,
+        "A5:go": true,
         "A6-all_mldsa_44:openssl": true,
         "A6-all_mldsa_44:go": true,
         "A6-all_mldsa_65:openssl": true,
@@ -2897,16 +2505,20 @@
     }
   ],
   "repetitions_stable": true,
+  "profile_controls": {
+    "evidence": "index/results/evidence/profile-1.1/controls/q2.json",
+    "failed_checks": []
+  },
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.server.log",
-      "sha256": "4223a263cf3a1bc7cf852a6087a95ca2018d14d475afccfbb4e344b23ebff3e1",
-      "bytes": 121
+      "sha256": "a304f79352195764237d62dc0b5091aa833e4effeae4fd15606f2292927a583d",
+      "bytes": 92
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stderr.txt",
-      "sha256": "71dcfb5b03f9a4468c65d52d773bcff7162bb1c5d3f4a5c42c1e7ad6ee962e50",
-      "bytes": 116
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run1.stdout.txt",
@@ -2915,13 +2527,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.server.log",
-      "sha256": "be23a9bfd5a8c457647ac0154ad76d4e9b561388eb82b416b1dfafa7035b5797",
-      "bytes": 121
+      "sha256": "a304f79352195764237d62dc0b5091aa833e4effeae4fd15606f2292927a583d",
+      "bytes": 92
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.stderr.txt",
-      "sha256": "71dcfb5b03f9a4468c65d52d773bcff7162bb1c5d3f4a5c42c1e7ad6ee962e50",
-      "bytes": 116
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run2.stdout.txt",
@@ -2930,13 +2542,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.server.log",
-      "sha256": "190f3ac11609175c3392c00c1f67955702da543bcb375a5f215ad9b7606949cc",
-      "bytes": 121
+      "sha256": "a304f79352195764237d62dc0b5091aa833e4effeae4fd15606f2292927a583d",
+      "bytes": 92
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.stderr.txt",
-      "sha256": "71dcfb5b03f9a4468c65d52d773bcff7162bb1c5d3f4a5c42c1e7ad6ee962e50",
-      "bytes": 116
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/go-run3.stdout.txt",
@@ -2945,13 +2557,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.server.log",
-      "sha256": "70ad11bd1818bfe7e991cb2d919ddaa88ec9e3d87a09fac761525bf72c909398",
-      "bytes": 17575
+      "sha256": "21f16ea0b7589b9e5a72cd932e92ebacb17413c917cc057e0a6dd4764f99c033",
+      "bytes": 58104
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stderr.txt",
-      "sha256": "d7cb667e680447cd9f74a9eda13a917ec89a920ef8c3e0c33095e41718026a8f",
-      "bytes": 116
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run1.stdout.txt",
@@ -2960,13 +2572,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.server.log",
-      "sha256": "7bea51b1aa86ea50da23b8edd839e510fa93e0f3d8785864f0995a3c8c19bef6",
-      "bytes": 17575
+      "sha256": "84c5857729fc016ce9d040ced7623211c92d126da2ee820a5e60a0da5bad6631",
+      "bytes": 58104
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.stderr.txt",
-      "sha256": "d7cb667e680447cd9f74a9eda13a917ec89a920ef8c3e0c33095e41718026a8f",
-      "bytes": 116
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run2.stdout.txt",
@@ -2975,13 +2587,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.server.log",
-      "sha256": "e84f4b2ac50c8d158c52ccb4596c1416a77fa6610cd8608960d0f25a506e8a83",
-      "bytes": 17575
+      "sha256": "109e321b685cee3746e09803cfec2b0426519fdf3a0f60a9a119eebbd8b6e3d6",
+      "bytes": 58104
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.stderr.txt",
-      "sha256": "d7cb667e680447cd9f74a9eda13a917ec89a920ef8c3e0c33095e41718026a8f",
-      "bytes": 116
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/A5/openssl-run3.stdout.txt",
@@ -3305,8 +2917,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run1.server.log",
-      "sha256": "672f0934beefc445027e2d9a9aca62169fe826a2fe3e01a2167485b875a2ae24",
-      "bytes": 42024
+      "sha256": "14bfef4a5498b075ddec659383f67d23b712a07a68f39664bf4b191b836c43cd",
+      "bytes": 15209
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run1.stderr.txt",
@@ -3320,8 +2932,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run2.server.log",
-      "sha256": "a247b1623414dc692faeb7c5b9095b8f1bf1729656e29da5529a45859af5210c",
-      "bytes": 42024
+      "sha256": "ca496a37cea7daecabe03fd6c6b9021c78584e58fcd0ee95df18d9ac3645079e",
+      "bytes": 15206
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run2.stderr.txt",
@@ -3335,8 +2947,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run3.server.log",
-      "sha256": "ac342ec0999357e09eac987d5c85dea9392bad464b4f0489a9bf41023ea003b1",
-      "bytes": 42024
+      "sha256": "80cce558a3cf49963427760e394f427a556d25f1d9042f50d9d045c1add63915",
+      "bytes": 15206
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K2/openssl-run3.stderr.txt",
@@ -3435,6 +3047,21 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3-preflight/openssl-run1.server.log",
+      "sha256": "d44274b11c6f3a2292986b94c9a9d85c1229e43c27e7233434df759e9138de07",
+      "bytes": 15203
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3-preflight/openssl-run1.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/curl-8.19-client-default-alpine/K3-preflight/openssl-run1.stdout.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
     },

@@ -153,3 +153,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T06:42:13Z **RERUN** product `aws-lc`: 1/1 rows rerun (1/126 rows in rerun).
 - 2027-01-01T06:45:13Z **RERUN** product `boringssl`: 1/1 rows rerun (2/126 rows in rerun).
 - 2027-01-01T06:49:00Z **RERUN** product `bun`: 3/3 rows rerun (5/126 rows in rerun).
+- 2027-01-01T06:53:44Z **RERUN** product `curl`: 12/12 rows rerun (17/126 rows in rerun).
