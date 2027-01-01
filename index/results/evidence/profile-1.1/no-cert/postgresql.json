@@ -1,0 +1,26 @@
+{
+  "format": "postquantumindex-no-cert-run/1",
+  "probe_raw_report": null,
+  "probe_key_exchange": "",
+  "probe_signature": "",
+  "probe_chain": null,
+  "product_id": "postgresql",
+  "case_key": "postgresql/19/server/default/debian",
+  "image": "docker.io/library/postgres:19",
+  "started_at": "2027-01-01T05:53:19Z",
+  "container_state": "running 0",
+  "error": "",
+  "logs_tail": "L 19.0 (Debian 19.0-2.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit\n2027-01-01 05:53:22.904 UTC [54] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2027-01-01 05:53:22.907 UTC [59] LOG:  database system was shut down at 2027-01-01 05:53:22 UTC\n2027-01-01 05:53:22.910 UTC [54] LOG:  database system is ready to accept connections\n done\nserver started\n\n/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*\n\nwaiting for server to shut down....2027-01-01 05:53:23.036 UTC [54] LOG:  received fast shutdown request\n2027-01-01 05:53:23.037 UTC [54] LOG:  aborting any active transactions\n2027-01-01 05:53:23.039 UTC [54] LOG:  background worker \"logical replication launcher\" (PID 62) exited with exit code 1\n2027-01-01 05:53:23.039 UTC [57] LOG:  shutting down\n2027-01-01 05:53:23.040 UTC [57] LOG:  checkpoint starting: shutdown fast\n2027-01-01 05:53:23.044 UTC [57] LOG:  checkpoint complete: shutdown fast: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.005 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/0175F598, redo lsn=0/0175F598\n2027-01-01 05:53:23.050 UTC [54] LOG:  database system is shut down\n done\nserver stopped\n\nPostgreSQL init process complete; ready for start up.\n\n\n********************************************************************************\nWARNING: POSTGRES_HOST_AUTH_METHOD has been set to \"trust\". This will allow\n         anyone with access to the Postgres port to access your database without\n         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL\n         documentation about \"trust\":\n         https://www.postgresql.org/docs/current/auth-trust.html\n         In Docker's default configuration, this is effectively any other\n         container on the same system.\n\n         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace\n         it with \"-e POSTGRES_PASSWORD=password\" instead to set a password in\n         \"docker run\".\n********************************************************************************\ninitdb: warning: enabling \"trust\" authentication for local connections\ninitdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.\n2027-01-01 05:53:23.166 UTC [1] LOG:  starting PostgreSQL 19.0 (Debian 19.0-2.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit\n2027-01-01 05:53:23.169 UTC [1] LOG:  listening on IPv4 address \"0.0.0.0\", port 5432\n2027-01-01 05:53:23.169 UTC [1] LOG:  listening on IPv6 address \"::\", port 5432\n2027-01-01 05:53:23.177 UTC [1] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2027-01-01 05:53:23.186 UTC [72] LOG:  database system was shut down at 2027-01-01 05:53:23 UTC\n2027-01-01 05:53:23.192 UTC [1] LOG:  database system is ready to accept connections",
+  "changed_paths": [
+    "/run",
+    "/run/postgresql",
+    "/run/postgresql/.s.PGSQL.5432",
+    "/run/postgresql/.s.PGSQL.5432.lock"
+  ],
+  "certificates": [],
+  "certificate_generated": false,
+  "certificate_origin": "harness",
+  "leaf_key": "",
+  "chain_keys": [],
+  "note": "no harness certificate was mounted; default product entrypoint run"
+}
