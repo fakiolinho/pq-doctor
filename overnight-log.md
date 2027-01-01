@@ -132,3 +132,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:49:55Z **Q5** product `mongodb`: no-cert run generated no certificate (12/22 products).
 - 2027-01-01T05:50:41Z **Q5** product `mysql`: no-cert run generated no certificate (13/22 products).
 - 2027-01-01T05:51:00Z **Q5** product `nats`: no-cert run generated no certificate (14/22 products).
+- 2027-01-01T05:51:20Z **Q5** product `nginx`: no-cert run generated no certificate (15/22 products).
