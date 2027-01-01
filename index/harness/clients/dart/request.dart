@@ -17,6 +17,7 @@ Future<void> main(List<String> args) async {
   final request = await client.getUrl(Uri.parse(url));
   final response = await request.close();
   final body = await response.transform(utf8.decoder).join();
+  client.close(force: true);
   if (response.statusCode != 200 || !RegExp(r'^kex=', multiLine: true).hasMatch(body)) {
     stderr.writeln('unexpected response ${response.statusCode}');
     exit(1);

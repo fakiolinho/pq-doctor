@@ -274,36 +274,46 @@ def _cleanup_product_images(product: dict[str, Any]) -> None:
         run(["docker", "rmi", "-f", tag], timeout=120, check=False)
 
 
+def _payload_is_current(payload: Any) -> bool:
+    return isinstance(payload, dict) and overlay.evidence_commit_is_current(payload.get("evidence_commit"))
+
+
+def _force_products() -> set[str]:
+    raw = os.environ.get("PQ_PROFILE_FORCE_PRODUCTS", "")
+    return {item.strip() for item in raw.split(",") if item.strip()}
+
+
 def _rerun_row(product: dict[str, Any], key: str, timeout: int) -> dict[str, Any]:
     started = time.time()
-    commands: list[tuple[str, list[str], Path]] = [
-        (
-            "k2k3a5",
-            [PYTHON, "scripts/measure_profile_checks.py", "--case-key", key, "--checks", "k2,k3,a5"],
-            control_file_for("q2"),
-        ),
-        (
-            "c4c6a3" if product.get("id") in ("node", "bun") else "c4c6",
-            [
-                PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key,
-                "--checks", "c4,c6,a3" if product.get("id") in ("node", "bun") else "c4,c6",
-            ],
-            control_file_for("q4") if product.get("id") not in ("node", "bun") else control_file_for("q4"),
-        ),
-    ]
-    # Node/Bun need separate control files for A3 (q3) and C4/C6 (q4); run
-    # A3 after C4/C6 in its own command to keep the control mapping honest.
-    if product.get("id") in ("node", "bun"):
-        commands[1] = (
-            "c4c6",
-            [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "c4,c6"],
-            control_file_for("q4"),
-        )
+    pid = str(product.get("id") or "")
+    forced = pid in _force_products()
+    v2 = overlay.read_json(_v2_path(key)) or {}
+    meas = overlay.read_json(_measurement_path(key)) or {}
+    need_k2 = forced or not _payload_is_current(v2.get("pq_only_handshake"))
+    need_k3 = forced or not _payload_is_current(v2.get("retry_handshake"))
+    a5 = v2.get("mtls_handshake")
+    need_a5 = forced or not _payload_is_current(a5) or (
+        isinstance(a5, dict) and str(a5.get("result") or "") in ("fail", "could_not_test")
+    )
+    need_c4 = forced or not _payload_is_current(meas.get("c4_classical_fallback"))
+    need_c6 = forced or not _payload_is_current(meas.get("c6_interim_path"))
+    commands: list[tuple[str, list[str], Path]] = []
+    if need_k2 or need_k3 or need_a5:
+        checks = [name for name, needed in (("k2", need_k2), ("k3", need_k3), ("a5", need_a5)) if needed]
         commands.append((
-            "a3",
-            [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "a3"],
-            control_file_for("q3"),
+            "k2k3a5",
+            [PYTHON, "scripts/measure_profile_checks.py", "--case-key", key, "--checks", ",".join(checks)],
+            control_file_for("q2"),
         ))
+    if need_c4 or need_c6:
+        checks = [name for name, needed in (("c4", need_c4), ("c6", need_c6)) if needed]
+        commands.append((
+            "c4c6",
+            [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", ",".join(checks)],
+            control_file_for("q4"),
+        ))
+    if not commands:
+        return {"key": key, "ok": True, "skipped": True, "detail": "already current", "seconds": 0.0}
 
     def execute(label: str, cmd: list[str], control_file: Path) -> tuple[str, str]:
         env = os.environ.copy()
@@ -320,35 +330,13 @@ def _rerun_row(product: dict[str, Any], key: str, timeout: int) -> dict[str, Any
             return label, f"{label}: {exc}"
 
     details: list[str] = []
-    ok = True
-    # Run k2k3a5 alongside the C4/C6 command; node/bun A3 follows its C4/C6
-    # command so the two writers do not race on measurements.json.
-    if len(commands) == 2:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            futures = [pool.submit(execute, *commands[0]), pool.submit(execute, *commands[1])]
-            for future in concurrent.futures.as_completed(futures):
-                _, error = future.result()
-                if error:
-                    ok = False
-                    details.append(error)
-    else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            first = pool.submit(execute, *commands[0])
-            second = pool.submit(execute, *commands[1])
-            _, error = first.result()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(commands)) as pool:
+        futures = [pool.submit(execute, *cmd_spec) for cmd_spec in commands]
+        for future in concurrent.futures.as_completed(futures):
+            _, error = future.result()
             if error:
-                ok = False
                 details.append(error)
-            _, error = second.result()
-            if error:
-                ok = False
-                details.append(error)
-        _, error = execute(*commands[2])
-        if error:
-            ok = False
-            details.append(error)
-    return {"key": key, "ok": ok, "detail": " | ".join(details), "seconds": round(time.time() - started, 1)}
-
+    return {"key": key, "ok": not details, "detail": " | ".join(details), "seconds": round(time.time() - started, 1)}
 
 def run_rerun_queue(workers: int, timeout: int, only_products: set[str] | None = None, skip_controls: bool = False) -> None:
     grouped = products_for("q4")
@@ -388,15 +376,21 @@ def run_rerun_queue(workers: int, timeout: int, only_products: set[str] | None =
                     results_by_key[key] = future.result()
                 except Exception as exc:  # noqa: BLE001
                     results_by_key[key] = {"key": key, "ok": False, "detail": str(exc), "seconds": 0.0}
-        ok_count = sum(1 for item in results_by_key.values() if item.get("ok"))
+        skipped = sum(1 for item in results_by_key.values() if item.get("skipped"))
+        if skipped == len(keys):
+            continue
+        ok_count = sum(1 for item in results_by_key.values() if item.get("ok") and not item.get("skipped"))
+        measured_count = len(keys) - skipped
         done_rows += len(keys)
         failures = [item for item in results_by_key.values() if not item.get("ok")]
-        summary = f"**RERUN** product `{product_id}`: {ok_count}/{len(keys)} rows rerun"
+        summary = f"**RERUN** product `{product_id}`: {ok_count}/{measured_count} rows rerun"
         if failures:
             summary += "; failures: " + "; ".join(
                 f"`{f['key']}` ({str(f['detail']).replace(chr(10), ' ')[:240]})" for f in failures
             )
-        summary += f" ({done_rows}/{total} rows in rerun)."
+        if skipped:
+            summary += f" ({skipped} already current)"
+        summary += f" ({done_rows}/{total} rows in rerun queue)."
         append_log(summary)
         refresh_overlay()
         paths = [
@@ -413,18 +407,46 @@ def run_rerun_queue(workers: int, timeout: int, only_products: set[str] | None =
         print(f"{summary} commit={sha}", flush=True)
 
 
-def _a6_command_for(product_id: str, key: str) -> list[str]:
-    checks = "a5,a6" if product_id == "bun" else "a6"
-    return [PYTHON, "scripts/measure_profile_checks.py", "--case-key", key, "--checks", checks]
+def _a6_payload_current(v2: dict[str, Any]) -> bool:
+    cases = v2.get("signature_cases") if isinstance(v2.get("signature_cases"), dict) else {}
+    entries = [cases.get(name) for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")]
+    if not all(isinstance(entry, dict) and entry.get("a6_measured") is True for entry in entries):
+        return False
+    commits = {str(entry.get("evidence_commit") or "") for entry in entries}
+    if len(commits) != 1:
+        return False
+    return overlay.evidence_commit_is_current(next(iter(commits)))
 
 
 def _a6a3_row(product: dict[str, Any], key: str, timeout: int) -> dict[str, Any]:
     started = time.time()
     pid = str(product.get("id") or "")
-    commands = [
-        ("a6", _a6_command_for(pid, key), control_file_for("q2")),
-        ("a3", [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "a3"], control_file_for("q3")),
-    ]
+    forced = pid in _force_products()
+    v2 = overlay.read_json(_v2_path(key)) or {}
+    meas = overlay.read_json(_measurement_path(key)) or {}
+    need_a6 = forced or not _a6_payload_current(v2)
+    a5 = v2.get("mtls_handshake")
+    need_a5 = pid == "bun" and (
+        forced or need_a6 or not _payload_is_current(a5)
+        or str((a5 or {}).get("result") or "") in ("fail", "could_not_test")
+    )
+    need_a3 = forced or not _payload_is_current(meas.get("a3_p384_chain"))
+    commands: list[tuple[str, list[str], Path]] = []
+    if need_a6 or need_a5:
+        checks = [name for name, needed in (("a5", need_a5), ("a6", need_a6)) if needed]
+        commands.append((
+            "a6",
+            [PYTHON, "scripts/measure_profile_checks.py", "--case-key", key, "--checks", ",".join(checks)],
+            control_file_for("q2"),
+        ))
+    if need_a3:
+        commands.append((
+            "a3",
+            [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "a3"],
+            control_file_for("q3"),
+        ))
+    if not commands:
+        return {"key": key, "ok": True, "skipped": True, "detail": "already current", "seconds": 0.0}
 
     def execute(label: str, cmd: list[str], control_file: Path) -> str:
         env = os.environ.copy()
@@ -441,14 +463,13 @@ def _a6a3_row(product: dict[str, Any], key: str, timeout: int) -> dict[str, Any]
             return f"{label}: {exc}"
 
     details: list[str] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(commands)) as pool:
         futures = [pool.submit(execute, *cmd_spec) for cmd_spec in commands]
         for future in concurrent.futures.as_completed(futures):
             error = future.result()
             if error:
                 details.append(error)
     return {"key": key, "ok": not details, "detail": " | ".join(details), "seconds": round(time.time() - started, 1)}
-
 
 def run_a6_a3_queue(workers: int, timeout: int, only_products: set[str] | None = None, skip_controls: bool = False) -> None:
     grouped = products_for("q4")
@@ -486,14 +507,20 @@ def run_a6_a3_queue(workers: int, timeout: int, only_products: set[str] | None =
                     results_by_key[key] = future.result()
                 except Exception as exc:  # noqa: BLE001
                     results_by_key[key] = {"key": key, "ok": False, "detail": str(exc), "seconds": 0.0}
-        ok_count = sum(1 for item in results_by_key.values() if item.get("ok"))
+        skipped = sum(1 for item in results_by_key.values() if item.get("skipped"))
+        if skipped == len(keys):
+            continue
+        ok_count = sum(1 for item in results_by_key.values() if item.get("ok") and not item.get("skipped"))
+        measured_count = len(keys) - skipped
         done_rows += len(keys)
         failures = [item for item in results_by_key.values() if not item.get("ok")]
-        summary = f"**A6A3** product `{product_id}`: {ok_count}/{len(keys)} rows measured"
+        summary = f"**A6A3** product `{product_id}`: {ok_count}/{measured_count} rows measured"
         if failures:
             summary += "; failures: " + "; ".join(
                 f"`{f['key']}` ({str(f['detail']).replace(chr(10), ' ')[:240]})" for f in failures
             )
+        if skipped:
+            summary += f" ({skipped} already current)"
         summary += f" ({done_rows}/{total} rows in queue)."
         append_log(summary)
         refresh_overlay()

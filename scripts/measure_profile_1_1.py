@@ -60,6 +60,8 @@ def _recompute_single_peer(peer_row: dict[str, Any], predicate) -> dict[str, Any
             ok = bool(predicate(run_item))
             outcomes.append("pass" if ok else "fail")
         run_item["passed"] = ok
+        if prior_outcome != "could_not_test":
+            run_item["outcome"] = outcomes[-1]
         passed_flags.append(ok)
     if "could_not_test" in outcomes:
         peer_row["result"] = "could_not_test"

@@ -1290,6 +1290,14 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("alert", mpc.could_not_test_text("FailedToOpenSocket").lower())
         self.assertTrue(mpc.has_tls_alert(">>> TLS 1.3, Alert [length 0002], fatal certificate_required"))
         self.assertFalse(mpc.has_tls_alert("failed to open socket"))
+        for text in (
+            "tls: failed to parse private key",
+            "TlsException: Failure in useCertificateChainBytes (OS Error: UNSUPPORTED_ALGORITHM)",
+            "curl: (58) could not load PEM client certificate ... decode error",
+            "ssl_config:group_pairs function_clause",
+        ):
+            self.assertTrue(mpc.runtime_client_cert_error("", text), text)
+        self.assertFalse(mpc.runtime_client_cert_error("", "FailedToOpenSocket"))
 
     def test_profile_1_1_endpoint_overlay_uses_public_origin_and_dates(self):
         path = ROOT / "index/results/overlays/profile-1.1/endpoints.json"

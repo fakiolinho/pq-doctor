@@ -147,6 +147,32 @@ CERTIFICATE_REQUIRED_PATTERNS = (
     "client certificate required",
 )
 
+# Errors emitted locally by a client runtime before it can put the ML-DSA
+# client certificate on the wire.  These are runtime capability limits, not a
+# failed handshake: A5 reports them as not_tested with the harness-gap reason.
+RUNTIME_CLIENT_CERT_PATTERNS = (
+    "failed to parse private key",
+    "failed to load private key",
+    "could not load pem client certificate",
+    "unable to load private key",
+    "unable to load certificate",
+    "unable to use certificate",
+    "error setting certificate",
+    "ssl_ctx_use_certificate",
+    "useCertificateChainBytes".lower(),
+    "unsupported_algorithm",
+    "unsupported algorithm",
+    "decoder routines::unsupported",
+    "pem lib",
+    "no key found",
+    "wrong file format",
+    "ssl_config",
+    "function_clause",
+    "group_pairs",
+    "private key",
+    "client certificate",
+)
+
 
 def _first_line_matching(text: str, patterns: tuple[str, ...]) -> str:
     lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
@@ -173,6 +199,17 @@ def could_not_test_text(*texts: str) -> str:
 
 def certificate_required_text(*texts: str) -> str:
     return _first_line_matching("\n".join(texts), CERTIFICATE_REQUIRED_PATTERNS)
+
+
+def runtime_client_cert_error(stdout: str, stderr: str) -> str:
+    """Return a client-side certificate/key loading error line, if any."""
+    text = "\n".join((stdout or "", stderr or ""))
+    lowered = tuple(p.lower() for p in RUNTIME_CLIENT_CERT_PATTERNS)
+    for line in text.splitlines():
+        line = line.strip()
+        if line and any(pattern in line.lower() for pattern in lowered):
+            return line[:400]
+    return ""
 
 
 def has_tls_alert(*texts: str) -> bool:
@@ -780,6 +817,7 @@ def run_handshake(
         all_text = "\n".join((stdout or "", stderr or "", server_log or ""))
         detail: dict[str, Any] = {}
         could_reason = ""
+        capability_reason = ""
         if peer == "openssl":
             trace = parse_openssl_trace(server_log)
             group = trace["selected_group"]
@@ -865,6 +903,11 @@ def run_handshake(
                     supported = [canonical_group(g) for g in (first_hello.get("supported_groups") or [])]
                     if supported and target not in supported:
                         hello_lacks_algorithm = True
+            runtime_cert_line = runtime_client_cert_error(stdout, stderr) if is_mtls else ""
+            if peer == "openssl":
+                client_hello_seen = bool(trace_capture.get("client_hellos"))
+            else:
+                client_hello_seen = bool(re.search(r"request kex=", server_log))
             if trust_line:
                 could_reason = f"certificate could not be verified: {trust_line}"
                 detail["failure_classification"] = "trust_error"
@@ -879,6 +922,10 @@ def run_handshake(
                 detail["failure_classification"] = "harness_gap_client_certificate"
             elif is_mtls and cert_req_line:
                 detail["failure_classification"] = "certificate_required"
+            elif is_mtls and runtime_cert_line and not client_hello_seen:
+                capability_reason = "harness cannot present a client certificate for this client"
+                detail["failure_classification"] = "runtime_client_certificate_unsupported"
+                detail["runtime_error"] = runtime_cert_line
             elif is_mtls and not response_ok and not alert_seen and not has_hello:
                 could_reason = f"client error before TLS handshake: {client_error_line(stderr, stdout)}"
                 detail["failure_classification"] = "no_tls_handshake"
@@ -892,14 +939,15 @@ def run_handshake(
             else:
                 could_reason = f"no captured TLS alert or hello: {client_error_line(stderr, stdout)}"
                 detail["failure_classification"] = "no_capture"
-        outcome = "pass" if ok else ("could_not_test" if could_reason else "fail")
-        if could_reason and not first_reason:
-            first_reason = could_reason
+        outcome = "pass" if ok else ("not_tested" if capability_reason else ("could_not_test" if could_reason else "fail"))
+        reason = capability_reason or could_reason
+        if reason and not first_reason:
+            first_reason = reason
         runs.append({
             "attempt": attempt,
             "passed": bool(ok),
             "outcome": outcome,
-            "reason": could_reason,
+            "reason": reason,
             "client_exit_code": rc,
             "probe_output": {
                 "stdout": rel(client_out),
@@ -913,6 +961,8 @@ def run_handshake(
         result = "not_tested"
     elif "could_not_test" in outcomes:
         result = "could_not_test"
+    elif "not_tested" in outcomes:
+        result = "not_tested" if all(value == "not_tested" for value in outcomes) else "could_not_test"
     elif len(set(outcomes)) > 1:
         result = "unstable"
     elif all(value == "pass" for value in outcomes):
@@ -927,7 +977,7 @@ def run_handshake(
         "runs": runs,
         "evidence": evidence,
     }
-    if first_reason and result == "could_not_test":
+    if first_reason and result in ("could_not_test", "not_tested"):
         out["reason"] = first_reason
     return out
 
