@@ -126,3 +126,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:47:19Z **Q5** product `envoy`: no-cert run generated no certificate (6/22 products).
 - 2027-01-01T05:47:35Z **Q5** product `etcd`: no-cert run generated no certificate (7/22 products).
 - 2027-01-01T05:47:43Z **Q5** product `gnutls`: no-cert run generated no certificate (8/22 products).
+- 2027-01-01T05:47:53Z **Q5** product `haproxy`: no-cert run generated no certificate (9/22 products).
