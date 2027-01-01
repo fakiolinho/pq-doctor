@@ -740,11 +740,11 @@ def _current_run_evidence_roots(prep: Prepared) -> list[Path]:
 
 
 def current_row_values(prep: Prepared, key: str) -> tuple[dict[str, str], dict[str, str], bool]:
-    """Return current-run gated results, A6 parameter results, and presence."""
+    """Return accepted/current gated results, A6 parameter results, and presence."""
     slug = key.replace("/", "-")
     v2: dict[str, Any] = {}
     p11: dict[str, Any] = {}
-    for root in _current_run_evidence_roots(prep):
+    for root in overlay.fast_pass_evidence_roots():
         rv = read_json(root / "profile-checks-v2" / slug / "profile-checks.json")
         if rv:
             v2.update(rv)
