@@ -96,6 +96,60 @@ fn worst_component(components: &[Value]) -> Option<&Value> {
         })
 }
 
+fn is_issuer_not_presented(tier: &Value) -> bool {
+    tier.get("reason").and_then(Value::as_str) == Some("issuer key not presented")
+}
+
+fn mark_issuer_not_presented(components: &mut [Value], tier: &mut Value) {
+    if tier.get("status").and_then(Value::as_str) != Some("not_determined") {
+        return;
+    }
+    let Some(obj) = tier.as_object_mut() else {
+        return;
+    };
+    obj.insert("reason".into(), json!("issuer key not presented"));
+    if let Some(last) = components.last_mut() {
+        if let Some(tier_obj) = last.get_mut("tier").and_then(Value::as_object_mut) {
+            tier_obj.insert("reason".into(), json!("issuer key not presented"));
+        }
+    }
+}
+
+fn headline_worst(components: &[Value]) -> (Option<&Value>, Option<String>) {
+    let mut worst: Option<&Value> = None;
+    let mut undetermined_signatures = 0usize;
+    for component in components {
+        let Some(tier) = component.get("tier") else {
+            continue;
+        };
+        if is_issuer_not_presented(tier) {
+            let role = component.get("role").and_then(Value::as_str).unwrap_or("");
+            if role.ends_with("signature") {
+                undetermined_signatures += 1;
+            }
+            continue;
+        }
+        let worse = worst.is_none_or(|current| {
+            tier_response_rank(tier.get("status").and_then(Value::as_str).unwrap_or(""))
+                > tier_response_rank(current.get("status").and_then(Value::as_str).unwrap_or(""))
+        });
+        if worse {
+            worst = Some(tier);
+        }
+    }
+    let note = (undetermined_signatures > 0).then(|| {
+        format!(
+            "{undetermined_signatures} signature{} not determined: issuer key not presented",
+            if undetermined_signatures == 1 {
+                ""
+            } else {
+                "s"
+            }
+        )
+    });
+    (worst, note)
+}
+
 fn parse_openssh_version(text: &str) -> Option<(u32, u32)> {
     let idx = text.find("OpenSSH_")?;
     let rest = &text[idx + "OpenSSH_".len()..];
@@ -210,6 +264,8 @@ pub fn annotate_findings(findings: &mut [Finding]) {
                         "sign",
                         Map::new(),
                     );
+                    let issuer_present =
+                        e.chain.get(1).is_some() || e.chain.first().is_some_and(|c| c.self_signed);
                     let issuer_params = e
                         .chain
                         .get(1)
@@ -221,7 +277,7 @@ pub fn annotate_findings(findings: &mut [Finding]) {
                                 .then(|| cert_params(cert))
                         })
                         .unwrap_or_default();
-                    add_signature_component(
+                    let mut sig_tier = add_signature_component(
                         &mut components,
                         "certificate_signature",
                         "certificate_signature_algorithms",
@@ -229,6 +285,9 @@ pub fn annotate_findings(findings: &mut [Finding]) {
                         issuer_params,
                         cert.not_before_unix,
                     );
+                    if !issuer_present {
+                        mark_issuer_not_presented(&mut components, &mut sig_tier);
+                    }
                 }
                 expected_cert_chain.extend(e.chain.iter());
                 for (index, cert) in e.chain.iter().enumerate() {
@@ -241,13 +300,14 @@ pub fn annotate_findings(findings: &mut [Finding]) {
                         "sign",
                         Map::new(),
                     );
+                    let issuer_present = e.chain.get(index + 1).is_some() || cert.self_signed;
                     let issuer_params = e
                         .chain
                         .get(index + 1)
                         .map(|c| cert_params(&c.info))
                         .or_else(|| cert.self_signed.then(|| cert_params(&cert.info)))
                         .unwrap_or_default();
-                    let sig_tier = add_signature_component(
+                    let mut sig_tier = add_signature_component(
                         &mut components,
                         "chain_signature",
                         "certificate_signature_algorithms",
@@ -255,6 +315,9 @@ pub fn annotate_findings(findings: &mut [Finding]) {
                         issuer_params,
                         cert.info.not_before_unix,
                     );
+                    if !issuer_present {
+                        mark_issuer_not_presented(&mut components, &mut sig_tier);
+                    }
                     let is_ca = cert.ca || cert.info.is_ca == Some(true);
                     if is_ca && label == "EC P-256" {
                         p256_ca = true;
@@ -493,7 +556,10 @@ pub fn annotate_findings(findings: &mut [Finding]) {
                 }));
             }
         }
-        let worst = worst_component(&components).cloned();
+        let (headline_tier, headline_note) = headline_worst(&components);
+        let worst = headline_tier
+            .cloned()
+            .or_else(|| worst_component(&components).cloned());
         let (status, changes_on, changes_to, record_id) = match worst {
             Some(tier) => (
                 tier.get("status").cloned().unwrap_or(Value::Null),
@@ -516,6 +582,9 @@ pub fn annotate_findings(findings: &mut [Finding]) {
         obj.insert("catalog_version".into(), json!(catalog_version));
         obj.insert("as_of".into(), json!(as_of));
         obj.insert("components".into(), json!(components));
+        if let Some(note) = headline_note {
+            obj.insert("headline_note".into(), json!(note));
+        }
         if f.check == "ssh-keys" {
             obj.insert(
                 "ssh_mldsa44_ed25519_supported".into(),
@@ -565,7 +634,31 @@ pub fn closing_line(findings: &[Finding]) -> String {
         if singular { "" } else { "s" },
         current_as_of()
     );
-    format!("{post_quantum} {classical}")
+    let mut notes = std::collections::BTreeMap::<String, usize>::new();
+    for f in &judged {
+        if let Some(note) = f
+            .nist
+            .as_ref()
+            .and_then(|nist| nist.get("headline_note"))
+            .and_then(Value::as_str)
+        {
+            *notes.entry(note.to_string()).or_default() += 1;
+        }
+    }
+    let suffix = if notes.is_empty() {
+        String::new()
+    } else {
+        let mut parts = Vec::new();
+        for (note, count) in notes {
+            parts.push(if count == 1 {
+                note
+            } else {
+                format!("{count} rows: {note}")
+            });
+        }
+        format!(" {}", parts.join("; ")) + "."
+    };
+    format!("{post_quantum} {classical}{suffix}")
 }
 
 /// True when any component of a finding's NIST tier is disallowed for new use.
@@ -783,6 +876,40 @@ mod tests {
             .iter()
             .any(|c| c["identifier"] == "DSA" && c["tier"]["status"] == "disallowed"));
         configure(None, None).unwrap();
+    }
+
+    #[test]
+    fn issuer_not_presented_signature_stays_out_of_headline() {
+        let components = vec![
+            json!({"role": "chain_key", "tier": {"status": "acceptable", "changes_on": "2029-01-01"}}),
+            json!({"role": "chain_signature", "tier": {"status": "not_determined", "reason": "issuer key not presented"}}),
+        ];
+        let (worst, note) = headline_worst(&components);
+        assert_eq!(worst.unwrap()["status"], "acceptable");
+        assert_eq!(
+            note.as_deref(),
+            Some("1 signature not determined: issuer key not presented")
+        );
+        let label = short_label(&json!({
+            "status": "acceptable",
+            "changes_on": "2029-01-01",
+            "headline_note": note.unwrap(),
+        }));
+        assert!(label.contains("acceptable (changes 2029-01-01)"), "{label}");
+        assert!(
+            label.contains("1 signature not determined: issuer key not presented"),
+            "{label}"
+        );
+        let mut finding = Finding::new("tls example", Status::Pq, "x");
+        finding.nist = Some(json!({
+            "status": "acceptable",
+            "headline_note": "1 signature not determined: issuer key not presented",
+        }));
+        let line = closing_line(&[finding]);
+        assert!(
+            line.contains("1 signature not determined: issuer key not presented"),
+            "{line}"
+        );
     }
 
     #[test]
