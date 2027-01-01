@@ -7,6 +7,12 @@ Future<void> main(List<String> args) async {
   final caPath = Platform.environment['PQ_INDEX_CA'] ?? '/harness/tls/tls.crt';
   final context = SecurityContext(withTrustedRoots: false)
     ..setTrustedCertificates(caPath);
+  final certPath = Platform.environment['PQ_CLIENT_CERT'];
+  final keyPath = Platform.environment['PQ_CLIENT_KEY'];
+  if (certPath != null && certPath.isNotEmpty && keyPath != null && keyPath.isNotEmpty) {
+    context.useCertificateChain(certPath);
+    context.usePrivateKey(keyPath);
+  }
   final client = HttpClient(context: context);
   final request = await client.getUrl(Uri.parse(url));
   final response = await request.close();

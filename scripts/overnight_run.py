@@ -113,9 +113,17 @@ def already_measured(queue: str, key: str, checks: list[str] | None = None) -> b
     return all(isinstance(data.get(field_by[check]), dict) for check in checks if check in field_by)
 
 
-def measure_task(queue: str, key: str, timeout: int) -> dict[str, Any]:
+def control_file_for(queue: str) -> Path:
+    return ROOT / "index" / "results" / "evidence" / "profile-1.1" / "controls" / f"{queue}.json"
+
+
+def measure_task(queue: str, key: str, timeout: int, control_file: Path | None = None) -> dict[str, Any]:
+    env = os.environ.copy()
+    if control_file is not None:
+        env["PQ_PROFILE_CONTROL_FILE"] = str(control_file)
     if queue == "q2":
-        cmd = [PYTHON, "scripts/measure_profile_checks.py", "--case-key", key]
+        checks_arg = env.get("PQ_PROFILE_Q2_CHECKS", "k2,k3,a5,a6")
+        cmd = [PYTHON, "scripts/measure_profile_checks.py", "--case-key", key, "--checks", checks_arg]
         checks = None
     elif queue == "q3":
         cmd = [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "a3"]
@@ -128,7 +136,7 @@ def measure_task(queue: str, key: str, timeout: int) -> dict[str, Any]:
         checks = ["c4", "c6"]
     started = time.time()
     try:
-        proc = run(cmd, timeout=timeout, check=False)
+        proc = run(cmd, timeout=timeout, check=False, env=env)
         ok = proc.returncode == 0
         detail = (proc.stdout or "")[-1200:] + (proc.stderr or "")[-800:]
         return {"key": key, "ok": ok, "detail": detail.strip(), "seconds": round(time.time() - started, 1)}
@@ -157,19 +165,49 @@ def commit_and_push(paths: list[str], message: str) -> str | None:
     return run(["git", "rev-parse", "--short", "HEAD"], timeout=30).stdout.strip()
 
 
-def run_client_queue(queue: str, workers: int, timeout: int, limit_products: int | None = None) -> None:
+def run_client_queue(
+    queue: str,
+    workers: int,
+    timeout: int,
+    limit_products: int | None = None,
+    *,
+    force: bool = False,
+    only_products: set[str] | None = None,
+    run_controls: bool = False,
+) -> None:
     grouped = products_for(queue)
+    if only_products:
+        grouped = {pid: keys for pid, keys in grouped.items() if pid in only_products}
     if limit_products:
         grouped = dict(list(grouped.items())[:limit_products])
+    control_file = control_file_for(queue)
+    if run_controls:
+        append_log(f"**{queue.upper()}** controls: running positive/negative controls before measurements.")
+        proc = run([PYTHON, "scripts/profile_controls.py", queue], timeout=900, check=False)
+        payload = overlay.read_json(control_file) or {}
+        append_log(
+            f"**{queue.upper()}** controls: {'passed' if payload.get('passed') else 'FAILED'} "
+            + json.dumps({k: bool(v.get('passed')) for k, v in (payload.get('checks') or {}).items()}, sort_keys=True)
+        )
+        commit_and_push(
+            ["overnight-log.md", "index/results/evidence/profile-1.1/controls"],
+            f"overnight({queue}): controls {'pass' if payload.get('passed') else 'failed'}",
+        )
     total = sum(len(v) for v in grouped.values())
     append_log(f"**{queue.upper()}** started: {len(grouped)} products, {total} client-tls rows, workers={workers}.")
     done_rows = 0
     for product_id, keys in grouped.items():
-        pending = [k for k in keys if not already_measured(queue, k, ["a3"] if queue == "q3" else ["c4", "c6"])]
+        def should_rerun(key: str) -> bool:
+            if not force:
+                return not already_measured(queue, key, ["a3"] if queue == "q3" else ["c4", "c6"])
+            if queue == "q4" and key.startswith("openssh/"):
+                return not already_measured(queue, key, ["c4", "c6"])
+            return True
+        pending = [k for k in keys if should_rerun(k)]
         results_by_key = {k: {"key": k, "ok": True, "detail": "already measured", "seconds": 0.0} for k in keys if k not in pending}
         if pending:
             with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-                futures = {pool.submit(measure_task, queue, key, timeout): key for key in pending}
+                futures = {pool.submit(measure_task, queue, key, timeout, control_file): key for key in pending}
                 for future in concurrent.futures.as_completed(futures):
                     key = futures[future]
                     try:
@@ -198,8 +236,144 @@ def run_client_queue(queue: str, workers: int, timeout: int, limit_products: int
                 paths.append(f"index/results/evidence/profile-1.1/{slug}")
         if queue == "q4" and product_id == "openssh":
             paths.append("index/results/evidence/profile-1.1/ssh-reference")
+        if control_file.exists():
+            paths.append(f"index/results/evidence/profile-1.1/controls/{queue}.json")
         commit_message = f"overnight({queue}): {product_id} ({ok_count}/{len(keys)} rows)"
         sha = commit_and_push(paths, commit_message)
+        print(f"{summary} commit={sha}", flush=True)
+
+
+def _product_image_tags(product: dict[str, Any]) -> set[str]:
+    tags: set[str] = set()
+    for case in product.get("cases") or []:
+        if not isinstance(case, dict) or case.get("harness") != "client-tls":
+            continue
+        platform = str(case.get("platform") or "")
+        if not platform:
+            continue
+        if platform.startswith("dockerfile:"):
+            dockerfile = ROOT / platform.split(":", 1)[1]
+            if dockerfile.is_file():
+                import hashlib
+                tags.add("pq-profile-build-" + hashlib.sha256(dockerfile.read_bytes()).hexdigest()[:12])
+        else:
+            tags.add(platform)
+    return tags
+
+
+PROTECTED_IMAGES = {
+    "golang:1.27",
+    "alpine/openssl:3.5.10",
+    "alpine:3.22",
+    "docker.io/library/node:22-alpine",
+}
+
+
+def _cleanup_product_images(product: dict[str, Any]) -> None:
+    for tag in sorted(_product_image_tags(product) - PROTECTED_IMAGES):
+        run(["docker", "rmi", "-f", tag], timeout=120, check=False)
+
+
+def _rerun_row(product: dict[str, Any], key: str, timeout: int) -> dict[str, Any]:
+    started = time.time()
+    details: list[str] = []
+    ok = True
+    commands: list[tuple[str, list[str], Path]] = [
+        (
+            "k2k3a5",
+            [PYTHON, "scripts/measure_profile_checks.py", "--case-key", key, "--checks", "k2,k3,a5"],
+            control_file_for("q2"),
+        ),
+        (
+            "c4c6",
+            [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "c4,c6"],
+            control_file_for("q4"),
+        ),
+    ]
+    if product.get("id") in ("node", "bun"):
+        commands.append((
+            "a3",
+            [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "a3"],
+            control_file_for("q3"),
+        ))
+    for label, cmd, control_file in commands:
+        env = os.environ.copy()
+        if control_file.is_file():
+            env["PQ_PROFILE_CONTROL_FILE"] = str(control_file)
+        try:
+            proc = run(cmd, timeout=timeout, check=False, env=env)
+            if proc.returncode != 0:
+                ok = False
+                details.append(f"{label}: exit {proc.returncode}: {(proc.stderr or proc.stdout)[-400:]}")
+        except subprocess.TimeoutExpired:
+            ok = False
+            details.append(f"{label}: timeout after {timeout}s")
+        except Exception as exc:  # noqa: BLE001
+            ok = False
+            details.append(f"{label}: {exc}")
+    return {"key": key, "ok": ok, "detail": " | ".join(details), "seconds": round(time.time() - started, 1)}
+
+
+def run_rerun_queue(workers: int, timeout: int, only_products: set[str] | None = None, skip_controls: bool = False) -> None:
+    grouped = products_for("q4")
+    # Only client-tls rows are part of the K2/K3/A5 and C4/C6 rerun.
+    cases = case_map()
+    grouped = {
+        pid: [k for k in keys if cases.get(k, (None, {}))[1].get("harness") == "client-tls"]
+        for pid, keys in grouped.items()
+    }
+    grouped = {pid: keys for pid, keys in sorted(grouped.items()) if keys}
+    if only_products:
+        grouped = {pid: keys for pid, keys in grouped.items() if pid in only_products}
+    if not skip_controls:
+        for queue in ("q2", "q3", "q4"):
+            append_log(f"**RERUN** controls {queue}: running.")
+            run([PYTHON, "scripts/profile_controls.py", queue], timeout=900, check=False)
+            payload = overlay.read_json(control_file_for(queue)) or {}
+            append_log(
+                f"**RERUN** controls {queue}: {'passed' if payload.get('passed') else 'FAILED'} "
+                + json.dumps({k: bool(v.get('passed')) for k, v in (payload.get('checks') or {}).items()}, sort_keys=True)
+            )
+        commit_and_push(
+            ["overnight-log.md", "index/results/evidence/profile-1.1/controls"],
+            "overnight(rerun): positive and negative controls",
+        )
+    total = sum(len(v) for v in grouped.values())
+    append_log(f"**RERUN** started: {len(grouped)} products, {total} client rows, workers={workers}.")
+    done_rows = 0
+    for product_id, keys in grouped.items():
+        product = next((p for p in lib.load_products() if str(p.get("id")) == product_id), {})
+        results_by_key: dict[str, Any] = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(_rerun_row, product, key, timeout): key for key in keys}
+            for future in concurrent.futures.as_completed(futures):
+                key = futures[future]
+                try:
+                    results_by_key[key] = future.result()
+                except Exception as exc:  # noqa: BLE001
+                    results_by_key[key] = {"key": key, "ok": False, "detail": str(exc), "seconds": 0.0}
+        ok_count = sum(1 for item in results_by_key.values() if item.get("ok"))
+        done_rows += len(keys)
+        failures = [item for item in results_by_key.values() if not item.get("ok")]
+        summary = f"**RERUN** product `{product_id}`: {ok_count}/{len(keys)} rows rerun"
+        if failures:
+            summary += "; failures: " + "; ".join(
+                f"`{f['key']}` ({str(f['detail']).replace(chr(10), ' ')[:240]})" for f in failures
+            )
+        summary += f" ({done_rows}/{total} rows in rerun)."
+        append_log(summary)
+        refresh_overlay()
+        paths = [
+            "overnight-log.md",
+            "index/results/overlays/profile-1.1/index.json",
+            f"index/results/overlays/profile-1.1/cases/{product_id}.json",
+        ]
+        for key in keys:
+            slug = key.replace("/", "-")
+            paths.append(f"index/results/evidence/profile-checks-v2/{slug}")
+            paths.append(f"index/results/evidence/profile-1.1/{slug}")
+        sha = commit_and_push(paths, f"overnight(rerun): {product_id} ({ok_count}/{len(keys)} rows)")
+        _cleanup_product_images(product)
         print(f"{summary} commit={sha}", flush=True)
 
 
@@ -371,13 +545,23 @@ def run_morning() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("queue", choices=["q2", "q3", "q4", "q5", "q6", "morning"])
+    parser.add_argument("queue", choices=["q2", "q3", "q4", "q5", "q6", "rerun", "morning"])
     parser.add_argument("--workers", type=int, default=int(os.environ.get("PQ_OVERNIGHT_WORKERS", "4")))
     parser.add_argument("--timeout", type=int, default=int(os.environ.get("PQ_OVERNIGHT_ROW_TIMEOUT", "300")))
     parser.add_argument("--limit-products", type=int, default=None)
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--only-products", default="")
+    parser.add_argument("--run-controls", action="store_true")
     args = parser.parse_args()
+    only_products = {p.strip() for p in args.only_products.split(",") if p.strip()} or None
     if args.queue in ("q2", "q3", "q4"):
-        run_client_queue(args.queue, args.workers, args.timeout, args.limit_products)
+        run_client_queue(
+            args.queue, args.workers, args.timeout, args.limit_products,
+            force=args.force, only_products=only_products, run_controls=args.run_controls,
+        )
+        return 0
+    if args.queue == "rerun":
+        run_rerun_queue(args.workers, args.timeout, only_products=only_products)
         return 0
     if args.queue == "q5":
         run_q5(args.limit_products)

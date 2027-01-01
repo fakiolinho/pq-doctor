@@ -1,6 +1,6 @@
 // Minimal Go crypto/tls reference server for measurement-rules v2.
 // Usage: reference_server.go <cert> <key> <ca> <mode>
-// mode: plain | pqonly | mtls
+// mode: plain | pqonly | mtls | classical-only | interim | group:<CurveID>
 package main
 
 import (
@@ -9,7 +9,19 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 )
+
+var curveByName = map[string]tls.CurveID{
+	"x25519":                tls.X25519,
+	"secp256r1":             tls.CurveP256,
+	"secp384r1":             tls.CurveP384,
+	"secp521r1":             tls.CurveP521,
+	"x25519mlkem768":        tls.X25519MLKEM768,
+	"secp256r1mlkem768":     tls.SecP256r1MLKEM768,
+	"secp384r1mlkem1024":    tls.SecP384r1MLKEM1024,
+	"mlkem1024":             tls.MLKEM1024,
+}
 
 func main() {
 	if len(os.Args) != 5 {
@@ -23,10 +35,28 @@ func main() {
 		panic(err)
 	}
 	cfg.Certificates = []tls.Certificate{cert}
-	if mode == "pqonly" {
+	switch {
+	case mode == "pqonly":
 		cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
-	}
-	if mode == "mtls" {
+	case mode == "classical-only":
+		cfg.CurvePreferences = []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384}
+	case mode == "interim":
+		cfg.CurvePreferences = []tls.CurveID{
+			tls.X25519MLKEM768,
+			tls.SecP256r1MLKEM768,
+			tls.SecP384r1MLKEM1024,
+			tls.MLKEM1024,
+			tls.CurveP384,
+		}
+	case strings.HasPrefix(mode, "group:"):
+		name := strings.ToLower(strings.TrimPrefix(mode, "group:"))
+		curve, ok := curveByName[name]
+		if !ok {
+			fmt.Fprintf(os.Stderr, "unsupported Go group: %s\n", name)
+			os.Exit(2)
+		}
+		cfg.CurvePreferences = []tls.CurveID{curve}
+	case mode == "mtls":
 		pem, err := os.ReadFile(caPath)
 		if err != nil {
 			panic(err)

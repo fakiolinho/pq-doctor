@@ -10,6 +10,10 @@ http = Net::HTTP.new(url.host, url.port)
 http.use_ssl = true
 http.ca_file = ca
 http.verify_mode = OpenSSL::SSL::VERIFY_PEER
+if ENV["PQ_CLIENT_CERT"] && ENV["PQ_CLIENT_KEY"]
+  http.cert = OpenSSL::X509::Certificate.new(File.read(ENV["PQ_CLIENT_CERT"]))
+  http.key = OpenSSL::PKey.read(File.read(ENV["PQ_CLIENT_KEY"]))
+end
 
 response = http.get(url.request_uri)
 unless response.code == "200" && response.body.match?(/^kex=/)

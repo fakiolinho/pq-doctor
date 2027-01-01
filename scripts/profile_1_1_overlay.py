@@ -303,9 +303,19 @@ def p256_ca_boolean(chain: list[dict[str, Any]] | None) -> bool | None:
     return None
 
 
+DSA_EXACT_ALGORITHMS = {
+    "dsa_sha1", "dsa_sha224", "dsa_sha256", "dsa_sha384", "dsa_sha512",
+    "dsa", "ssh-dss",
+}
+
+
+def is_dsa_algorithm(value: str) -> bool:
+    """Match only whole known DSA algorithm names from the mapping table."""
+    return str(value or "").strip().lower() in DSA_EXACT_ALGORITHMS
+
+
 def contrast_dsa(text: str) -> bool:
-    lowered = str(text or "").lower().replace("ml-dsa", "mldsa").replace("ml_dsa", "mldsa")
-    return bool(re.search(r"(?:^|[^a-z])dsa(?:$|[^a-z_])", lowered) or "dsa_" in lowered or "dsawith" in lowered)
+    return is_dsa_algorithm(text)
 
 
 def weak_c5_observation(row: dict[str, Any], raw: dict[str, Any] | None, protocol: str, ev: dict[str, Any]) -> tuple[bool, list[str], bool]:
@@ -338,7 +348,7 @@ def weak_c5_observation(row: dict[str, Any], raw: dict[str, Any] | None, protoco
             if isinstance(values, list):
                 fields.extend(str(item) for item in values)
     blob = " ".join(fields)
-    if contrast_dsa(blob) or "ssh-dss" in blob.lower():
+    if any(is_dsa_algorithm(value) for value in fields):
         reasons.append("DSA offered or accepted")
     lowered = blob.lower()
     for token in ("diffie-hellman-group1-sha1", "modp1024", "modp1536", "ffdhe1024", "ffdhe1536"):
@@ -383,9 +393,9 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "classical_path_exercised", "selected_group", "server_signature_algorithm",
         "p256_ca_in_chain", "chrome_date", "public_web_endpoint", "changes_on",
         "as_of", "catalog_version", "mapping_note", "note",
-        "selected_groups", "supported_groups", "preference_only", "reference_server",
+        "selected_groups", "peer_selected_groups", "supported_groups", "preference_only", "reference_server",
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
-        "ssh_host_key_tiers",
+        "ssh_host_key_tiers", "chosen_group",
     ):
         if extra in payload:
             out[extra] = payload[extra]
@@ -479,12 +489,13 @@ def build_plan(
     # harness for server-tls and mobile harness certificates; public for endpoints.
     origin = measurement.get("certificate_origin")
     if not origin:
+        # Harness/server rows (including OS base-image rows that run the
+        # harness's own local TLS server) carry the harness certificate unless
+        # a no-certificate product_default run actually captured a product cert.
         if protocol == "ssh":
-            origin = "product_default"
+            origin = None
         elif row.get("test_certificate") is True:
             origin = "harness"
-        elif protocol == "tls" and role == "server" and ev.get("cert"):
-            origin = "product_default"
         elif protocol == "tls" and role == "server":
             origin = "harness"
     plan["certificate_origin"] = origin
@@ -716,22 +727,29 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
                     idx = plan.get("ssh_host_queries", {}).get(negotiated, -1)
                     tier = tier_at(idx)
                     if not negotiated:
+                        extra = {"ssh_host_key_tiers": host_tiers}
+                        if origin is not None:
+                            extra["certificate_origin"] = origin
                         checks[cid] = dated_payload(
-                            cid, "not_tested", {"certificate_origin": origin, "ssh_host_key_tiers": host_tiers},
+                            cid, "not_tested", extra,
                             reason="negotiated SSH host-key type not recorded",
                         )
                     elif tier is None:
+                        extra = {"ssh_host_key_tiers": host_tiers}
+                        if origin is not None:
+                            extra["certificate_origin"] = origin
                         checks[cid] = dated_payload(
-                            cid, "not_tested", {"certificate_origin": origin, "ssh_host_key_tiers": host_tiers},
+                            cid, "not_tested", extra,
                             reason="no NIST tier result for negotiated SSH host key",
                         )
                     else:
                         r, extra = tier_result(tier)
                         extra.update({
-                            "certificate_origin": origin,
                             "ssh_negotiated_host_key": negotiated,
                             "ssh_host_key_tiers": host_tiers,
                         })
+                        if origin is not None:
+                            extra["certificate_origin"] = origin
                         checks[cid] = dated_payload(cid, r, extra, reason=extra.get("reason"))
                 else:
                     leaf_tier = tier_at(plan.get("leaf_query", -1))
@@ -920,15 +938,17 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             levels[level] = "pass"
         else:
             levels[level] = "incomplete"
-    return {
+    out = {
         "key": row["key"],
         "profile_version": PROFILE_VERSION,
         "checks": checks,
         "levels": levels,
         "protocol": protocol,
         "role": role,
-        "certificate_origin": plan.get("certificate_origin"),
     }
+    if plan.get("certificate_origin") is not None:
+        out["certificate_origin"] = plan.get("certificate_origin")
+    return out
 
 
 def build_overlay(as_of: str = DEFAULT_AS_OF, *, write: bool = True) -> dict[str, Any]:

@@ -1242,6 +1242,19 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(c1.get("pass"), 228)
         self.assertEqual(c1.get("deprecated"), 10)
         self.assertEqual(c1.get("not_tested"), 11)
+        product_default_origins = [
+            key for key, item in cases.items()
+            for cid in ("C2", "C3")
+            if item["checks"][cid].get("certificate_origin") == "product_default"
+        ]
+        self.assertEqual(product_default_origins, [])
+        for key, item in cases.items():
+            if item["protocol"] == "tls" and item["role"] == "server" and key.split("/", 1)[0] not in {"bitcoin-core", "ethereum-geth", "solana"}:
+                self.assertEqual(item["checks"]["C2"].get("certificate_origin"), "harness", key)
+                self.assertEqual(item["checks"]["C2"]["result"], "not_tested", key)
+                self.assertEqual(item["checks"]["C2"].get("reason"), "certificate supplied by the harness", key)
+                self.assertEqual(item["checks"]["C3"]["result"], "not_tested", key)
+                self.assertEqual(item["checks"]["C3"].get("reason"), "certificate supplied by the harness", key)
         pilot = cases["elixir/1.19/client/default/debian-slim"]
         self.assertEqual(pilot["checks"]["A3"]["result"], "pass")
         self.assertEqual(pilot["checks"]["A3"]["test_chain"]["ca_key"], "P-384")
@@ -1278,6 +1291,14 @@ class IndexTests(unittest.TestCase):
                 self.assertEqual(entry["checks"]["C3"].get("chrome_date"), "2027-03-15", endpoint_id)
             self.assertEqual(entry["checks"]["C4"]["result"], "not_applicable", endpoint_id)
             self.assertEqual(entry["checks"]["S1"]["result"], "not_applicable", endpoint_id)
+
+    def test_c5_dsa_matcher_is_exact_algorithm_not_substring(self):
+        import profile_1_1_overlay as overlay
+
+        for value in ("dsa_sha1", "dsa_sha224", "dsa_sha256", "dsa_sha384", "dsa_sha512", "DSA", "ssh-dss"):
+            self.assertTrue(overlay.is_dsa_algorithm(value), value)
+        for value in ("ecdsa_secp256r1_sha256", "ML-DSA-65", "ecdsa-sha2-nistp256", "not_dsa_sha256"):
+            self.assertFalse(overlay.is_dsa_algorithm(value), value)
 
     def test_staged_profile_checks_are_structured_and_complete(self):
         import hashlib

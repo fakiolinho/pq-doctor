@@ -30,9 +30,19 @@ func main() {
 		fmt.Fprintln(os.Stderr, "could not parse CA certificate")
 		os.Exit(1)
 	}
+	tlsConfig := &tls.Config{RootCAs: pool}
+	if certPath := os.Getenv("PQ_CLIENT_CERT"); certPath != "" {
+		keyPath := os.Getenv("PQ_CLIENT_KEY")
+		cert, err := tls.LoadX509KeyPair(certPath, keyPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		tlsConfig.Certificates = []tls.Certificate{cert}
+	}
 	client := &http.Client{
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{RootCAs: pool},
+			TLSClientConfig: tlsConfig,
 		},
 	}
 	resp, err := client.Get(url)

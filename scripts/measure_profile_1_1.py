@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -49,15 +50,33 @@ def _client_hello(trace: dict[str, Any]) -> dict[str, Any]:
 
 def _recompute_single_peer(peer_row: dict[str, Any], predicate) -> dict[str, Any]:
     passed_flags = []
+    outcomes = []
     for run_item in peer_row.get("runs") or []:
-        ok = bool(predicate(run_item))
+        prior_outcome = str(run_item.get("outcome") or "")
+        if prior_outcome == "could_not_test":
+            ok = False
+            outcomes.append("could_not_test")
+        else:
+            ok = bool(predicate(run_item))
+            outcomes.append("pass" if ok else "fail")
         run_item["passed"] = ok
         passed_flags.append(ok)
-    if len(set(passed_flags)) > 1:
+    if "could_not_test" in outcomes:
+        peer_row["result"] = "could_not_test"
+    elif len(set(outcomes)) > 1:
         peer_row["result"] = "unstable"
     else:
         peer_row["result"] = "pass" if all(passed_flags) else "fail"
     return peer_row
+
+
+def _control_failure(check_id: str) -> str:
+    if not os.environ.get("PQ_PROFILE_CONTROL_FILE"):
+        queue = "q3" if check_id == "A3" else "q4"
+        candidate = mpc.PROFILE_EVIDENCE_ROOT / "controls" / f"{queue}.json"
+        if candidate.is_file():
+            os.environ["PQ_PROFILE_CONTROL_FILE"] = str(candidate)
+    return mpc.profile_control_failure(check_id)
 
 
 def _with_controls(payload: dict[str, Any], out_dir: Path) -> dict[str, Any]:
@@ -72,6 +91,15 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, 
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("A3 measurement currently supports client-tls client rows")
+    override = _control_failure("A3")
+    if override:
+        payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        update_measurement(case_key, {
+            "a3_p384_chain": payload,
+            "test_chain": {"ca_key": "P-384"},
+            "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        })
+        return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
     out_dir = out_root / slug / "a3"
@@ -118,6 +146,14 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("C4 measurement currently supports client-tls client rows")
+    override = _control_failure("C4")
+    if override:
+        payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        update_measurement(case_key, {
+            "c4_classical_fallback": payload,
+            "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        })
+        return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
     out_dir = out_root / slug / "c4"
@@ -126,40 +162,61 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     client_command = str(case["client_command"])
     lab = mpc.DockerLab(out_dir)
     try:
-        peer_row = mpc.run_handshake(
-            lab, check_id="C4", peer="openssl", client_image=image,
-            client_command=client_command, cert_dir=CLASSICAL_REF_DIR,
-            ca=CLASSICAL_REF_DIR / "ca.crt", mode="plain", groups=C4_GROUPS,
-        )
+        peers = [
+            mpc.run_handshake(
+                lab, check_id="C4", peer="openssl", client_image=image,
+                client_command=client_command, cert_dir=CLASSICAL_REF_DIR,
+                ca=CLASSICAL_REF_DIR / "ca.crt", mode="plain", groups=C4_GROUPS,
+                timeout=40,
+            ),
+            mpc.run_handshake(
+                lab, check_id="C4", peer="go", client_image=image,
+                client_command=client_command, cert_dir=CLASSICAL_REF_DIR,
+                ca=CLASSICAL_REF_DIR / "ca.crt", mode="classical-only",
+                timeout=40,
+            ),
+        ]
     finally:
         lab.close()
 
     selected_groups: list[str] = []
     supported: list[str] = []
-    for run_item in peer_row.get("runs") or []:
-        trace = run_item.get("handshake_capture") or {}
-        group = str(run_item.get("group") or trace.get("selected_group") or "")
-        selected_groups.append(group)
-        hello = _client_hello(trace)
-        offered = [str(x) for x in (hello.get("supported_groups") or [])]
-        if offered and not supported:
-            supported = offered
-        run_item["selected_group"] = group
-        run_item["supported_groups"] = offered
+    per_peer: dict[str, Any] = {}
+    for peer_row in peers:
+        selected_for_peer: list[str] = []
+        for run_item in peer_row.get("runs") or []:
+            trace = run_item.get("handshake_capture") or {}
+            group = mpc.canonical_group(
+                str(run_item.get("group") or trace.get("selected_group") or "")
+            )
+            selected_for_peer.append(group)
+            selected_groups.append(group)
+            hello = _client_hello(trace)
+            offered = [str(x) for x in (hello.get("supported_groups") or [])]
+            if offered and not supported:
+                supported = offered
+            run_item["selected_group"] = group
+            run_item["supported_groups"] = offered
+        per_peer[peer_row["peer"]] = selected_for_peer
+        peer_row["selected_groups"] = selected_for_peer
+        peer_row["supported_groups"] = supported
 
     def acceptable(run_item: dict[str, Any]) -> bool:
         group = str(run_item.get("selected_group") or "").lower()
         return bool(run_item.get("response_ok")) and group in ("secp384r1", "secp521r1")
 
-    _recompute_single_peer(peer_row, acceptable)
-    payload = mpc.check_payload([peer_row], {
+    for peer_row in peers:
+        _recompute_single_peer(peer_row, acceptable)
+    payload = mpc.check_payload(peers, {
         "selected_group": selected_groups[0] if selected_groups else "",
         "selected_groups": selected_groups,
+        "peer_selected_groups": per_peer,
         "supported_groups": supported,
         "reference_server": {
             "groups": C4_GROUPS,
             "certificate": "EC P-384",
             "mode": "classical-only",
+            "peers": ["openssl", "go"],
         },
         "preference_only": True,
     })
@@ -175,6 +232,14 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("C6 measurement currently supports client-tls client rows")
+    override = _control_failure("C6")
+    if override:
+        payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        update_measurement(case_key, {
+            "c6_interim_path": payload,
+            "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        })
+        return payload
     image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
     out_dir = out_root / slug / "c6"
@@ -183,56 +248,77 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     client_command = str(case["client_command"])
     lab = mpc.DockerLab(out_dir)
     try:
-        peer_row = mpc.run_handshake(
-            lab, check_id="C6", peer="openssl", client_image=image,
-            client_command=client_command, cert_dir=CLASSICAL_REF_DIR,
-            ca=CLASSICAL_REF_DIR / "ca.crt", mode="plain",
-            groups=C6_GROUPS, sigalgs=C6_SIGALGS,
-        )
+        peers = [
+            mpc.run_handshake(
+                lab, check_id="C6", peer="openssl", client_image=image,
+                client_command=client_command, cert_dir=CLASSICAL_REF_DIR,
+                ca=CLASSICAL_REF_DIR / "ca.crt", mode="plain",
+                groups=C6_GROUPS, sigalgs=C6_SIGALGS, timeout=40,
+            ),
+            mpc.run_handshake(
+                lab, check_id="C6", peer="go", client_image=image,
+                client_command=client_command, cert_dir=CLASSICAL_REF_DIR,
+                ca=CLASSICAL_REF_DIR / "ca.crt", mode="interim", timeout=40,
+            ),
+        ]
     finally:
         lab.close()
-
-    selected_groups: list[str] = []
-    classical_flags: list[bool] = []
-    supported: list[str] = []
-    signature_algorithm = ""
-    for run_item in peer_row.get("runs") or []:
-        trace = run_item.get("handshake_capture") or {}
-        group = str(run_item.get("group") or trace.get("selected_group") or "")
-        selected_groups.append(group)
-        hello = _client_hello(trace)
-        offered = [str(x) for x in (hello.get("supported_groups") or [])]
-        if offered and not supported:
-            supported = offered
-        classical = group.lower() in ("secp384r1", "secp521r1")
-        classical_flags.append(classical)
-        run_item["selected_group"] = group
-        run_item["supported_groups"] = offered
-        run_item["classical_path_exercised"] = classical
-        server_log = run_item.get("probe_output", {}).get("server_log")
-        if server_log and (ROOT / str(server_log)).is_file():
-            text = (ROOT / str(server_log)).read_text(encoding="utf-8", errors="replace")
-            for token in ("ecdsa_secp384r1_sha384", "ecdsa_secp384r1_sha384"):
-                if token in text:
-                    signature_algorithm = token
-                    break
-        if not signature_algorithm:
-            signature_algorithm = C6_SIGALGS
 
     allowed = {
         "x25519mlkem768", "secp256r1mlkem768", "secp384r1mlkem1024",
         "mlkem768", "mlkem1024", "secp384r1", "secp521r1",
     }
+    selected_groups: list[str] = []
+    classical_flags: list[bool] = []
+    supported: list[str] = []
+    signature_algorithm = C6_SIGALGS
+    per_peer: dict[str, Any] = {}
+    for peer_row in peers:
+        selected_for_peer: list[str] = []
+        classical_for_peer: list[bool] = []
+        for run_item in peer_row.get("runs") or []:
+            trace = run_item.get("handshake_capture") or {}
+            group = mpc.canonical_group(
+                str(run_item.get("group") or trace.get("selected_group") or "")
+            )
+            selected_for_peer.append(group)
+            selected_groups.append(group)
+            hello = _client_hello(trace)
+            offered = [str(x) for x in (hello.get("supported_groups") or [])]
+            if offered and not supported:
+                supported = offered
+            classical = group.lower() in ("secp384r1", "secp521r1")
+            classical_for_peer.append(classical)
+            classical_flags.append(classical)
+            run_item["selected_group"] = group
+            run_item["supported_groups"] = offered
+            run_item["classical_path_exercised"] = classical
+            server_log = run_item.get("probe_output", {}).get("server_log")
+            if server_log and (ROOT / str(server_log)).is_file():
+                text = (ROOT / str(server_log)).read_text(encoding="utf-8", errors="replace")
+                if "ecdsa_secp384r1_sha384" in text:
+                    signature_algorithm = "ecdsa_secp384r1_sha384"
+        per_peer[peer_row["peer"]] = {
+            "selected_groups": selected_for_peer,
+            "classical_path_exercised": bool(classical_for_peer) and all(classical_for_peer),
+        }
+        peer_row["selected_groups"] = selected_for_peer
+        peer_row["classical_path_exercised"] = bool(classical_for_peer) and all(classical_for_peer)
+        peer_row["supported_groups"] = supported
 
     def acceptable(run_item: dict[str, Any]) -> bool:
         group = str(run_item.get("selected_group") or "").lower()
         return bool(run_item.get("response_ok")) and group in allowed
 
-    _recompute_single_peer(peer_row, acceptable)
-    classical_exercised = bool(classical_flags) and all(classical_flags) and peer_row["result"] == "pass"
-    payload = mpc.check_payload([peer_row], {
+    for peer_row in peers:
+        _recompute_single_peer(peer_row, acceptable)
+    classical_exercised = bool(classical_flags) and all(classical_flags) and all(
+        peer_row.get("result") == "pass" for peer_row in peers
+    )
+    payload = mpc.check_payload(peers, {
         "selected_group": selected_groups[0] if selected_groups else "",
         "selected_groups": selected_groups,
+        "peer_selected_groups": per_peer,
         "supported_groups": supported,
         "server_signature_algorithm": signature_algorithm,
         "classical_path_exercised": classical_exercised,
@@ -241,6 +327,7 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
                 "groups": C6_GROUPS,
                 "signature_schemes": C6_SIGALGS,
                 "certificate": "EC P-384",
+                "peers": ["openssl", "go"],
             },
         },
     })
