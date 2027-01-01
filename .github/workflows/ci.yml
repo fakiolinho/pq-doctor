@@ -40,6 +40,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fresh checkout clean and hash-pinned bytes
+        shell: bash
+        run: |
+          PY="$(command -v python3 || command -v python)"
+          test -z "$(git status --porcelain)"
+          "$PY" scripts/test_hash_pinned_bytes.py
+          git add --renormalize .
+          test -z "$(git status --porcelain)"
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy, rustfmt
@@ -68,10 +76,6 @@ jobs:
             echo "pq-doctor.exe imports the C runtime dynamically"; exit 1
           fi
           echo "no C runtime DLL imports"
-      - name: Hash-pinned files keep recorded bytes
-        if: runner.os == 'Windows'
-        shell: bash
-        run: python scripts/test_hash_pinned_bytes.py
       - name: Windows release binary NIST catalog check
         if: runner.os == 'Windows'
         shell: bash

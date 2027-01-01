@@ -1,17 +1,4 @@
-# Hash- and checksum-pinned files must keep exact bytes on every platform.
-# Text sources: preserve LF so recorded SHA-256 values match on Windows.
-data/nist/** text eol=lf
-index/** text eol=lf
-tests/fixtures/** text eol=lf
-lab/examples/** text eol=lf
-lab/testca/** text eol=lf
-Cargo.lock text eol=lf
-packaging/freebsd/security/pq-doctor/distinfo text eol=lf
-packages/published.json text eol=lf
-packages/npm/index.json text eol=lf
-packages/pypi/pq_index_data/data.json text eol=lf
-LICENSE-DATA text eol=lf
-
-# Binary files must never be converted.
-lab/testdata/** -text
-*.png -text
+# Byte-exact on every platform. Never convert line endings for any path:
+# hashed files (NIST catalog, captures, evidence, signed results, fixtures,
+# lab roots/testdata, certificates) must match their recorded SHA-256 bytes.
+* -text

@@ -331,9 +331,13 @@ pub fn short_label(tier: &Value) -> String {
         .get("status")
         .and_then(Value::as_str)
         .unwrap_or("unknown_identifier");
-    match tier.get("changes_on").and_then(Value::as_str) {
+    let base = match tier.get("changes_on").and_then(Value::as_str) {
         Some(date) => format!("{status} (changes {date})"),
         None => status.to_string(),
+    };
+    match tier.get("headline_note").and_then(Value::as_str) {
+        Some(note) => format!("{base}; {note}"),
+        None => base,
     }
 }
 
