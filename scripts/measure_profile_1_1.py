@@ -212,6 +212,7 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
     key_shares_by_peer: dict[str, list[list[str]]] = {}
     attempts_by_peer: dict[str, list[dict[str, Any]]] = {}
     server_groups = [mpc.canonical_group(item) for item in C4_GROUPS.split(":")]
+    server_group_keys = {item.lower() for item in server_groups}
     for peer_row in peers:
         selected_for_peer: list[str] = []
         shares_for_peer: list[list[str]] = []
@@ -233,8 +234,8 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
             if offered and not supported:
                 supported = offered
             first_key_share = shares[0] if shares else ""
-            first_supported = next((item for item in shares if item in server_groups), "")
-            accepted_first = bool((not hrr) and first_supported and group == first_supported)
+            first_supported = next((item for item in shares if item.lower() in server_group_keys), "")
+            accepted_first = bool((not hrr) and first_supported and group.lower() == first_supported.lower())
             run_item["selected_group"] = group
             run_item["negotiated_group"] = group
             run_item["supported_groups"] = offered
