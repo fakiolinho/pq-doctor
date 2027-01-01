@@ -106,3 +106,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:22:07Z **Q4** product `elixir`: 5/5 rows measured (36/134 rows in queue).
 - 2027-01-01T05:22:50Z **Q4** product `erlang`: 4/4 rows measured (40/134 rows in queue).
 - 2027-01-01T05:29:08Z **Q4** product `go`: 10/10 rows measured (50/134 rows in queue).
+- 2027-01-01T05:30:14Z **Q4** product `java`: 5/5 rows measured (55/134 rows in queue).
