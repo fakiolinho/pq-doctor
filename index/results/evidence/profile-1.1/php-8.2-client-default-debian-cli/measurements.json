@@ -510,7 +510,949 @@
       "chain_pem_sha256": "92ecb831a6fbeb5716115640ecec1054c335499f97d26364609d5975e0ef0cd1"
     }
   },
-  "measured_at": "2027-01-01T05:04:37Z",
+  "measured_at": "2027-01-01T05:36:18Z",
   "profile_checks_version": "1.1",
-  "case_key": "php/8.2/client/default/debian-cli"
+  "case_key": "php/8.2/client/default/debian-cli",
+  "c4_classical_fallback": {
+    "result": "fail",
+    "peers": [
+      {
+        "stack": "OpenSSL 3.5.10",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.server.log",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.stdout.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.stderr.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.server.log",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.stdout.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.stderr.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.server.log"
+        ]
+      }
+    ],
+    "repeats": 3,
+    "controls_passed": true,
+    "evidence": [
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.server.log",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.stdout.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.stderr.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.server.log",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.stdout.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.stderr.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.server.log",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/controls/controls.json"
+    ],
+    "runs": {
+      "openssl": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run1.server.log"
+          },
+          "group": "X25519",
+          "response_ok": true,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0x00a2",
+                  "0x00a3",
+                  "0x009f",
+                  "0xc027",
+                  "0xc023",
+                  "0xc013",
+                  "0xc009",
+                  "0xc028",
+                  "0xc024",
+                  "0xc014",
+                  "0xc00a",
+                  "0x0067",
+                  "0x0033",
+                  "0x0040",
+                  "0x006b",
+                  "0x0038",
+                  "0x0039",
+                  "0x009c",
+                  "0x009d",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0x0032",
+                  "0xc09c",
+                  "0x003c",
+                  "0x002f",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0x006a",
+                  "0xc09d",
+                  "0x003d",
+                  "0x0035",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc073",
+                  "0xc077",
+                  "0x00c4",
+                  "0x00c3",
+                  "0xc072",
+                  "0xc076",
+                  "0x00be",
+                  "0x00bd",
+                  "0x0088",
+                  "0x0087",
+                  "0x0045",
+                  "0x0044",
+                  "0xc051",
+                  "0xc050",
+                  "0x00c0",
+                  "0x00ba",
+                  "0x0084",
+                  "0x0041"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519:secp256r1:secp384r1",
+          "client_command": "php /harness/clients/php/request.php https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ]
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run2.server.log"
+          },
+          "group": "X25519",
+          "response_ok": true,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0x00a2",
+                  "0x00a3",
+                  "0x009f",
+                  "0xc027",
+                  "0xc023",
+                  "0xc013",
+                  "0xc009",
+                  "0xc028",
+                  "0xc024",
+                  "0xc014",
+                  "0xc00a",
+                  "0x0067",
+                  "0x0033",
+                  "0x0040",
+                  "0x006b",
+                  "0x0038",
+                  "0x0039",
+                  "0x009c",
+                  "0x009d",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0x0032",
+                  "0xc09c",
+                  "0x003c",
+                  "0x002f",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0x006a",
+                  "0xc09d",
+                  "0x003d",
+                  "0x0035",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc073",
+                  "0xc077",
+                  "0x00c4",
+                  "0x00c3",
+                  "0xc072",
+                  "0xc076",
+                  "0x00be",
+                  "0x00bd",
+                  "0x0088",
+                  "0x0087",
+                  "0x0045",
+                  "0x0044",
+                  "0xc051",
+                  "0xc050",
+                  "0x00c0",
+                  "0x00ba",
+                  "0x0084",
+                  "0x0041"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519:secp256r1:secp384r1",
+          "client_command": "php /harness/clients/php/request.php https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ]
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c4/C4/openssl-run3.server.log"
+          },
+          "group": "X25519",
+          "response_ok": true,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0x00a2",
+                  "0x00a3",
+                  "0x009f",
+                  "0xc027",
+                  "0xc023",
+                  "0xc013",
+                  "0xc009",
+                  "0xc028",
+                  "0xc024",
+                  "0xc014",
+                  "0xc00a",
+                  "0x0067",
+                  "0x0033",
+                  "0x0040",
+                  "0x006b",
+                  "0x0038",
+                  "0x0039",
+                  "0x009c",
+                  "0x009d",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0x0032",
+                  "0xc09c",
+                  "0x003c",
+                  "0x002f",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0x006a",
+                  "0xc09d",
+                  "0x003d",
+                  "0x0035",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc073",
+                  "0xc077",
+                  "0x00c4",
+                  "0x00c3",
+                  "0xc072",
+                  "0xc076",
+                  "0x00be",
+                  "0x00bd",
+                  "0x0088",
+                  "0x0087",
+                  "0x0045",
+                  "0x0044",
+                  "0xc051",
+                  "0xc050",
+                  "0x00c0",
+                  "0x00ba",
+                  "0x0084",
+                  "0x0041"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519:secp256r1:secp384r1",
+          "client_command": "php /harness/clients/php/request.php https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ]
+        }
+      ]
+    },
+    "selected_group": "X25519",
+    "selected_groups": [
+      "X25519",
+      "X25519",
+      "X25519"
+    ],
+    "supported_groups": [
+      "X25519MLKEM768",
+      "X25519",
+      "SecP256r1",
+      "X448",
+      "SecP384r1",
+      "SecP521r1",
+      "0x0100",
+      "0x0101"
+    ],
+    "reference_server": {
+      "groups": "X25519:secp256r1:secp384r1",
+      "certificate": "EC P-384",
+      "mode": "classical-only"
+    },
+    "preference_only": true
+  },
+  "c6_interim_path": {
+    "result": "pass",
+    "peers": [
+      {
+        "stack": "OpenSSL 3.5.10",
+        "result": "pass",
+        "evidence": [
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.server.log",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.stdout.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.stderr.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.server.log",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.stdout.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.stderr.txt",
+          "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.server.log"
+        ]
+      }
+    ],
+    "repeats": 3,
+    "controls_passed": true,
+    "evidence": [
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.server.log",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.stdout.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.stderr.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.server.log",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.stdout.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.stderr.txt",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.server.log",
+      "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/controls/controls.json"
+    ],
+    "runs": {
+      "openssl": [
+        {
+          "attempt": 1,
+          "passed": true,
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run1.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": true,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0x00a2",
+                  "0x00a3",
+                  "0x009f",
+                  "0xc027",
+                  "0xc023",
+                  "0xc013",
+                  "0xc009",
+                  "0xc028",
+                  "0xc024",
+                  "0xc014",
+                  "0xc00a",
+                  "0x0067",
+                  "0x0033",
+                  "0x0040",
+                  "0x006b",
+                  "0x0038",
+                  "0x0039",
+                  "0x009c",
+                  "0x009d",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0x0032",
+                  "0xc09c",
+                  "0x003c",
+                  "0x002f",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0x006a",
+                  "0xc09d",
+                  "0x003d",
+                  "0x0035",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc073",
+                  "0xc077",
+                  "0x00c4",
+                  "0x00c3",
+                  "0xc072",
+                  "0xc076",
+                  "0x00be",
+                  "0x00bd",
+                  "0x0088",
+                  "0x0087",
+                  "0x0045",
+                  "0x0044",
+                  "0xc051",
+                  "0xc050",
+                  "0x00c0",
+                  "0x00ba",
+                  "0x0084",
+                  "0x0041"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
+          "client_command": "php /harness/clients/php/request.php https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519MLKEM768",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ],
+          "classical_path_exercised": false
+        },
+        {
+          "attempt": 2,
+          "passed": true,
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run2.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": true,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0x00a2",
+                  "0x00a3",
+                  "0x009f",
+                  "0xc027",
+                  "0xc023",
+                  "0xc013",
+                  "0xc009",
+                  "0xc028",
+                  "0xc024",
+                  "0xc014",
+                  "0xc00a",
+                  "0x0067",
+                  "0x0033",
+                  "0x0040",
+                  "0x006b",
+                  "0x0038",
+                  "0x0039",
+                  "0x009c",
+                  "0x009d",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0x0032",
+                  "0xc09c",
+                  "0x003c",
+                  "0x002f",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0x006a",
+                  "0xc09d",
+                  "0x003d",
+                  "0x0035",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc073",
+                  "0xc077",
+                  "0x00c4",
+                  "0x00c3",
+                  "0xc072",
+                  "0xc076",
+                  "0x00be",
+                  "0x00bd",
+                  "0x0088",
+                  "0x0087",
+                  "0x0045",
+                  "0x0044",
+                  "0xc051",
+                  "0xc050",
+                  "0x00c0",
+                  "0x00ba",
+                  "0x0084",
+                  "0x0041"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
+          "client_command": "php /harness/clients/php/request.php https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519MLKEM768",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ],
+          "classical_path_exercised": false
+        },
+        {
+          "attempt": 3,
+          "passed": true,
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/php-8.2-client-default-debian-cli/c6/C6/openssl-run3.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": true,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0x00a2",
+                  "0x00a3",
+                  "0x009f",
+                  "0xc027",
+                  "0xc023",
+                  "0xc013",
+                  "0xc009",
+                  "0xc028",
+                  "0xc024",
+                  "0xc014",
+                  "0xc00a",
+                  "0x0067",
+                  "0x0033",
+                  "0x0040",
+                  "0x006b",
+                  "0x0038",
+                  "0x0039",
+                  "0x009c",
+                  "0x009d",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0x0032",
+                  "0xc09c",
+                  "0x003c",
+                  "0x002f",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0x006a",
+                  "0xc09d",
+                  "0x003d",
+                  "0x0035",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc073",
+                  "0xc077",
+                  "0x00c4",
+                  "0x00c3",
+                  "0xc072",
+                  "0xc076",
+                  "0x00be",
+                  "0x00bd",
+                  "0x0088",
+                  "0x0087",
+                  "0x0045",
+                  "0x0044",
+                  "0xc051",
+                  "0xc050",
+                  "0x00c0",
+                  "0x00ba",
+                  "0x0084",
+                  "0x0041"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
+          "client_command": "php /harness/clients/php/request.php https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519MLKEM768",
+          "supported_groups": [
+            "X25519MLKEM768",
+            "X25519",
+            "SecP256r1",
+            "X448",
+            "SecP384r1",
+            "SecP521r1",
+            "0x0100",
+            "0x0101"
+          ],
+          "classical_path_exercised": false
+        }
+      ]
+    },
+    "selected_group": "X25519MLKEM768",
+    "selected_groups": [
+      "X25519MLKEM768",
+      "X25519MLKEM768",
+      "X25519MLKEM768"
+    ],
+    "supported_groups": [
+      "X25519MLKEM768",
+      "X25519",
+      "SecP256r1",
+      "X448",
+      "SecP384r1",
+      "SecP521r1",
+      "0x0100",
+      "0x0101"
+    ],
+    "server_signature_algorithm": "ecdsa_secp384r1_sha384",
+    "classical_path_exercised": false,
+    "interim_path_handshake": {
+      "reference_server": {
+        "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+        "signature_schemes": "ecdsa_secp384r1_sha384",
+        "certificate": "EC P-384"
+      }
+    }
+  }
 }
