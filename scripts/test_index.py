@@ -1185,6 +1185,68 @@ class IndexTests(unittest.TestCase):
         data_validator = index_ci.load_validator(lib.INDEX_DIR / "schema" / "data_v1.schema.json")
         self.assertEqual(list(data_validator.iter_errors(v1)), [])
 
+    def test_profile_1_1_overlay_computes_23_cells_without_mutating_snapshot(self):
+        import copy
+        import index_ci
+
+        overlay_dir = ROOT / "index/results/overlays/profile-1.1"
+        index = json.loads((overlay_dir / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual(index["format"], "postquantumindex-profile-1.1-overlay-index/1")
+        self.assertEqual(index["profile_version"], "1.1")
+        self.assertTrue(index["provisional"])
+        self.assertEqual(index["frozen_snapshot"], "1.1.7")
+        self.assertEqual(index["rows"], 296)
+        self.assertEqual(index["rows_at_profile_1_1"], 0)
+        cases = {}
+        for path in sorted((overlay_dir / "cases").glob("*.json")):
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["profile_version"], "1.1")
+            cases.update(payload["cases"])
+        latest = lib.load_results()
+        rows = {row["key"]: row for row in latest["results"]}
+        self.assertEqual(set(cases), set(rows))
+        ids = [
+            "K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1",
+            "C1", "C2", "C3", "C4", "C5", "C6", "S1", "S2", "S3", "M1", "M2", "M3",
+        ]
+        validator = index_ci.load_validator(lib.INDEX_DIR / "schema" / "result.schema.json")
+        c1 = {}
+        for key, item in cases.items():
+            self.assertEqual(set(item["checks"]), set(ids), key)
+            self.assertEqual(set(item["levels"]), {"1", "2"}, key)
+            row = copy.deepcopy(rows[key])
+            row["profile_version"] = "1.1"
+            row["checks"] = item["checks"]
+            row["levels"] = item["levels"]
+            errors = list(validator.iter_errors({
+                "schema_version": "1", "generated_at": "2027-01-01T00:00:00Z", "results": [row],
+            }))
+            self.assertEqual(errors, [], key)
+            c1[item["checks"]["C1"]["result"]] = c1.get(item["checks"]["C1"]["result"], 0) + 1
+            if item["protocol"] == "ssh":
+                self.assertNotEqual(item["checks"]["K4"]["result"], "fail", key)
+                if item["checks"]["K4"]["result"] == "not_tested":
+                    self.assertEqual(
+                        item["checks"]["K4"]["reason"],
+                        "no ML-KEM-1024 key exchange method offered by this implementation",
+                        key,
+                    )
+            if item["checks"]["C2"].get("certificate_origin") == "harness":
+                self.assertEqual(item["checks"]["C2"]["result"], "not_tested", key)
+                self.assertEqual(item["checks"]["C2"]["reason"], "certificate supplied by the harness", key)
+                self.assertEqual(item["checks"]["C3"]["result"], "not_tested", key)
+                self.assertEqual(item["checks"]["C3"]["reason"], "certificate supplied by the harness", key)
+            if item["protocol"] == "blockchain":
+                self.assertTrue(all(value["result"] == "not_applicable" for value in item["checks"].values()), key)
+        self.assertEqual(c1.get("not_in_nist_catalog"), 42)
+        self.assertEqual(c1.get("pass"), 228)
+        self.assertEqual(c1.get("deprecated"), 10)
+        self.assertEqual(c1.get("not_tested"), 11)
+        # Existing published rows stay profile 1.0 in latest.json.
+        for row in latest["results"]:
+            self.assertEqual(row["profile_version"], "1.0", row["key"])
+            self.assertEqual(len(row["checks"]), 11, row["key"])
+
     def test_staged_profile_checks_are_structured_and_complete(self):
         import hashlib
         import index_profile
