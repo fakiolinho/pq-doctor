@@ -66,21 +66,27 @@ def batch_blob_bytes(paths: list[Path]) -> dict[str, bytes]:
         env["GIT_INDEX_FILE"] = str(index)
         env["GIT_OBJECT_DIRECTORY"] = str(objects)
         env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = str(git_path("objects"))
+        pathspec_file = tmp_path / "pathspec"
+        pathspec_file.write_bytes(b"\0".join(rel.encode("utf-8") for rel in rels) + b"\0")
         subprocess.run(
-            ["git", "add", "--renormalize", "--", *rels],
+            ["git", "add", "--renormalize", "--pathspec-from-file", str(pathspec_file),
+             "--pathspec-file-nul"],
             cwd=str(ROOT), env=env, capture_output=True, check=True,
         )
         listing = subprocess.run(
-            ["git", "ls-files", "-s", "-z", "--", *rels],
+            ["git", "ls-files", "-s", "-z"],
             cwd=str(ROOT), env=env, capture_output=True, check=True,
         ).stdout
+        rel_set = set(rels)
         oid_by_rel: dict[str, str] = {}
         for entry in listing.split(b"\0"):
             if not entry:
                 continue
             meta, raw_path = entry.split(b"\t", 1)
-            oid = meta.split()[1].decode()
-            oid_by_rel[raw_path.decode()] = oid
+            rel = raw_path.decode("utf-8")
+            if rel not in rel_set:
+                continue
+            oid_by_rel[rel] = meta.split()[1].decode()
         unique_oids = sorted(set(oid_by_rel.values()))
         if not unique_oids:
             return {}
