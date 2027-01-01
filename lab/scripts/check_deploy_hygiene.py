@@ -26,6 +26,7 @@ MUST_NOT_EXIST = [
 
 MUST_EXIST = [
     ".github/workflows/lab.yml",
+    ".github/PULL_REQUEST_TEMPLATE/lab.md",
     "lab/deploy/ci_hcloud_firewall.py",
     "lab/deploy/issue-public-cert.sh",
     "lab/deploy/provision.sh",
@@ -34,6 +35,10 @@ MUST_EXIST = [
     "lab/deploy/pq-lab-updater.service",
     "lab/deploy/pq-lab-updater.timer",
     "lab/deploy/setup-updater.sh",
+    "lab/scripts/check_lab_pr_gate.py",
+    "lab/scripts/test_check_lab_pr_gate.py",
+    "lab/scripts/review_diff.sh",
+    "lab/scripts/review_diff_table.py",
 ]
 
 
@@ -50,7 +55,19 @@ def main() -> int:
     for needle, why in [
         ("branches: [main]", "Lab workflow must run on pushes to main"),
         ("deploy:", "Lab workflow must have a deploy job"),
-        ("needs: [release]", "deploy must wait for the release build"),
+        ("needs: [release, pr-only-gate]", "deploy must wait for the release build and PR-only gate"),
+        ("pr-only-gate:", "Lab workflow must have a PR-only gate on main"),
+        ("check_lab_pr_gate.py", "main pushes touching lab/ must use the PR-only gate"),
+        ("review_diff.sh", "pull requests must run the behaviour diff"),
+        ("lab-review-diff", "behaviour diff table must be uploaded as a CI artifact"),
+        ("Verify live hosts against reviewed behaviour diff", "deploy must verify live hosts against the reviewed diff"),
+        ("review_diff.sh --live", "deploy must run the reviewed client set against live hosts"),
+        ("check_no_leaks.py", "tests must run check_no_leaks.py"),
+        ("check_tag_guards.py", "tests must run check_tag_guards.py"),
+        ("nameconstraints_test.sh", "tests must run nameconstraints_test.sh"),
+        ("contract_test.py", "tests must run contract_test.py"),
+        ("hygiene_test.py", "tests must run hygiene_test.py"),
+        ("check_generated.sh", "tests must run check_generated.sh"),
         ("github.event_name == 'push' && github.ref == 'refs/heads/main'", "deploy must run on main pushes only"),
         ("PQ_LAB_SSH_KEY", "deploy SSH key secret is required"),
         ("PQ_LAB_KNOWN_HOSTS", "deploy known-hosts secret is required"),
@@ -63,11 +80,37 @@ def main() -> int:
         ("/version", "deploy must verify the deployed commit"),
         ("rollback", "deploy must roll back on failure"),
         ("actions/download-artifact@", "deploy must use the release artifact"),
+        ("test_check_lab_pr_gate.py", "tests must run the PR-only gate unit tests"),
+        ("persist-credentials: false", "checkouts must not persist credentials"),
+        ("lookup-only: true", "rust-cache must not restore caches in the release workflow"),
+        ("safe.directory", "cargo jobs must trust the workspace for gitoxide"),
+        ("deploy-backup exists: a previous deploy was never verified", "deploy must stop on a leftover backup"),
+        ("pq-doctor must not be in the deploy bundle", "deploy must keep pq-doctor out of the server bundle"),
+        ("pq-doctor-linux-x86_64", "deploy verification must use the release pq-doctor binary"),
     ]:
         if needle not in workflow:
             errors.append(f"lab.yml: missing {why} ({needle})")
     if "if: always()" not in workflow:
         errors.append("lab.yml: firewall restore must run even on failure")
+    runbook = (ROOT / "lab/RUNBOOK.md").read_text(encoding="utf-8")
+    for needle, why in [
+        ("lab/<topic>", "document the lab/<topic> branch pattern"),
+        ("previous deploy was never verified", "document manual recovery from a leftover deploy backup"),
+        ("required reviewer", "recommend a required reviewer on the lab-production environment"),
+        ("does not restore", "state exactly what rollback does not restore"),
+    ]:
+        if needle not in runbook:
+            errors.append(f"lab/RUNBOOK.md must {why} ({needle})")
+    if "disallow direct pushes" in runbook.lower() or "do not allow direct pushes" in runbook.lower():
+        errors.append("lab/RUNBOOK.md must not suggest disallowing direct pushes to main (measurement runs push data)")
+
+    provision = (ROOT / "lab/deploy/provision.sh").read_text(encoding="utf-8")
+    if "pq-doctor" in provision:
+        errors.append("provision.sh must not install pq-doctor on the server")
+
+    gate_script = (ROOT / "lab/scripts/check_lab_pr_gate.py").read_text(encoding="utf-8")
+    if "Merge pull request" in gate_script:
+        errors.append("check_lab_pr_gate.py must not trust the merge commit subject")
 
     cert = (ROOT / "lab/deploy/issue-public-cert.sh").read_text(encoding="utf-8")
     if "--key-type ecdsa" not in cert or "--elliptic-curve secp384r1" not in cert:
