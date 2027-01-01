@@ -83,6 +83,7 @@ def main() -> int:
         ("test_check_lab_pr_gate.py", "tests must run the PR-only gate unit tests"),
         ("persist-credentials: false", "checkouts must not persist credentials"),
         ("lookup-only: true", "rust-cache must not restore caches in the release workflow"),
+        ("safe.directory", "cargo jobs must trust the workspace for gitoxide"),
         ("deploy-backup exists: a previous deploy was never verified", "deploy must stop on a leftover backup"),
         ("pq-doctor must not be in the deploy bundle", "deploy must keep pq-doctor out of the server bundle"),
         ("pq-doctor-linux-x86_64", "deploy verification must use the release pq-doctor binary"),
