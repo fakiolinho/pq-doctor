@@ -78,6 +78,9 @@ def fast_pass_evidence_roots() -> list[Path]:
     if not base.is_dir():
         return roots
     for run_dir in sorted(p for p in base.iterdir() if p.is_dir()):
+        summary = read_json(run_dir / "summary.json") or {}
+        if summary.get("void"):
+            continue
         for candidate in sorted(p for p in run_dir.iterdir() if p.is_dir()):
             if candidate.name == "evidence" or (candidate.name.startswith("retry-") and candidate.name.endswith("-evidence")):
                 roots.append(candidate)
@@ -1306,6 +1309,19 @@ def build_overlay(as_of: str = DEFAULT_AS_OF, *, write: bool = True) -> dict[str
             "result_counts": dict(sorted(result_counts.items())),
             "catalog_version_by_check": {"C1": catalog_version, "C2": catalog_version, "C3": catalog_version},
         }
+        void_runs: list[dict[str, str]] = []
+        fast_base = OVERLAY_DIR / "fast-pass"
+        if fast_base.is_dir():
+            for run_dir in sorted(p for p in fast_base.iterdir() if p.is_dir()):
+                summary = read_json(run_dir / "summary.json") or {}
+                if summary.get("void"):
+                    void_runs.append({
+                        "run_id": run_dir.name,
+                        "status": str(summary.get("void")),
+                        "path": f"fast-pass/{run_dir.name}",
+                    })
+        if void_runs:
+            index["void_runs"] = void_runs
         OVERLAY_DIR.mkdir(parents=True, exist_ok=True)
         (OVERLAY_DIR / "index.json").write_text(
             json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8"

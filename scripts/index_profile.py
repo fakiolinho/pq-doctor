@@ -243,6 +243,12 @@ def load_staged_evidence(directory: Path = STAGED_EVIDENCE_DIR) -> dict[str, dic
     fast_base = ROOT / "index/results/overlays/profile-1.1/fast-pass"
     if fast_base.is_dir():
         for run_dir in sorted(p for p in fast_base.iterdir() if p.is_dir()):
+            try:
+                summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                summary = {}
+            if isinstance(summary, dict) and summary.get("void"):
+                continue
             for candidate in sorted(p for p in run_dir.iterdir() if p.is_dir()):
                 if candidate.name == "evidence" or (candidate.name.startswith("retry-") and candidate.name.endswith("-evidence")):
                     paths.extend(sorted((candidate / "profile-checks-v2").glob("*/profile-checks.json")))

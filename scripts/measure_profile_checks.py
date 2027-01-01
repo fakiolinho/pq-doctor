@@ -11,6 +11,7 @@ published 1.1.7 snapshot or package files.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -641,6 +642,33 @@ _READY_IMAGES: set[str] = set()
 _READY_IMAGES_LOCK = threading.Lock()
 _FILE_HASH_CACHE: dict[str, str] = {}
 _FILE_HASH_LOCK = threading.Lock()
+_CACHE_BUILD_LOCK = threading.RLock()
+
+
+class _cache_build_guard:
+    """Serialize cache-build writes across worker threads and processes."""
+    def __enter__(self):
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        _CACHE_BUILD_LOCK.acquire()
+        self._fh = open(CACHE_DIR / ".cache-build.lock", "a+")
+        fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
+        finally:
+            self._fh.close()
+            _CACHE_BUILD_LOCK.release()
+        return False
+
+
+def _atomic_copy(src: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + f".tmp-{os.getpid()}-{uuid.uuid4().hex[:8]}")
+    shutil.copy2(src, tmp)
+    os.chmod(tmp, 0o755)
+    os.replace(tmp, dest)
 
 
 def set_controls_cache(controls: dict[str, Any]) -> None:
@@ -678,21 +706,23 @@ def _cached_go_server() -> Path:
     if dest.is_file():
         dest.chmod(0o755)
         return dest
-    out = Path(tempfile.mkdtemp(prefix="pq-go-server-"))
-    try:
-        run([
-            "docker", "run", "--rm", "--entrypoint", "sh",
-            "-v", f"{src}:/src/reference_server.go:ro",
-            "-v", f"{out}:/out",
-            GO_BUILDER, "-c",
-            "GO111MODULE=off CGO_ENABLED=0 go build -o /out/reference_server /src/reference_server.go",
-        ], timeout=300)
-        built = out / "reference_server"
-        shutil.copy2(built, dest)
-        dest.chmod(0o755)
-        return dest
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
+    with _cache_build_guard():
+        if dest.is_file():
+            dest.chmod(0o755)
+            return dest
+        out = Path(tempfile.mkdtemp(prefix="pq-go-server-"))
+        try:
+            run([
+                "docker", "run", "--rm", "--entrypoint", "sh",
+                "-v", f"{src}:/src/reference_server.go:ro",
+                "-v", f"{out}:/out",
+                GO_BUILDER, "-c",
+                "GO111MODULE=off CGO_ENABLED=0 go build -o /out/reference_server /src/reference_server.go",
+            ], timeout=300)
+            _atomic_copy(out / "reference_server", dest)
+            return dest
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
 
 
 def _cached_attempt_proxy() -> Path:
@@ -703,21 +733,23 @@ def _cached_attempt_proxy() -> Path:
     if dest.is_file():
         dest.chmod(0o755)
         return dest
-    out = Path(tempfile.mkdtemp(prefix="pq-go-proxy-"))
-    try:
-        run([
-            "docker", "run", "--rm", "--entrypoint", "sh",
-            "-v", f"{src}:/src/attempt_proxy.go:ro",
-            "-v", f"{out}:/out",
-            GO_BUILDER, "-c",
-            "GO111MODULE=off CGO_ENABLED=0 go build -o /out/attempt_proxy /src/attempt_proxy.go",
-        ], timeout=300)
-        built = out / "attempt_proxy"
-        shutil.copy2(built, dest)
-        dest.chmod(0o755)
-        return dest
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
+    with _cache_build_guard():
+        if dest.is_file():
+            dest.chmod(0o755)
+            return dest
+        out = Path(tempfile.mkdtemp(prefix="pq-go-proxy-"))
+        try:
+            run([
+                "docker", "run", "--rm", "--entrypoint", "sh",
+                "-v", f"{src}:/src/attempt_proxy.go:ro",
+                "-v", f"{out}:/out",
+                GO_BUILDER, "-c",
+                "GO111MODULE=off CGO_ENABLED=0 go build -o /out/attempt_proxy /src/attempt_proxy.go",
+            ], timeout=300)
+            _atomic_copy(out / "attempt_proxy", dest)
+            return dest
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
 
 
 def _cached_controls(out_dir: Path) -> dict[str, Any]:
@@ -1290,19 +1322,21 @@ def convert_go_key(source: Path, dest: Path) -> Path:
     cache_dir.mkdir(parents=True, exist_ok=True)
     cached = cache_dir / f"{digest}-{source.name}"
     if not cached.is_file():
-        tmp = Path(tempfile.mkdtemp(prefix="pq-go-key-"))
-        try:
-            src_dir = source.parent
-            run([
-                "docker", "run", "--rm", "--entrypoint", "sh",
-                "-v", f"{src_dir.resolve()}:/in:ro",
-                "-v", f"{tmp.resolve()}:/out",
-                OPENSSL_IMAGE, "-c",
-                f"openssl pkey -in /in/{source.name} -provparam ml-dsa.output_formats=seed-only -out /out/{source.name}",
-            ])
-            shutil.copy2(tmp / source.name, cached)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+        with _cache_build_guard():
+            if not cached.is_file():
+                tmp = Path(tempfile.mkdtemp(prefix="pq-go-key-"))
+                try:
+                    src_dir = source.parent
+                    run([
+                        "docker", "run", "--rm", "--entrypoint", "sh",
+                        "-v", f"{src_dir.resolve()}:/in:ro",
+                        "-v", f"{tmp.resolve()}:/out",
+                        OPENSSL_IMAGE, "-c",
+                        f"openssl pkey -in /in/{source.name} -provparam ml-dsa.output_formats=seed-only -out /out/{source.name}",
+                    ])
+                    _atomic_copy(tmp / source.name, cached)
+                finally:
+                    shutil.rmtree(tmp, ignore_errors=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(cached, dest)
     return dest

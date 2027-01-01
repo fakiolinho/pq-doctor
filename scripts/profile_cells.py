@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ import measure_profile_1_1 as mp11  # noqa: E402
 CHECKS = ("K2", "K3", "A5", "A6", "A3", "C4", "C6")
 _CHECKS_CACHE: list[dict[str, Any]] | None = None
 _FIXTURE_CACHE: dict[str, str] = {}
+_CACHE_LOCK = threading.Lock()
 
 
 def _sha(text: str) -> str:
@@ -91,9 +93,11 @@ def harness_commit() -> str:
 
 def check_definition_hash(check_id: str) -> str:
     global _CHECKS_CACHE
-    if _CHECKS_CACHE is None:
-        _CHECKS_CACHE = index_profile.load_checks()
-    definition = next((item for item in _CHECKS_CACHE if str(item.get("id")) == check_id), None)
+    with _CACHE_LOCK:
+        if _CHECKS_CACHE is None:
+            _CHECKS_CACHE = index_profile.load_checks()
+        checks = _CHECKS_CACHE
+    definition = next((item for item in checks if str(item.get("id")) == check_id), None)
     if definition is None:
         return _sha(f"missing:{check_id}")
     return _sha(json.dumps(definition, sort_keys=True, separators=(",", ":")))
@@ -175,7 +179,8 @@ def _tree_hash(directories: list[Path]) -> str:
 
 
 def certificate_fixture_hash(check_id: str) -> str:
-    cached = _FIXTURE_CACHE.get(check_id)
+    with _CACHE_LOCK:
+        cached = _FIXTURE_CACHE.get(check_id)
     if cached:
         return cached
     tls = ROOT / "index" / "harness" / "tls"
@@ -190,7 +195,8 @@ def certificate_fixture_hash(check_id: str) -> str:
     else:
         dirs = []
     value = _tree_hash(dirs)
-    _FIXTURE_CACHE[check_id] = value
+    with _CACHE_LOCK:
+        _FIXTURE_CACHE[check_id] = value
     return value
 
 

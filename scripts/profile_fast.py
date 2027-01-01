@@ -416,7 +416,7 @@ def calibrate_start_limits(prep: Prepared, rows: list[dict[str, Any]], workers: 
             p95 = ordered[idx]
         else:
             p95 = 0.5
-        limit = max(0.2, round(p95 * 2.0, 2))
+        limit = max(5.0, round(p95 * 2.0, 2))
         prep.start_limits[pid] = limit
         item["p95"] = round(p95, 4)
         item["start_limit"] = limit
@@ -426,6 +426,7 @@ def calibrate_start_limits(prep: Prepared, rows: list[dict[str, Any]], workers: 
         "run_id": prep.run_id,
         "source": "5 persistent-container docker-exec start-marker samples per client family at pass concurrency; go/dotnet/dart/dart precompiled outside attempts",
         "families": prep.calibration,
+        "start_limit_floor_seconds": 5.0,
         "connect_limit_seconds": 5.0,
         "tls_handshake_limit_seconds": 15.0,
     })
@@ -701,6 +702,155 @@ def collect_start_stats(prep: Prepared, rows: list[dict[str, Any]], case_map: di
     return report, {key: set(checks) for key, checks in affected.items()}
 
 
+PARAM_FIELD = {"ML-DSA-44": "all_mldsa_44", "ML-DSA-65": "all_mldsa_65", "ML-DSA-87": "all_mldsa_87"}
+
+
+def load_accepted_overlay_cases() -> dict[str, dict[str, Any]]:
+    cases: dict[str, dict[str, Any]] = {}
+    for path in sorted(overlay.CASES_DIR.glob("*.json")):
+        data = read_json(path)
+        cases.update(data.get("cases") or {})
+    return cases
+
+
+def _current_run_evidence_roots(prep: Prepared) -> list[Path]:
+    roots = [prep.evidence_root]
+    for path in sorted(prep.out_dir.iterdir()):
+        if path.is_dir() and path.name.startswith("retry-") and path.name.endswith("-evidence"):
+            roots.append(path)
+    return roots
+
+
+def current_row_values(prep: Prepared, key: str) -> tuple[dict[str, str], dict[str, str], bool]:
+    """Return current-run gated results, A6 parameter results, and presence."""
+    slug = key.replace("/", "-")
+    v2: dict[str, Any] = {}
+    p11: dict[str, Any] = {}
+    for root in _current_run_evidence_roots(prep):
+        rv = read_json(root / "profile-checks-v2" / slug / "profile-checks.json")
+        if rv:
+            v2.update(rv)
+        rp = read_json(root / "profile-1.1" / slug / "measurements.json")
+        if rp:
+            p11.update(rp)
+    present = bool(v2 or p11)
+    values: dict[str, str] = {}
+    for cid, field in (("K2", "pq_only_handshake"), ("K3", "retry_handshake"), ("A5", "mtls_handshake")):
+        payload = v2.get(field) if isinstance(v2.get(field), dict) else {}
+        values[cid] = str(payload.get("result") or "could_not_test") if v2 else "could_not_test"
+    cases = v2.get("signature_cases") if isinstance(v2.get("signature_cases"), dict) else {}
+    param_results: dict[str, str] = {}
+    statuses = []
+    for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
+        entry = cases.get(name) if isinstance(cases.get(name), dict) else {}
+        status = str(entry.get("result") or "")
+        param_results[name] = status
+        statuses.append(status)
+    if not cases or len([s for s in statuses if s]) != 3:
+        values["A6"] = "could_not_test"
+    elif "unstable" in statuses:
+        values["A6"] = "could_not_test"
+    elif any(s == "fail" for s in statuses):
+        values["A6"] = "fail"
+    elif all(s == "pass" for s in statuses):
+        values["A6"] = "pass"
+    else:
+        values["A6"] = "could_not_test"
+    for cid, field in (("A3", "a3_p384_chain"), ("C4", "c4_classical_fallback"), ("C6", "c6_interim_path")):
+        payload = p11.get(field) if isinstance(p11.get(field), dict) else {}
+        values[cid] = str(payload.get("result") or "could_not_test") if p11 else "could_not_test"
+    return values, param_results, present
+
+
+def evaluate_health_gate(
+    prep: Prepared,
+    row_keys: list[str],
+    accepted_cases: dict[str, dict[str, Any]],
+    latest_rows: dict[str, dict[str, Any]],
+    explanations: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    explanations = explanations or {}
+    violations: list[dict[str, Any]] = []
+    if not row_keys:
+        return {"rows": 0, "checks": {}, "violations": [], "passed": True}
+    all_checks = sorted(next(iter(accepted_cases.values()))["checks"].keys()) if accepted_cases else list(CHECKS)
+    current_gated: dict[str, dict[str, str]] = {}
+    current_params: dict[str, dict[str, str]] = {}
+    present_map: dict[str, bool] = {}
+    for key in row_keys:
+        vals, params, present = current_row_values(prep, key)
+        current_gated[key] = vals
+        current_params[key] = params
+        present_map[key] = present
+    metrics: dict[str, Any] = {}
+    n = len(row_keys)
+    for cid in all_checks:
+        base_results = []
+        cur_results = []
+        for key in row_keys:
+            accepted_checks = (accepted_cases.get(key) or {}).get("checks") or {}
+            base = str((accepted_checks.get(cid) or {}).get("result") or "")
+            base_results.append(base)
+            if cid in CHECKS:
+                cur_results.append(current_gated[key].get(cid, "could_not_test"))
+            else:
+                cur_results.append(base)
+        could_count = sum(1 for value in cur_results if value == "could_not_test")
+        base_pass = sum(1 for value in base_results if value == "pass")
+        cur_pass = sum(1 for value in cur_results if value == "pass")
+        drop_pct = round(100.0 * (base_pass - cur_pass) / base_pass, 2) if base_pass else 0.0
+        metrics[cid] = {
+            "could_not_test": could_count,
+            "could_not_test_pct": round(100.0 * could_count / n, 2),
+            "baseline_pass": base_pass,
+            "current_pass": cur_pass,
+            "pass_drop_pct": drop_pct,
+        }
+        if could_count > 0.10 * n:
+            violations.append({
+                "gate": "could_not_test",
+                "check": cid,
+                "count": could_count,
+                "rows": n,
+                "threshold_pct": 10.0,
+                "detail": f"{could_count}/{n} rows ({100.0 * could_count / n:.1f}%) are could_not_test",
+            })
+        if base_pass > 0 and drop_pct > 15.0 and cid not in explanations:
+            violations.append({
+                "gate": "pass_drop",
+                "check": cid,
+                "baseline_pass": base_pass,
+                "current_pass": cur_pass,
+                "drop_pct": drop_pct,
+                "detail": f"pass count dropped {drop_pct:.1f}% ({base_pass} -> {cur_pass}) without an accepted explanation",
+            })
+    for key in row_keys:
+        accepted_checks = (accepted_cases.get(key) or {}).get("checks") or {}
+        a2 = str((accepted_checks.get("A2") or {}).get("result") or "")
+        if a2 != "pass":
+            continue
+        row = latest_rows.get(key) or {}
+        chain = row.get("signature_mldsa_chain") if isinstance(row.get("signature_mldsa_chain"), dict) else {}
+        used = str(chain.get("certificate_key") or row.get("certificate_key") or "ML-DSA-65")
+        field = PARAM_FIELD.get(used, "all_mldsa_65")
+        if current_params.get(key, {}).get(field) == "fail":
+            violations.append({
+                "gate": "a2_a6_parameter",
+                "row": key,
+                "check": "A6",
+                "parameter_set": used,
+                "field": field,
+                "detail": f"A2 pass and A6 fail at {used} ({field})",
+            })
+    return {
+        "rows": n,
+        "checks": metrics,
+        "violations": violations,
+        "passed": not violations,
+        "missing_evidence_rows": sum(1 for key in row_keys if not present_map.get(key)),
+    }
+
+
 def latest_existing_evidence(slug: str) -> tuple[dict[str, Any], dict[str, Any]]:
     v2: dict[str, Any] = {}
     p11: dict[str, Any] = {}
@@ -828,6 +978,7 @@ def worker_loop(
     results_queue: "queue.Queue[dict[str, Any]]",
     error_lock: threading.Lock,
     force: bool,
+    stop_event: threading.Event | None = None,
 ) -> None:
     lab_out = prep.out_dir / "labs" / f"worker-{worker_id}"
     lab_out.mkdir(parents=True, exist_ok=True)
@@ -836,6 +987,8 @@ def worker_loop(
     mpc.CLIENT_PERSISTENT.set(True)
     try:
         while True:
+            if stop_event is not None and stop_event.is_set():
+                break
             try:
                 task = task_queue.get_nowait()
             except queue.Empty:
@@ -924,7 +1077,10 @@ def main() -> int:
     print(f"[prepare] client prewarm in {prep.timing.get('prebuild_clients', 0):.1f}s", flush=True)
     calibrate_start_limits(prep, rows, args.workers)
     run_controls_once(prep, force=args.force)
-    refresh_overlay(cells.judging_date())
+    accepted_cases = load_accepted_overlay_cases()
+    latest_rows = {str(item.get("key")): item for item in (lib.load_results().get("results") or [])}
+    explanations = read_json(OVERLAY_DIR / "health-gate-explanations.json")
+    health_evaluations: list[dict[str, Any]] = []
 
     task_queue: "queue.Queue[tuple[Any, ...]]" = queue.Queue()
     for row in rows:
@@ -932,13 +1088,14 @@ def main() -> int:
         task_queue.put((row, product, case, None, None, prep.v2_root, prep.p11_root))
     results_queue: "queue.Queue[dict[str, Any]]" = queue.Queue()
     error_lock = threading.Lock()
+    stop_event = threading.Event()
     workers = max(1, min(args.workers, len(rows)))
     threads = []
     overall_start = time.time()
     for idx in range(workers):
         t = threading.Thread(
             target=worker_loop,
-            args=(prep, idx, task_queue, results_queue, error_lock, args.force),
+            args=(prep, idx, task_queue, results_queue, error_lock, args.force, stop_event),
             name=f"profile-worker-{idx}",
             daemon=True,
         )
@@ -948,8 +1105,7 @@ def main() -> int:
     completed: list[dict[str, Any]] = []
     batch_keys: list[str] = []
     last_commit = time.time()
-    commit_paths_extra: list[str] = []
-    while len(completed) < len(rows):
+    while len(completed) < len(rows) and not stop_event.is_set():
         item = results_queue.get()
         completed.append(item)
         batch_keys.append(str(item["key"]))
@@ -958,14 +1114,51 @@ def main() -> int:
             f"wall={item['wall_seconds']}s ran={','.join(item['ran']) or '-'} reused={len(item['reused'])} ok={item['ok']}",
             flush=True,
         )
+        if len(completed) % 25 == 0:
+            health = evaluate_health_gate(
+                prep, [str(x["key"]) for x in completed], accepted_cases, latest_rows, explanations,
+            )
+            record = {"at_row": len(completed), "phase": "periodic", **health}
+            health_evaluations.append(record)
+            write_json(prep.out_dir / "health-gate-report.json", {
+                "generated_at": now(), "run_id": prep.run_id, "evaluations": health_evaluations,
+            })
+            print(
+                f"[health] row {len(completed)}: passed={health['passed']} violations={len(health['violations'])}",
+                flush=True,
+            )
+            if not health["passed"]:
+                stop_event.set()
+                while True:
+                    try:
+                        task_queue.get_nowait()
+                        task_queue.task_done()
+                    except queue.Empty:
+                        break
+                print(f"[health] STOP at row {len(completed)}; no overlay changes or commits", flush=True)
+                break
         now_ts = time.time()
         if not args.no_batch_commit and (len(batch_keys) >= args.batch_rows or now_ts - last_commit >= args.batch_seconds):
             paths = [f"index/results/overlays/profile-1.1/fast-pass/{prep.run_id}"]
+            for key in batch_keys:
+                slug = key.replace("/", "-")
+                paths.extend([
+                    f"index/results/overlays/profile-1.1/fast-pass/{prep.run_id}/evidence/profile-checks-v2/{slug}",
+                    f"index/results/overlays/profile-1.1/fast-pass/{prep.run_id}/evidence/profile-1.1/{slug}",
+                    f"index/results/overlays/profile-1.1/fast-pass/{prep.run_id}/timings/{slug}.json",
+                ])
             commit_batch(paths, f"overnight(fast-profile): batch {len(completed)}/{len(rows)} rows")
             batch_keys = []
             last_commit = time.time()
     for t in threads:
         t.join()
+    if stop_event.is_set():
+        resource_stop.set()
+        resource_thread.join(timeout=3)
+        with_resource = dict(resource_state)
+        with_resource["finished_at"] = now()
+        write_json(prep.out_dir / "resource-summary.json", with_resource)
+        return 3
     initial_stat_report, affected = collect_start_stats(prep, rows, case_map)
     retry_records: list[dict[str, Any]] = []
     combined_completed = list(completed)
@@ -976,6 +1169,7 @@ def main() -> int:
     retry_round = 0
     while affected and retry_round < 2:
         retry_round += 1
+        retry_started = time.time()
         retry_queue: "queue.Queue[tuple[Any, ...]]" = queue.Queue()
         retry_cells: dict[str, list[str]] = {}
         retry_evidence_root = prep.out_dir / f"retry-{retry_round}-evidence"
@@ -1016,6 +1210,7 @@ def main() -> int:
             "round": retry_round,
             "factor": retry_factor,
             "cells": retry_cells,
+            "wall_seconds": round(time.time() - retry_started, 2),
             "results": [{"key": item["key"], "ran": item["ran"], "ok": item["ok"], "limit": item.get("start_limit_used")} for item in retry_results],
         })
         retry_factor *= 2.0
@@ -1029,6 +1224,25 @@ def main() -> int:
         "retries": retry_records,
     }
     write_json(prep.out_dir / "start-limit-report.json", start_report)
+    final_health = evaluate_health_gate(
+        prep, [str(r["key"]) for r in rows], accepted_cases, latest_rows, explanations,
+    )
+    health_evaluations.append({"at_row": len(rows), "phase": "final", **final_health})
+    write_json(prep.out_dir / "health-gate-report.json", {
+        "generated_at": now(), "run_id": prep.run_id, "evaluations": health_evaluations,
+    })
+    print(
+        f"[health] final: passed={final_health['passed']} violations={len(final_health['violations'])}",
+        flush=True,
+    )
+    if not final_health["passed"]:
+        resource_stop.set()
+        resource_thread.join(timeout=3)
+        with_resource = dict(resource_state)
+        with_resource["finished_at"] = now()
+        write_json(prep.out_dir / "resource-summary.json", with_resource)
+        print(f"[health] STOP at final gate; no overlay changes or commits", flush=True)
+        return 3
     wall = time.time() - overall_start
     refresh_overlay(cells.judging_date())
     gate_result: dict[str, Any] = {}
@@ -1068,6 +1282,7 @@ def main() -> int:
         "prep_timing": dict(prep.timing),
         "start_limits": prep.start_limits,
         "gates": gate_result,
+        "health_gate": final_health,
         "start_limit_report": start_report,
         "failed_rows": [item["key"] for item in failed],
         "completed_at": now(),
