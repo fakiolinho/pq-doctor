@@ -118,14 +118,10 @@
         "A5": {
           "controls_passed": null,
           "evidence": [],
-          "peers": [
-            {
-              "result": "not_tested",
-              "stack": "unrecorded"
-            }
-          ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
+          "evidence_commit": "d8fc99a6",
+          "peers": [],
+          "reason": "harness cannot present a client certificate for this client",
+          "repeats": 0,
           "result": "not_tested"
         },
         "A6": {
@@ -197,8 +193,30 @@
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/controls/controls.json"
           ],
+          "evidence_commit": "d8fc99a6",
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "X25519",
+              ""
+            ],
+            "openssl": [
+              "",
+              "",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -212,23 +230,46 @@
                 "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c4/C4/go-run3.server.log"
+              ],
+              "result": "could_not_test",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
-          "result": "fail",
-          "selected_group": "X25519",
+          "result": "could_not_test",
+          "selected_group": "",
           "selected_groups": [
+            "",
+            "",
             "X25519",
             "X25519",
-            "X25519"
+            "X25519",
+            ""
           ],
           "supported_groups": [
             "X25519",
@@ -257,7 +298,7 @@
           "result": "fail"
         },
         "C6": {
-          "classical_path_exercised": true,
+          "classical_path_exercised": false,
           "controls_passed": true,
           "evidence": [
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run1.stdout.txt",
@@ -269,13 +310,45 @@
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/controls/controls.json"
           ],
+          "evidence_commit": "d8fc99a6",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": true,
+              "selected_groups": [
+                "SecP384r1",
+                "SecP384r1",
+                "SecP384r1"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "",
+                "",
+                "SecP384r1"
+              ]
             }
           },
           "peers": [
@@ -291,14 +364,33 @@
                 "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/openssl-run3.server.log"
               ],
-              "result": "pass",
+              "result": "could_not_test",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2404/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "repeats": 3,
-          "result": "pass",
-          "selected_group": "SecP384r1",
+          "result": "could_not_test",
+          "selected_group": "",
           "selected_groups": [
+            "",
+            "",
+            "SecP384r1",
             "SecP384r1",
             "SecP384r1",
             "SecP384r1"
@@ -330,29 +422,80 @@
           "result": "fail"
         },
         "K2": {
-          "controls_passed": null,
-          "evidence": [],
+          "controls_passed": true,
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.server.log"
+          ],
+          "evidence_commit": "d8fc99a6",
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "pq_only_offer": false,
+          "repeats": 3,
+          "result": "fail"
         },
         "K3": {
-          "controls_passed": null,
-          "evidence": [],
+          "controls_passed": true,
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K3-preflight/openssl-run1.server.log"
+          ],
+          "evidence_commit": "d8fc99a6",
           "peers": [
             {
               "result": "not_tested",
-              "stack": "unrecorded"
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
           "result": "not_tested"
         },
         "K4": {
@@ -409,16 +552,35 @@
         },
         "R1": {
           "controls_passed": null,
-          "evidence": [],
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/openssl-run3.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2404/K2/go-run3.server.log"
+          ],
           "peers": [
             {
-              "result": "not_applicable",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a capture from this run",
+          "reason": "K2 failed and peer sent TLS alert handshake_failure",
           "repeats": 1,
-          "result": "not_applicable"
+          "result": "pass"
         },
         "S1": {
           "controls_passed": null,
@@ -585,14 +747,10 @@
         "A5": {
           "controls_passed": null,
           "evidence": [],
-          "peers": [
-            {
-              "result": "not_tested",
-              "stack": "unrecorded"
-            }
-          ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
+          "evidence_commit": "d8fc99a6",
+          "peers": [],
+          "reason": "harness cannot present a client certificate for this client",
+          "repeats": 0,
           "result": "not_tested"
         },
         "A6": {
@@ -664,8 +822,30 @@
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/controls/controls.json"
           ],
+          "evidence_commit": "d8fc99a6",
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "",
+              "X25519"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -681,20 +861,43 @@
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/go-run3.server.log"
+              ],
+              "result": "could_not_test",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
-          "result": "fail",
+          "result": "could_not_test",
           "selected_group": "X25519",
           "selected_groups": [
             "X25519",
             "X25519",
+            "X25519",
+            "X25519",
+            "",
             "X25519"
           ],
           "supported_groups": [
@@ -734,13 +937,45 @@
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/controls/controls.json"
           ],
+          "evidence_commit": "d8fc99a6",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                ""
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
             }
           },
           "peers": [
@@ -758,15 +993,34 @@
               ],
               "result": "pass",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/go-run3.server.log"
+              ],
+              "result": "could_not_test",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "repeats": 3,
-          "result": "pass",
+          "result": "could_not_test",
           "selected_group": "X25519MLKEM768",
           "selected_groups": [
             "X25519MLKEM768",
             "X25519MLKEM768",
-            "X25519MLKEM768"
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            ""
           ],
           "server_signature_algorithm": "ecdsa_secp384r1_sha384",
           "supported_groups": [
@@ -793,29 +1047,80 @@
           "result": "pass"
         },
         "K2": {
-          "controls_passed": null,
-          "evidence": [],
+          "controls_passed": true,
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run3.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run3.server.log"
+          ],
+          "evidence_commit": "d8fc99a6",
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run1.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run2.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/openssl-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run1.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run1.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run1.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run2.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run2.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run2.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run3.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run3.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K2/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "pq_only_offer": false,
+          "repeats": 3,
+          "result": "pass"
         },
         "K3": {
-          "controls_passed": null,
-          "evidence": [],
+          "controls_passed": true,
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-10-client-default-ubuntu2604/K3-preflight/openssl-run1.server.log"
+          ],
+          "evidence_commit": "d8fc99a6",
           "peers": [
             {
               "result": "not_tested",
-              "stack": "unrecorded"
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
           "result": "not_tested"
         },
         "K4": {
@@ -1048,14 +1353,10 @@
         "A5": {
           "controls_passed": null,
           "evidence": [],
-          "peers": [
-            {
-              "result": "not_tested",
-              "stack": "unrecorded"
-            }
-          ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
+          "evidence_commit": "d8fc99a6",
+          "peers": [],
+          "reason": "harness cannot present a client certificate for this client",
+          "repeats": 0,
           "result": "not_tested"
         },
         "A6": {
@@ -1127,8 +1428,30 @@
             "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/controls/controls.json"
           ],
+          "evidence_commit": "d8fc99a6",
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ],
+            "openssl": [
+              "",
+              "",
+              ""
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -1142,34 +1465,48 @@
                 "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "could_not_test",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c4/C4/go-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
-          "result": "fail",
-          "selected_group": "X25519",
+          "result": "could_not_test",
+          "selected_group": "",
           "selected_groups": [
+            "",
+            "",
+            "",
             "X25519",
             "X25519",
             "X25519"
           ],
-          "supported_groups": [
-            "X25519MLKEM768",
-            "X25519",
-            "SecP256r1",
-            "X448",
-            "SecP384r1",
-            "SecP521r1",
-            "0x0100",
-            "0x0101"
-          ]
+          "supported_groups": []
         },
         "C5": {
           "controls_passed": null,
@@ -1197,13 +1534,45 @@
             "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/controls/controls.json"
           ],
+          "evidence_commit": "d8fc99a6",
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
             }
           },
           "peers": [
@@ -1219,14 +1588,33 @@
                 "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/openssl-run3.server.log"
               ],
-              "result": "pass",
+              "result": "could_not_test",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/dotnet-11-client-default-ubuntu2604/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
+          "reason": "certificate could not be verified: reference handshake timed out after 40s",
           "repeats": 3,
-          "result": "pass",
-          "selected_group": "X25519MLKEM768",
+          "result": "could_not_test",
+          "selected_group": "",
           "selected_groups": [
+            "",
+            "X25519MLKEM768",
+            "X25519MLKEM768",
             "X25519MLKEM768",
             "X25519MLKEM768",
             "X25519MLKEM768"
@@ -1256,29 +1644,80 @@
           "result": "pass"
         },
         "K2": {
-          "controls_passed": null,
-          "evidence": [],
+          "controls_passed": true,
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run3.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run3.server.log"
+          ],
+          "evidence_commit": "d8fc99a6",
           "peers": [
             {
-              "result": "not_tested",
-              "stack": "unrecorded"
+              "evidence": [
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run1.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run1.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run1.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run2.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run2.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run2.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run3.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run3.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/openssl-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run1.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run1.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run1.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run2.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run2.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run2.server.log",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run3.stdout.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run3.stderr.txt",
+                "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K2/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
-          "result": "not_tested"
+          "pq_only_offer": false,
+          "repeats": 3,
+          "result": "pass"
         },
         "K3": {
-          "controls_passed": null,
-          "evidence": [],
+          "controls_passed": true,
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/dotnet-11-client-default-ubuntu2604/K3-preflight/openssl-run1.server.log"
+          ],
+          "evidence_commit": "d8fc99a6",
           "peers": [
             {
               "result": "not_tested",
-              "stack": "unrecorded"
+              "stack": "OpenSSL 3.5.10"
             }
           ],
-          "reason": "no structured measurement stored",
-          "repeats": 1,
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
           "result": "not_tested"
         },
         "K4": {
@@ -1519,81 +1958,17 @@
           "result": "not_tested"
         },
         "A6": {
-          "controls_passed": true,
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_44/go-run3.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_65/go-run3.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/dotnet-8-client-default-debian12/A6-all_mldsa_87/go-run3.server.log"
-          ],
-          "evidence_commit": "9ca9d822",
-          "parameter_sets": {
-            "all_mldsa_44": "fail",
-            "all_mldsa_65": "fail",
-            "all_mldsa_87": "fail"
-          },
+          "controls_passed": null,
+          "evidence": [],
           "peers": [
             {
-              "result": "fail",
-              "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
+              "result": "not_tested",
+              "stack": "unrecorded"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "A6 evidence from before the corrected harness commit is not used; rerun required",
+          "repeats": 1,
+          "result": "not_tested"
         },
         "C1": {
           "as_of": "2027-01-01",
