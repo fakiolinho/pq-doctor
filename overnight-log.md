@@ -122,3 +122,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:45:17Z **Q5** product `caddy`: no-cert run generated no certificate (2/22 products).
 - 2027-01-01T05:45:48Z **Q5** product `cassandra`: no-cert run generated no certificate (3/22 products).
 - 2027-01-01T05:46:28Z **Q5** product `clickhouse`: no-cert run generated no certificate (4/22 products).
+- 2027-01-01T05:46:54Z **Q5** product `consul`: no-cert run generated no certificate (5/22 products).
