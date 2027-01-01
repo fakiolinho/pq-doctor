@@ -1075,6 +1075,46 @@ def commit_batch(paths: list[str], message: str) -> None:
     print(f"[git] {message}: {time.time()-started:.2f}s push_rc={push.returncode}", flush=True)
 
 
+def verify_origin_overlay(run_id: str) -> tuple[bool, str]:
+    """Every run ends by proving its run id is present on origin/main."""
+    fetch = subprocess.run(
+        ["git", "fetch", "origin", "main"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=300, check=False,
+    )
+    if fetch.returncode != 0:
+        return False, f"git fetch origin main failed: {(fetch.stderr or fetch.stdout).strip()[:300]}"
+    rev_proc = subprocess.run(
+        ["git", "rev-parse", "origin/main"], cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
+    )
+    rev = (rev_proc.stdout or "").strip()
+    summary_rel = f"index/results/overlays/profile-1.1/fast-pass/{run_id}/summary.json"
+    exists = subprocess.run(
+        ["git", "cat-file", "-e", f"origin/main:{summary_rel}"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
+    )
+    if exists.returncode != 0:
+        return False, f"origin/main {rev or 'unknown'} does not contain {summary_rel}"
+    show = subprocess.run(
+        ["git", "show", f"origin/main:{summary_rel}"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
+    )
+    try:
+        summary = json.loads(show.stdout or "{}")
+    except json.JSONDecodeError:
+        summary = {}
+    if str(summary.get("run_id") or "") != run_id:
+        return False, f"origin/main {rev} summary for {run_id} reports run_id={summary.get('run_id')!r}"
+    cited = subprocess.run(
+        ["git", "grep", "-q", run_id, "origin/main", "--",
+         "index/results/overlays/profile-1.1/cases",
+         "index/results/overlays/profile-1.1/index.json"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=120, check=False,
+    )
+    if cited.returncode != 0:
+        return False, f"origin/main {rev} overlay does not cite run id {run_id}"
+    return True, f"origin/main {rev} contains and cites run {run_id}"
+
+
 def main() -> int:
     process_start = time.time()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1088,7 +1128,12 @@ def main() -> int:
     parser.add_argument("--batch-rows", type=int, default=25)
     parser.add_argument("--batch-seconds", type=int, default=600)
     parser.add_argument("--skip-gates", action="store_true")
+    parser.add_argument("--verify-origin-run", default="", help="only verify that a run id is present on origin/main")
     args = parser.parse_args()
+    if args.verify_origin_run:
+        ok, detail = verify_origin_overlay(args.verify_origin_run)
+        print(f"[origin] {'passed' if ok else 'FAILED'}: {detail}", flush=True)
+        return 0 if ok else 4
     only_rows: set[str] | None = None
     if args.rows:
         only_rows = {s.strip() for s in args.rows.split(",") if s.strip()}
@@ -1363,6 +1408,10 @@ def main() -> int:
             f"overnight(fast-profile): complete {len(rows)} rows in {wall:.0f}s",
         )
     print(json.dumps(summary, indent=2), flush=True)
+    origin_ok, origin_detail = verify_origin_overlay(prep.run_id)
+    print(f"[origin] {'passed' if origin_ok else 'FAILED'}: {origin_detail}", flush=True)
+    if not origin_ok:
+        return 4
     if failed:
         return 1
     if not args.skip_gates:

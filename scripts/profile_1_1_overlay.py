@@ -398,6 +398,88 @@ def weak_c5_observation(row: dict[str, Any], raw: dict[str, Any] | None, protoco
     return bool(reasons), reasons, sufficient
 
 
+CLASSICAL_GROUPS = {"X25519", "SecP256r1", "SecP384r1", "SecP521r1", "X448"}
+C4_STRONG_GROUPS = {"SecP384r1", "SecP521r1"}
+
+
+def c4_rule_a3(payload: dict[str, Any] | None) -> dict[str, Any]:
+    """C4: decided by the negotiated group on both reference peers (owner rule)."""
+    if not isinstance(payload, dict):
+        return {"result": "not_tested", "reason": "no classical-only reference-server handshake stored"}
+    peer_attempts = payload.get("peer_attempts") if isinstance(payload.get("peer_attempts"), dict) else {}
+    supported_groups: list[str] = []
+    classical_shares: list[str] = []
+    negotiated_by_peer: dict[str, list[str]] = {}
+    hrr = False
+    recorded_attempts: dict[str, list[dict[str, Any]]] = {}
+    for peer, attempts in peer_attempts.items():
+        groups_for_peer: list[str] = []
+        recorded_for_peer: list[dict[str, Any]] = []
+        for attempt in attempts or []:
+            if not isinstance(attempt, dict):
+                continue
+            attempt_groups = [str(g) for g in (attempt.get("supported_groups") or [])]
+            if not supported_groups:
+                supported_groups = attempt_groups
+            shares = [str(g) for g in (attempt.get("key_share_groups") or [])]
+            if not classical_shares:
+                classical_shares = [g for g in shares if g in CLASSICAL_GROUPS]
+            if attempt.get("hello_retry_request"):
+                hrr = True
+            group = str(attempt.get("negotiated_group") or attempt.get("selected_group") or "")
+            if group:
+                groups_for_peer.append(group)
+            copy = dict(attempt)
+            copy["classical_preference_first"] = next((g for g in attempt_groups if g in CLASSICAL_GROUPS), None)
+            recorded_for_peer.append(copy)
+        negotiated_by_peer[str(peer)] = groups_for_peer
+        recorded_attempts[str(peer)] = recorded_for_peer
+    if not supported_groups:
+        supported_groups = [str(g) for g in (payload.get("supported_groups") or [])]
+    if not classical_shares:
+        classical_shares = [g for g in (payload.get("key_share_groups") or []) if g in CLASSICAL_GROUPS]
+    classical_preference_first = next((g for g in supported_groups if g in CLASSICAL_GROUPS), None)
+    all_negotiated = [g for groups in negotiated_by_peer.values() for g in groups if g]
+    tiers = {g in C4_STRONG_GROUPS for g in all_negotiated}
+    peers_with_groups = [peer for peer, groups in negotiated_by_peer.items() if any(groups)]
+    if not all_negotiated:
+        result = "fail"
+        reason = "no negotiated group captured on the classical-only reference peers"
+    elif len(peers_with_groups) < max(1, len(negotiated_by_peer)):
+        result = "interop_gap"
+        reason = "one reference peer produced no negotiated group"
+    elif len(tiers) > 1:
+        result = "interop_gap"
+        reason = f"peers negotiated different tiers: {', '.join(sorted(set(all_negotiated)))}"
+    elif True in tiers:
+        result = "pass"
+        reason = ""
+    else:
+        result = "fail"
+        reason = f"both peers negotiated a curve below secp384r1: {', '.join(sorted(set(all_negotiated)))}"
+    out = dict(payload)
+    out.update({
+        "result": result,
+        "peers": payload.get("peers") or [],
+        "evidence": payload.get("evidence") or [],
+        "repeats": payload.get("repeats") or 0,
+        "controls_passed": payload.get("controls_passed"),
+        "classical_key_shares": classical_shares,
+        "classical_preference_first": classical_preference_first,
+        "hrr": hrr,
+        "highest_preference_classical_group": classical_preference_first or "",
+        "negotiated_by_peer": negotiated_by_peer,
+        "peer_attempts": recorded_attempts,
+        "selection_basis": "negotiated group on both reference peers",
+        "c4_rule": "negotiated_group",
+    })
+    if reason:
+        out["reason"] = reason
+    else:
+        out.pop("reason", None)
+    return out
+
+
 def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dict[str, Any] | None:
     if not isinstance(payload, dict):
         return None
@@ -420,6 +502,9 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "selected_groups", "peer_selected_groups", "supported_groups", "preference_only", "reference_server",
         "key_share_groups", "selection_basis", "server_groups", "reference_server_acceptance", "peer_attempts",
         "hello_retry_request", "first_key_share",
+        "classical_control", "classical_key_shares", "classical_preference_first", "hrr",
+        "highest_preference_classical_group", "highest_preference_qualifies",
+        "negotiated_by_peer", "peer_attempts_recomputed",
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
         "ssh_host_key_tiers", "chosen_group", "evidence_commit", "parameter_sets",
         "cell_provenance", "controls_provenance", "attempt_attribution",
@@ -511,8 +596,11 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
                     merged_attribution.append(item)
         if merged_attribution:
             payload["attempt_attribution"] = merged_attribution
-        if result == "could_not_test":
-            reasons = [str((cases.get(name) or {}).get("reason") or "") for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")]
+        if result in ("could_not_test", "fail"):
+            reasons = [
+                str((cases.get(name) or {}).get("reason") or "")
+                for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")
+            ]
             reason = next((r for r in reasons if r), "")
             if reason:
                 payload["reason"] = reason
@@ -731,7 +819,9 @@ def _go_remote_addresses(text: str) -> set[str]:
 
 def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
     by_key = {str(row.get("key")): row for row in rows}
-    violations: dict[str, list[dict[str, str]]] = {"a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": []}
+    violations: dict[str, list[dict[str, str]]] = {
+        "a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": [], "missing_reason": [],
+    }
     param_field = {"ML-DSA-44": "all_mldsa_44", "ML-DSA-65": "all_mldsa_65", "ML-DSA-87": "all_mldsa_87"}
     for key, item in sorted(cases.items()):
         checks = item.get("checks") or {}
@@ -768,6 +858,13 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
             client_error = extract_client_error_capture(list(payload.get("evidence") or []))
             if not alert and not hello and not client_error:
                 violations["fail_without_capture"].append({"row": key, "check": cid, "evidence": ", ".join(payload.get("evidence") or []) or "none"})
+        # Gate e: every fail/could_not_test cell carries a one-line reason.
+        for cid, payload in checks.items():
+            if not isinstance(payload, dict):
+                continue
+            result = str(payload.get("result") or "")
+            if result in ("fail", "could_not_test") and not str(payload.get("reason") or "").strip():
+                violations["missing_reason"].append({"row": key, "check": cid, "result": result})
         # Gate d: each measured attempt carries an attempt id in both client and server captures.
         for cid in GATED_CHECKS:
             payload = checks.get(cid) or {}
@@ -1137,8 +1234,12 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
                             extra["chrome_date"] = "2027-03-15"
                         checks[cid] = dated_payload(cid, result, extra, reason=reason)
         elif cid == "C4":
-            measured = structured_result_from(measurement.get("c4_classical_fallback"), "C4")
-            checks[cid] = measured or empty_payload("not_tested", row, reason="no classical-only reference-server handshake stored")
+            raw_c4 = measurement.get("c4_classical_fallback")
+            if isinstance(raw_c4, dict):
+                recomputed = c4_rule_a3(raw_c4)
+                checks[cid] = structured_result_from(recomputed, "C4") or empty_payload("fail", row, reason="C4 recomputation failed")
+            else:
+                checks[cid] = empty_payload("not_tested", row, reason="no classical-only reference-server handshake stored")
         elif cid == "C5":
             failed, reasons, sufficient = weak_c5_observation(row, raw, protocol, ev)
             if failed:
@@ -1193,8 +1294,9 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         if dated_id in checks:
             checks[dated_id]["as_of"] = as_of
             checks[dated_id]["catalog_version"] = catalog_version
-    # R1: failed handshakes must be attributable to a named alert, with the
-    # subject's own alert or a received alert plus a clean client exit.
+    # R1 under owner rule A1: both halves must be captured for the failed
+    # handshake: the refusing side sent a named TLS alert, and the other side
+    # reported an error and exited within the handshake limit.
     def _check_runs_for_r1(cid: str) -> list[tuple[str, dict[str, Any]]]:
         raw_payloads: list[dict[str, Any]] = []
         if cid in ("K2", "K3", "A5"):
@@ -1223,24 +1325,58 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
                         out.append((str(peer), run_item))
         return out
 
-    def _clean_client_exit(run_item: dict[str, Any]) -> tuple[bool, str]:
-        phase = run_item.get("phase_timing") if isinstance(run_item.get("phase_timing"), dict) else {}
-        if str(phase.get("failure_phase") or "") in ("client_start", "tcp_connect", "tls_handshake"):
-            return False, "timeout/hang"
-        rc = run_item.get("client_exit_code")
-        if rc in (None, 0, 124):
-            return False, f"client exit code {rc}"
+    def _attempt_error_text(run_item: dict[str, Any]) -> str:
         probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
-        error_text = extract_client_error_capture([
-            str(probe.get("stderr") or ""),
-            str(probe.get("stdout") or ""),
-        ])
-        if not error_text:
-            return False, "no clear client error"
-        return True, error_text
+        paths = [str(probe.get("stderr") or ""), str(probe.get("stdout") or "")]
+        readable = [p for p in paths if p]
+        text = extract_client_error_capture(readable)
+        if text:
+            return text
+        return str(run_item.get("error_text") or run_item.get("runtime_error") or "").strip()[:400]
 
-    failed_check_ids = []
+    def _attempt_server_error_text(run_item: dict[str, Any]) -> str:
+        probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+        server_path = str(probe.get("server_log") or "")
+        if not server_path or not (ROOT / server_path).is_file():
+            return ""
+        return extract_client_error_capture([server_path])
+
+    def _exit_facts(run_item: dict[str, Any]) -> dict[str, Any]:
+        phase = run_item.get("phase_timing") if isinstance(run_item.get("phase_timing"), dict) else {}
+        limits = phase.get("limits") if isinstance(phase.get("limits"), dict) else {}
+        handshake_limit = float(limits.get("handshake") or 15.0)
+        seconds = phase.get("tls_handshake_seconds")
+        if seconds is None:
+            seconds = phase.get("total_seconds")
+        timeout = (
+            run_item.get("client_exit_code") == 124
+            or str(phase.get("failure_phase") or "") in ("client_start", "tcp_connect", "tls_handshake")
+            or "timed out" in str(run_item.get("reason") or "").lower()
+        )
+        within = (not timeout) and (seconds is None or float(seconds) <= handshake_limit + 1.0)
+        return {
+            "client_exit_code": run_item.get("client_exit_code"),
+            "seconds_to_exit": seconds,
+            "handshake_limit_seconds": handshake_limit,
+            "exited_within_handshake_limit": within,
+        }
+
+    def _attempt_client_hello_on_wire(run_item: dict[str, Any]) -> bool:
+        probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+        server_path = str(probe.get("server_log") or "")
+        if not server_path or not (ROOT / server_path).is_file():
+            return False
+        text = (ROOT / server_path).read_text(encoding="utf-8", errors="replace")
+        attempt_id = str(run_item.get("attempt_id") or "")
+        if attempt_id:
+            pattern = rf"attempt_id={re.escape(attempt_id)} proxy_accept .*client_hello_random=[0-9a-fA-F]{{64}}"
+        else:
+            pattern = r"proxy_accept .*client_hello_random=[0-9a-fA-F]{64}"
+        return bool(re.search(pattern, text))
+
+    failed_check_ids: list[str] = []
     failed_attempts: list[tuple[str, str, dict[str, Any]]] = []
+    excluded_pre_hello: list[dict[str, Any]] = []
     for cid in R1_HANDSHAKE_CHECKS:
         payload = checks.get(cid)
         if not isinstance(payload, dict) or payload.get("result") != "fail":
@@ -1251,18 +1387,35 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         failed_runs = [(peer, run_item) for peer, run_item in runs_for_check if run_item.get("response_ok") is False]
         if not failed_runs:
             continue
-        failed_check_ids.append(cid)
+        kept = []
         for peer, run_item in failed_runs:
+            if not _attempt_client_hello_on_wire(run_item):
+                excluded_pre_hello.append({
+                    "check": cid,
+                    "peer": peer,
+                    "attempt": run_item.get("attempt"),
+                    "attempt_id": run_item.get("attempt_id"),
+                    "reason": "ended before any ClientHello on the wire",
+                })
+                continue
+            kept.append((peer, run_item))
+        if not kept:
+            continue
+        failed_check_ids.append(cid)
+        for peer, run_item in kept:
             failed_attempts.append((cid, peer, run_item))
     if not failed_attempts:
+        suffix = f"; {len(excluded_pre_hello)} pre-ClientHello attempts excluded and listed under failing checks" if excluded_pre_hello else ""
         checks["R1"] = empty_payload(
             "not_applicable", row,
-            reason="no handshake check failed with a failed handshake attempt in this run",
+            reason="no failed handshake attempt with a ClientHello on the wire remains" + suffix,
+            excluded_pre_client_hello=excluded_pre_hello,
         )
     else:
         subject_sent: list[dict[str, Any]] = []
         received_clean: list[dict[str, Any]] = []
-        unclean: list[dict[str, Any]] = []
+        failed: list[dict[str, Any]] = []
+        unobservable: list[dict[str, Any]] = []
         failed_evidence: list[str] = []
         for cid in failed_check_ids:
             payload = checks.get(cid) or {}
@@ -1271,6 +1424,8 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             sender = run_item.get("alert_sender")
             name = run_item.get("alert_name")
             named = bool(name and str(name).lower() not in ("close_notify", "none", "alert"))
+            exit_facts = _exit_facts(run_item)
+            client_error = _attempt_error_text(run_item)
             record = {
                 "check": cid,
                 "peer": peer,
@@ -1278,58 +1433,130 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
                 "attempt_id": run_item.get("attempt_id"),
                 "alert_sender": sender,
                 "alert_name": name,
-                "client_exit_code": run_item.get("client_exit_code"),
+                "alert_source": run_item.get("alert_source"),
+                "alert_level": run_item.get("alert_level"),
+                "alert_description": run_item.get("alert_description"),
+                "alert_direction": run_item.get("alert_direction"),
+                "retry_on_weaker_settings": False,
+                **exit_facts,
+                "error_text": client_error,
             }
-            if sender == "subject" and named:
-                subject_sent.append(record)
-            elif sender == "reference" and named:
-                clean, detail = _clean_client_exit(run_item)
-                if clean:
-                    record["client_error"] = detail
-                    received_clean.append(record)
+            if not named or sender not in ("subject", "reference"):
+                source = str(run_item.get("alert_source") or "")
+                classification = str(run_item.get("failure_classification") or "")
+                if source == "none" and classification in ("captured_tls_failure",):
+                    record["status"] = "could_not_test"
+                    record["missing_half"] = "named alert not observable"
+                    unobservable.append(record)
+                elif not source and not classification:
+                    record["status"] = "could_not_test"
+                    record["missing_half"] = "alert capture not recorded"
+                    unobservable.append(record)
                 else:
-                    record["unclean_reason"] = detail
-                    unclean.append(record)
+                    record["status"] = "fail"
+                    record["missing_half"] = "refusing side sent no named TLS alert"
+                    failed.append(record)
+                continue
+            if sender == "subject":
+                server_error = _attempt_server_error_text(run_item)
+                record["other_side"] = "reference"
+                record["other_side_error_text"] = server_error
+                record["other_side_exit_code"] = None
+                if server_error:
+                    record["status"] = "pass"
+                    subject_sent.append(record)
+                else:
+                    record["status"] = "could_not_test"
+                    record["missing_half"] = "reference-side exit/error not observable"
+                    unobservable.append(record)
+                continue
+            # Reference sent the named alert; the client subject is the other side.
+            other_error = bool(client_error)
+            if (exit_facts["exited_within_handshake_limit"]
+                    and ((run_item.get("client_exit_code") not in (None, 0)) or other_error)):
+                record["status"] = "pass"
+                record["other_side"] = "subject"
+                received_clean.append(record)
             else:
-                if name == "close_notify":
-                    record["unclean_reason"] = "peer closed with close_notify (no named failure alert)"
-                elif not str(name or "").strip() or str(name) == "none":
-                    record["unclean_reason"] = "no named TLS alert captured"
-                else:
-                    record["unclean_reason"] = "alert sender not recorded"
-                unclean.append(record)
+                record["status"] = "fail"
+                record["other_side"] = "subject"
+                record["missing_half"] = "other side did not exit with an error within the handshake limit"
+                failed.append(record)
+        statuses = [str(item.get("status")) for item in subject_sent + received_clean + failed + unobservable]
+        if "fail" in statuses:
+            result = "fail"
+        elif "could_not_test" in statuses:
+            result = "could_not_test"
+        else:
+            result = "pass"
+        sent_names = sorted({str(item.get("alert_name")) for item in subject_sent})
+        recv_names = sorted({str(item.get("alert_name")) for item in received_clean})
+        reason = (
+            f"{'/'.join(failed_check_ids)} failed; subject sent named alert "
+            f"{', '.join(sent_names) or 'none'} ({len(subject_sent)} attempts); "
+            f"subject received named alert {', '.join(recv_names) or 'none'} and exited with error within limit "
+            f"({len(received_clean)} attempts)"
+        )
+        if failed:
+            reason += f"; failed attempts: {len(failed)}"
+        if unobservable:
+            reason += f"; not observable: {len(unobservable)}"
         case_payload = {
             "alert_cases": {
                 "subject_sent_named_alert": subject_sent,
                 "subject_received_named_alert_clean_exit": received_clean,
-                "unclean": unclean,
+                "failed": failed,
+                "not_observable": unobservable,
             },
             "subject_sent_named_alert_count": len(subject_sent),
             "subject_received_named_alert_clean_exit_count": len(received_clean),
+            "failed_attempt_count": len(failed),
+            "not_observable_attempt_count": len(unobservable),
+            "excluded_pre_client_hello": excluded_pre_hello,
         }
-        sent_names = sorted({str(item.get("alert_name")) for item in subject_sent})
-        recv_names = sorted({str(item.get("alert_name")) for item in received_clean})
-        unclean_reasons = sorted({str(item.get("unclean_reason")) for item in unclean})
-        reason = (
-            f"{'/'.join(failed_check_ids)} failed; subject sent named alert "
-            f"{', '.join(sent_names) or 'none'} ({len(subject_sent)} attempts); "
-            f"subject received named alert {', '.join(recv_names) or 'none'} and exited cleanly without hang "
-            f"({len(received_clean)} attempts)"
-        )
-        if unclean:
-            reason += f"; unclean attempts: {len(unclean)} ({'; '.join(unclean_reasons)})"
-        if not unclean:
-            result = "pass"
-        elif any("closed" in item or "timeout" in item or "hang" in item or "exit code" in item for item in unclean):
-            result = "fail"
-        else:
-            result = "not_tested"
         checks["R1"] = empty_payload(
             result, row,
             evidence=failed_evidence,
             reason=reason,
             **case_payload,
         )
+    # Refine PHP A5 "unexpected response" reasons from the recorded stdout warning.
+    for cid, payload in checks.items():
+        if not isinstance(payload, dict):
+            continue
+        reason_text = str(payload.get("reason") or "").strip()
+        if not reason_text.endswith("unexpected response"):
+            continue
+        for evidence_path in payload.get("evidence") or []:
+            path = ROOT / str(evidence_path)
+            if not path.is_file():
+                continue
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = re.sub(r"\x1b\[[0-9;]*m", "", line).strip()
+                if "Warning:" in line or "Error:" in line or "Exception" in line:
+                    line = re.sub(r"\s+in\s+/harness/\S+\s+on line \d+$", "", line)
+                    payload["reason"] = line[:400]
+                    break
+            if not str(payload.get("reason") or "").strip().endswith("unexpected response"):
+                break
+    # Every fail/could_not_test cell carries a one-line reason.
+    for cid, payload in checks.items():
+        if not isinstance(payload, dict):
+            continue
+        if str(payload.get("result") or "") not in ("fail", "could_not_test"):
+            continue
+        if str(payload.get("reason") or "").strip():
+            continue
+        detail = str(row.get("signature_detail") or row.get("cnsa2_detail") or row.get("detail") or "").strip()
+        if cid in ("A1", "A2", "A4"):
+            detail = str(row.get("signature_detail") or detail)
+        elif cid == "K1":
+            detail = f"profile verdict {row.get('verdict') or 'unknown'}: {detail or 'no ready ML-KEM key exchange'}"
+        elif cid == "K4":
+            detail = str(row.get("cnsa2_detail") or "no ML-KEM-1024 key exchange handshake recorded")
+        elif cid == "S1":
+            detail = f"no composite ML-DSA SSH host key offered: {', '.join(str(x) for x in (row.get('ssh_host_keys') or [])) or 'no host keys captured'}"
+        payload["reason"] = (detail.splitlines()[0] if detail else "profile evidence recorded failure without captured detail")[:400]
     # note: R1 result also records alert_sender/alert_name per attempt in measurement runs.
     # Levels unchanged: level 1 K1-K4, level 2 A1-A6; groups C/S/M sit beside.
     levels: dict[str, str] = {}

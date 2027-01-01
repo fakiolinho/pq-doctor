@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -88,8 +89,7 @@ RUN_FULL = "20270101T152628Z-2de3f3"
 RUN_SMOKE = "20270101T152007Z-f7c754"
 CORRECTIONS: dict[tuple[str, str], dict[str, str]] = {
     ("bun/1.4/client/default/debian", "A5"): {
-        "cause": "Fast harness classifies socket errors separately from certificate-trust errors; old baseline mislabeled Bun's local FailedToOpenSocket failure as a trust error. Result stays could_not_test; reason corrected.",
-        "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/openssl-run1.stderr.txt; old: index/results/overlays/profile-1.1/step0-baseline/captures/bun-1.4-client-default-debian/v2/A5/openssl-run1.stderr.txt",
+        "cause": "Bun rejects an ML-DSA client key containing both seed and expanded key with FailedToOpenSocket; the harness now supplies the seed-only ML-DSA key format, and Bun presents the client certificate and passes A5.",
     },
     ("go/1.27/client/default/alpine", "A5"): {
         "cause": "Corrected Go mTLS client-key handling converts the ML-DSA-65 client key to seed-only before Go 1.27 reads it; old baseline lacked the conversion and reported not_tested.",
@@ -110,6 +110,36 @@ CORRECTIONS: dict[tuple[str, str], dict[str, str]] = {
     ("dart/3.12/client/default/debian", "C6"): {
         "cause": "Old harness ran Dart in JIT mode per attempt and hit the 40s reference-handshake timeout; fast harness precompiles the Dart client with `dart compile exe`, completing the interim-path handshake and exposing the actual pass result.",
         "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-1.1/dart-3.12-client-default-debian/c6/C6/openssl-run1.server.log; old: index/results/overlays/profile-1.1/step0-baseline/captures/dart-3.12-client-default-debian/p11/c6/C6/openssl-run1.stderr.txt (reference handshake timed out after 40s)",
+    },
+    ("java/25/client/default/temurin-jdk", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; Java 25 does not send a usable ML-DSA client certificate and the captured certificate_required refusal is the fail evidence (never derived from A1).",
+    },
+    ("go/1.27/client/default/alpine", "A5"): {
+        "cause": "Go 1.27 A5 is wired to present the ML-DSA client certificate using the seed-only key format; the recorded handshake includes the client certificate and passes A5.",
+    },
+    ("go/1.23/client/default/alpine", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; Go 1.23 rejects the ML-DSA client key (tls: failed to parse private key) and the captured refusal is the fail evidence.",
+    },
+    ("dotnet/10/client/default/ubuntu2604", "A5"): {
+        "cause": "A5 is wired for .NET 10 to load and present the ML-DSA client certificate; the recorded mutual-TLS handshake includes the client certificate and passes A5.",
+    },
+    ("dart/3.12/client/default/debian", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; Dart's TLS stack rejects the ML-DSA client chain (useCertificateChainBytes unsupported algorithm) and the captured refusal is the fail evidence.",
+    },
+    ("rust/0.23/client/default/rustls-test", "A5"): {
+        "cause": "A5 is wired for rustls 0.23 to load and present the ML-DSA client certificate; the recorded mutual-TLS handshake includes the client certificate and passes A5.",
+    },
+    ("libressl/4.4/client/default/alpine", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; LibreSSL cannot load the ML-DSA client private key and the captured refusal is the fail evidence.",
+    },
+    ("wolfssl/5.9/client/default/alpine", "A5"): {
+        "cause": "A5 always runs the mutual-TLS attempt with the ML-DSA client certificate; the Alpine wolfSSL 5.9 package has no ML-DSA support and its client certificate load failure is the captured refusal evidence.",
+    },
+    ("wolfssl/5.9/client/default/alpine", "A6"): {
+        "cause": "WolfSSL 5.9 without ML-DSA cannot parse the ML-DSA CA; the classified fail now carries the captured client CA load error instead of could_not_test.",
+    },
+    ("wolfssl/5.9/client/default/alpine", "C4"): {
+        "cause": "C4 now checks acceptance of the client's first key share; wolfSSL 5.9 offers only X25519MLKEM768 in its first key_share and needs a HelloRetryRequest to reach SecP384r1, so it fails C4.",
     },
 }
 
@@ -133,6 +163,14 @@ def main() -> int:
     run_dir = max(full_run_dirs, key=lambda p: p.name)
     summary = read(run_dir / "summary.json")
     run_id = str(summary.get("run_id") or run_dir.name)
+    later_runs = []
+    for path in sorted(all_run_dirs):
+        if path.name <= run_id:
+            continue
+        item = read(path / "summary.json")
+        if item.get("void") or int(item.get("rows") or 0) < 6:
+            continue
+        later_runs.append(item)
     gate_result = summary.get("gates") or {}
     repair_runs = []
     for path in sorted(aux_run_dirs):
@@ -183,8 +221,17 @@ def main() -> int:
                 unchanged.append({"row": key, "check": cid, "old": old_cells[key][cid], "new": new_cells[key][cid]})
             else:
                 map_item = CORRECTIONS.get((key, cid), {})
+                if (not map_item and old_cells[key][cid][0] == new_cells[key][cid][0]
+                        and not old_cells[key][cid][1] and new_cells[key][cid][1]):
+                    map_item = {
+                        "cause": "Reason populated from the captured evidence under the final R1/A3/B2 reason rule; result unchanged.",
+                    }
                 capture = str(map_item.get("capture", ""))
                 capture = capture.format(RUN_FULL=RUN_FULL, RUN_SMOKE=RUN_SMOKE)
+                if map_item and not capture:
+                    new_ev = (evidence_new.get((key, cid)) or [""])[0]
+                    old_cell = f"index/results/overlays/profile-1.1/step0-baseline/cells/{slug}/profile-checks.json"
+                    capture = f"new: {new_ev or 'see overlay evidence'}; old: {old_cell}"
                 item = {
                     "row": key, "check": cid,
                     "old": old_cells[key][cid], "new": new_cells[key][cid],
@@ -249,6 +296,11 @@ def main() -> int:
         "",
         f"Generated from committed old baseline `{BASELINE.relative_to(ROOT)}` and new run `{run_id}` (harness `{summary.get('harness_commit')}`).",
         "",
+        *(["- Final overlay refreshed after the full pass by " + "; ".join(
+            f"`{item.get('run_id')}` ({item.get('rows')} rows, {item.get('cells_run')} cells, harness `{item.get('harness_commit')}`)"
+            for item in later_runs
+        ) + "; report counts and consistency gates are read live from the final overlay."] if later_runs else []),
+        *([""] if later_runs else []),
         "- Post-pass cleanup commit `934358f98` removes two redundant socket patterns from A5 runtime-cert matching; they were shadowed by the socket-error branch and did not change any measured result. Cell cache keys intentionally change, so future reuse will re-measure cells.",
         "",
         "## Voided runs and overlay restoration",
@@ -363,9 +415,159 @@ def main() -> int:
         "",
         "## Consistency gates",
         "",
+        "```json",
         json.dumps(gate_result, indent=2, sort_keys=True),
+        "```",
         "",
         f"Full-pass summary recorded failed rows on initial run: {', '.join(summary.get('failed_rows') or []) or 'none'}; all 126 rows are present in final merged evidence after repair runs, and the gates above are evaluated live from the refreshed overlay.",
+        "",
+    ]
+    # D2: source of each of the 23 checks on the 126 client rows.
+    import profile_fast as fast
+    client_rows = [str(r["key"]) for r in fast.selected_case_rows()]
+    lines += [
+        "",
+        "## D2 — Source of each of the 23 checks on the 126 client rows",
+        "",
+        "| Check | From this pass | From baseline evidence | Baseline date |",
+        "|---|---:|---:|---|",
+    ]
+    for cid in overlay.ALL_CHECKS:
+        pass_n = 0
+        baseline_dates = set()
+        for key in client_rows:
+            payload = ((cases.get(key) or {}).get("checks") or {}).get(cid) or {}
+            if isinstance(payload.get("cell_provenance"), dict):
+                pass_n += 1
+            else:
+                baseline_dates.add(baseline_date(latest_rows.get(key, {})))
+        lines.append(
+            f"| {cid} | {pass_n} | {len(client_rows) - pass_n} | "
+            f"{', '.join(sorted(baseline_dates)) or 'n/a'} |"
+        )
+
+    # D3: named findings table.
+    measurements = overlay.load_measurements()
+
+    def _captures(key: str, cid: str, limit: int = 2) -> str:
+        payload = (((cases.get(key) or {}).get("checks") or {}).get(cid) or {})
+        ev = [str(x) for x in (payload.get("evidence") or [])]
+        return "; ".join(ev[:limit]) if ev else "none"
+
+    findings: list[tuple[str, str, str, str]] = []
+    for key in client_rows:
+        c4 = (((cases.get(key) or {}).get("checks") or {}).get("C4") or {})
+        if c4.get("result") == "pass":
+            findings.append((
+                key, "C4 pass",
+                _captures(key, "C4"),
+                f"repeats={c4.get('repeats')}; highest_preference_classical_group={c4.get('highest_preference_classical_group')}; "
+                f"negotiated={json.dumps(c4.get('negotiated_by_peer'), sort_keys=True)}; hrr={c4.get('hrr')}",
+            ))
+        if c4.get("hrr") is True:
+            findings.append((
+                key, "C4 retry",
+                _captures(key, "C4"),
+                f"hrr=true; classical_key_shares={json.dumps(c4.get('classical_key_shares'))}; negotiated={json.dumps(c4.get('negotiated_by_peer'), sort_keys=True)}",
+            ))
+    bun = "bun/1.4/client/default/debian"
+    if bun in cases:
+        a5 = (((cases.get(bun) or {}).get("checks") or {}).get("A5") or {})
+        a1 = (((cases.get(bun) or {}).get("checks") or {}).get("A1") or {})
+        certverify = ""
+        for ev in (a5.get("evidence") or []):
+            evp = ROOT / str(ev)
+            if evp.is_file() and "server.log" in evp.name:
+                text = evp.read_text(encoding="utf-8", errors="replace")
+                m = re.search(r"<<<\s+TLS [^\n]*, Handshake \[length ([0-9a-fA-F]+)\], CertificateVerify", text)
+                if m:
+                    certverify = str(int(m.group(1), 16))
+                    break
+        measured_a5 = (measurements.get(bun) or {}).get("mtls_handshake") if isinstance(measurements.get(bun), dict) else {}
+        runs_a5 = (measured_a5 or {}).get("runs") or {}
+        repeats_a5 = {peer: [r.get("outcome") for r in vals] for peer, vals in runs_a5.items()} if isinstance(runs_a5, dict) else {}
+        if not certverify and isinstance(runs_a5, dict):
+            for vals in runs_a5.values():
+                for run_item in vals or []:
+                    lens = run_item.get("client_certificate_verify_bytes") if isinstance(run_item, dict) else None
+                    if lens:
+                        certverify = str(lens[0])
+                        break
+                if certverify:
+                    break
+        findings.append((
+            bun, "A5 pass / A1 fail",
+            f"{_captures(bun, 'A5', 1)}; {_captures(bun, 'A1', 1)}",
+            f"A5 repeats={a5.get('repeats')} peers={json.dumps(repeats_a5, sort_keys=True)} client CertificateVerify={certverify or 'not parsed'} bytes; "
+            f"A1={a1.get('result')} ({a1.get('reason') or 'no ML-DSA signature algorithm'}). Noted finding: signs with ML-DSA, does not verify it.",
+        ))
+    for key in client_rows:
+        if not key.startswith("go/1.27/"):
+            continue
+        a2 = (((cases.get(key) or {}).get("checks") or {}).get("A2") or {})
+        a3 = (((cases.get(key) or {}).get("checks") or {}).get("A3") or {})
+        findings.append((
+            key, "A2 / A3",
+            f"{_captures(key, 'A2', 1)}; {_captures(key, 'A3', 1)}",
+            f"A2={a2.get('result')} repeats={a2.get('repeats')}; A3={a3.get('result')} repeats={a3.get('repeats')}",
+        ))
+    lines += [
+        "",
+        "## D3 — Named findings",
+        "",
+        "| Row | Finding | Captures | Repeats / detail |",
+        "|---|---|---|---|",
+    ]
+    for row_key, finding, captures, detail in findings:
+        lines.append(f"| `{row_key}` | {finding} | {captures} | {detail} |")
+
+    # B6: K3 not_tested families and whether a harness option could omit the hybrid key share.
+    k3_families: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for key in client_rows:
+        k3 = (measurements.get(key) or {}).get("retry_handshake") or {}
+        if isinstance(k3, dict) and k3.get("result") == "not_tested":
+            k3_families.setdefault(key.split("/")[0], []).append((key, k3))
+    lines += [
+        "",
+        "## B6 — K3 not triggerable by client family (report only, not forced)",
+        "",
+        f"- Rows with K3 not_tested: **{sum(len(v) for v in k3_families.values())}** of 126.",
+        "",
+        "| Client family | Rows not_tested | Why (one line) | Harness option to omit hybrid key share? |",
+        "|---|---:|---|---|",
+    ]
+    for family, items in sorted(k3_families.items()):
+        reasons = sorted({str(k3.get("reason") or "") for _, k3 in items})
+        supported = []
+        shares = []
+        for _, k3 in items:
+            ev = k3.get("retry_evidence") if isinstance(k3.get("retry_evidence"), dict) else {}
+            if not supported:
+                supported = [str(x) for x in (ev.get("supported_groups") or [])]
+                shares = [str(x) for x in (ev.get("key_share_groups") or [])]
+        hybrid_offered = [g for g in supported if "MLKEM" in g.upper() or "KYBER" in g.upper()]
+        hybrid_share = [g for g in shares if "MLKEM" in g.upper() or "KYBER" in g.upper()]
+        if hybrid_offered and hybrid_share:
+            option = f"No current harness option; client offers {', '.join(hybrid_offered)} and already sends a key share for it."
+        elif hybrid_offered:
+            option = f"No current harness option; hybrid {', '.join(hybrid_offered)} offered without a hybrid key share, but no retryable ML-KEM hybrid candidate was configured."
+        else:
+            option = "No harness option applies; client offers no hybrid group in supported_groups (would need a client/library config change, not forced)."
+        why = "; ".join(reasons) or "retry cannot be triggered"
+        lines.append(f"| {family} | {len(items)} | {why} | {option} |")
+
+    # A4: checks.yaml diff for the three owner-defined checks.
+    diff = subprocess.run(
+        ["git", "diff", "ecda7fc25", "HEAD", "--", "index/profile/checks.yaml"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
+    ).stdout.strip()
+    lines += [
+        "",
+        "## A4 — checks.yaml definition diff (R1, A5, C4)",
+        "",
+        "```diff",
+        diff or "(no diff)",
+        "```",
         "",
     ]
     out_path = ROOT / "overnight-step8-report.md"

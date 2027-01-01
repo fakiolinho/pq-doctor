@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -124,6 +125,40 @@ func readConfig(path string) (config, bool) {
 	}
 }
 
+func relayTLS(dst net.Conn, src net.Conn, direction string, f *os.File, logMu *sync.Mutex, attemptID string) {
+	header := make([]byte, 5)
+	for {
+		n, err := io.ReadFull(src, header)
+		if n > 0 {
+			if _, werr := dst.Write(header[:n]); werr != nil {
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+		length := int(binary.BigEndian.Uint16(header[3:5]))
+		body := make([]byte, length)
+		m, rerr := io.ReadFull(src, body)
+		if m > 0 {
+			if _, werr := dst.Write(body[:m]); werr != nil {
+				return
+			}
+		}
+		if rerr == nil && header[0] == 0x15 && len(body) >= 2 {
+			// Plaintext TLS Alert record: level and description are the first two bytes.
+			logMu.Lock()
+			fmt.Fprintf(f, "attempt_id=%s proxy_alert direction=%s level=%d description=%d\n",
+				attemptID, direction, int(body[0]), int(body[1]))
+			_ = f.Sync()
+			logMu.Unlock()
+		}
+		if rerr != nil {
+			return
+		}
+	}
+}
+
 func handle(client net.Conn, configPath string, attemptsDir string) {
 	defer client.Close()
 	cfg, ok := readConfig(configPath)
@@ -158,16 +193,17 @@ func handle(client net.Conn, configPath string, attemptsDir string) {
 		_ = f.Sync()
 		return
 	}
+	var logMu sync.Mutex
 	done := make(chan struct{}, 2)
 	go func() {
-		_, _ = io.Copy(upstream, client)
+		relayTLS(upstream, client, "client_to_server", f, &logMu, cfg.AttemptID)
 		if tcp, ok := upstream.(*net.TCPConn); ok {
 			_ = tcp.CloseWrite()
 		}
 		done <- struct{}{}
 	}()
 	go func() {
-		_, _ = io.Copy(client, upstream)
+		relayTLS(client, upstream, "server_to_client", f, &logMu, cfg.AttemptID)
 		if tcp, ok := client.(*net.TCPConn); ok {
 			_ = tcp.CloseWrite()
 		}
@@ -175,7 +211,10 @@ func handle(client net.Conn, configPath string, attemptsDir string) {
 	}()
 	<-done
 	<-done
+	logMu.Lock()
 	fmt.Fprintf(f, "attempt_id=%s proxy_close\n", cfg.AttemptID)
+	_ = f.Sync()
+	logMu.Unlock()
 }
 
 func main() {

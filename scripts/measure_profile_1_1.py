@@ -22,7 +22,7 @@ if str(ROOT / "scripts") not in sys.path:
 
 import index_lib as lib  # noqa: E402
 import measure_profile_checks as mpc  # noqa: E402
-from profile_1_1_overlay import rel, update_measurement  # noqa: E402
+from profile_1_1_overlay import c4_rule_a3, rel, update_measurement  # noqa: E402
 
 P384_MIXED_DIR = ROOT / "index" / "harness" / "tls" / "mldsa-mixed-p384"
 CLASSICAL_REF_DIR = ROOT / "index" / "harness" / "tls" / "reference-classical-p384"
@@ -314,6 +314,7 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.Docker
         "preference_only": True,
     })
     payload = _with_controls(payload, out_dir)
+    payload = c4_rule_a3(payload)
     payload["evidence_commit"] = _evidence_commit()
     update_measurement(case_key, {
         "c4_classical_fallback": payload,

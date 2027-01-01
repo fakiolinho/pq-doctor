@@ -1411,6 +1411,39 @@ class IndexTests(unittest.TestCase):
             "",
         )
         self.assertEqual((sender, name), ("reference", "close_notify"))
+        # Plaintext TLS Alert records captured by the attempt proxy are the
+        # primary source: description number + direction map to name/sender.
+        marker = (
+            "attempt_id=a-test proxy_alert direction=server_to_client level=2 description=40\n"
+            "attempt_id=a-test proxy_alert direction=client_to_server level=2 description=116\n"
+        )
+        alerts = mpc.parse_proxy_plaintext_alerts(marker)
+        self.assertEqual(
+            alerts,
+            [
+                {"sender": "reference", "name": "handshake_failure", "direction": "server_to_client", "level": 2, "description": 40},
+                {"sender": "subject", "name": "certificate_required", "direction": "client_to_server", "level": 2, "description": 116},
+            ],
+        )
+        # Go server handshake errors and client log spellings share one table.
+        self.assertEqual(
+            mpc.parse_go_tls_alerts(
+                "2027/01/01 http: TLS handshake error from 172.29.0.2:40048: "
+                "tls: peer doesn't support any of the certificate's signature algorithms\n"
+            ),
+            [("reference", "handshake_failure")],
+        )
+        self.assertEqual(
+            mpc.parse_client_alerts(
+                "error:14094410:SSL routines:ssl3_read_bytes:sslv3 alert handshake failure in /x.php on line 17\n"
+            ),
+            [("reference", "handshake_failure")],
+        )
+        self.assertEqual(mpc.parse_client_alerts("received fatal alert: HandshakeFailure"), [("reference", "handshake_failure")])
+        allowed = set(mpc.TLS_ALERT_DESCRIPTIONS.values()) | {"no_suitable_signature_algorithm"}
+        for spelling, canonical in mpc.TLS_ALERT_SPELLING_TABLE.items():
+            self.assertIn(canonical, allowed, spelling)
+            self.assertEqual(mpc.normalize_alert_name(spelling), canonical, spelling)
 
     def test_a5_client_key_products_and_cert_presentation_phrasing(self):
         import measure_profile_checks as mpc
@@ -1423,18 +1456,197 @@ class IndexTests(unittest.TestCase):
         self.assertIn("client_certificate_not_used", source)
         self.assertIn("client could not present a usable client certificate", source)
         import index_profile
-        a5 = next(item for item in index_profile.load_checks() if item["id"] == "A5")
-        text = " ".join(str(a5.get(k) or "") for k in ("pass_condition", "required_evidence"))
+        checks = {item["id"]: item for item in index_profile.load_checks()}
+        a5_text = " ".join(str(checks["A5"].get(k) or "") for k in ("pass_condition", "required_evidence"))
         for phrase in (
-            "no ML-DSA signature support fails A5",
-            "still run the mutual-TLS attempt",
-            "captured refusal as the failure evidence",
-            "Never derive the A5 fail from A1 alone",
-            "harness gap",
-            "not_tested with the exact reason",
-            "BoringSSL", "Deno 2.9", ".NET 10 and 11", "rustls", "wolfSSL ML-DSA",
+            "A client with no ML-DSA signature support fails",
+            "The attempt is still run and the captured refusal is the evidence",
+            "Never derived from A1",
+            "classical P-384 client-certificate control",
+            "Control passes and ML-DSA fails: A5 fail stands",
+            "Control also fails: A5 is could_not_test",
         ):
-            self.assertIn(phrase, text)
+            self.assertIn(phrase, a5_text)
+        r1_text = " ".join(str(checks["R1"].get(k) or "") for k in ("pass_condition", "required_evidence"))
+        for phrase in (
+            "refusing side sent a named TLS alert",
+            "exited within the handshake limit",
+            "Missing either half: fail",
+            "Half not observable: could_not_test",
+            "alert_sender (subject or reference)",
+            "seconds to exit",
+        ):
+            self.assertIn(phrase, r1_text)
+        c4_text = " ".join(str(checks["C4"].get(k) or "") for k in ("pass_condition", "required_evidence"))
+        for phrase in (
+            "decided by the negotiated group alone",
+            "both reference peers negotiate secp384r1 or larger: pass",
+            "both peers negotiate a smaller curve: fail",
+            "peers negotiate different tiers: interop_gap",
+            "classical_key_shares and hrr are recorded facts, not conditions",
+            "classical_preference_first",
+        ):
+            self.assertIn(phrase, c4_text)
+
+    def test_c4_rule_a3_preference_negotiated_and_hrr(self):
+        import profile_1_1_overlay as overlay
+
+        def payload(supported, shares, negotiated, hrr=False, peers=None):
+            groups = peers if peers is not None else {"openssl": [negotiated], "go": [negotiated]}
+            return {
+                "peer_attempts": {
+                    peer: [
+                        {
+                            "attempt": 1,
+                            "supported_groups": supported,
+                            "key_share_groups": shares,
+                            "hello_retry_request": hrr,
+                            "negotiated_group": group,
+                        }
+                    ]
+                    for peer, values in groups.items()
+                    for group in [values[0]]
+                }
+            }
+
+        pref = ["X25519MLKEM768", "SecP384r1", "SecP521r1", "X25519", "SecP256r1"]
+        passing = overlay.c4_rule_a3(payload(pref, ["X25519MLKEM768", "SecP384r1"], "SecP384r1"))
+        self.assertEqual(passing["result"], "pass")
+        self.assertEqual(passing["classical_preference_first"], "SecP384r1")
+        self.assertEqual(passing["highest_preference_classical_group"], "SecP384r1")
+        self.assertEqual(passing["classical_key_shares"], ["SecP384r1"])
+        self.assertFalse(passing["hrr"])
+        # HRR and preference are recorded facts, not conditions.
+        hrr_pass = overlay.c4_rule_a3(payload(pref, ["X25519MLKEM768"], "SecP384r1", hrr=True))
+        self.assertEqual(hrr_pass["result"], "pass")
+        self.assertTrue(hrr_pass["hrr"])
+        weak = overlay.c4_rule_a3(payload(["X25519MLKEM768", "X25519", "SecP384r1"], ["X25519"], "X25519"))
+        self.assertEqual(weak["result"], "fail")
+        self.assertEqual(weak["classical_preference_first"], "X25519")
+        # Strong preference but both peers land on X25519 is fail (deno 2.9 case).
+        strong_pref_small_landing = overlay.c4_rule_a3(payload(pref, ["X25519"], "X25519"))
+        self.assertEqual(strong_pref_small_landing["result"], "fail")
+        # Peers negotiating different tiers stay interop_gap (elixir/erlang case).
+        peers_disagree = overlay.c4_rule_a3(
+            payload(pref, ["X25519"], "SecP384r1", peers={"openssl": ["SecP384r1"], "go": ["X25519"]})
+        )
+        self.assertEqual(peers_disagree["result"], "interop_gap")
+
+    def test_every_consistency_gate_can_fail(self):
+        import profile_1_1_overlay as overlay
+
+        cases = {
+            "row/a2a6": {
+                "checks": {
+                    "A2": {"result": "pass"},
+                    "A6": {"result": "fail", "parameter_sets": {"all_mldsa_65": "fail"}, "reason": "x"},
+                }
+            },
+            "row/commit": {
+                "checks": {
+                    "K2": {"result": "pass", "evidence": [], "evidence_commit": "00000000"},
+                }
+            },
+            "row/capture": {
+                "checks": {
+                    "K2": {
+                        "result": "fail", "reason": "client error", "evidence": [],
+                        "attempt_attribution": [],
+                    }
+                }
+            },
+            "row/reason": {
+                "checks": {
+                    "A5": {"result": "fail", "reason": "", "evidence": []},
+                }
+            },
+            "row/attribution": {
+                "checks": {
+                    "K2": {
+                        "result": "pass", "reason": None, "evidence": [],
+                        "evidence_commit": "b6c88a5e", "attempt_attribution": [],
+                    }
+                }
+            },
+        }
+        rows = [{"key": "row/a2a6", "certificate_key": "ML-DSA-65", "signature_mldsa_chain": {"certificate_key": "ML-DSA-65"}}]
+        violations = overlay.consistency_gate_violations(cases, rows)
+        self.assertTrue(violations["a2_a6"])
+        self.assertTrue(violations["evidence_commit"])
+        self.assertTrue(violations["fail_without_capture"])
+        self.assertTrue(violations["missing_reason"])
+        self.assertTrue(violations["attempt_attribution"])
+
+    def test_health_and_dirty_gates_can_fail(self):
+        from unittest import mock
+        import profile_fast as fast
+
+        accepted = {
+            "row/a": {"checks": {"K2": {"result": "pass"}, "A2": {"result": "pass"}}},
+            "row/b": {"checks": {"K2": {"result": "fail"}, "A2": {"result": "fail"}}},
+        }
+        latest = {"row/a": {"certificate_key": "ML-DSA-65", "signature_mldsa_chain": {"certificate_key": "ML-DSA-65"}}}
+
+        def fake_values(prep, key):
+            if key == "row/a":
+                return {"K2": "could_not_test", "A6": "could_not_test"}, {"all_mldsa_65": "fail"}, True
+            return {"K2": "could_not_test"}, {"all_mldsa_65": "pass"}, True
+
+        with mock.patch.object(fast, "current_row_values", side_effect=fake_values):
+            health = fast.evaluate_health_gate(None, ["row/a", "row/b"], accepted, latest)
+        gates = {item["gate"] for item in health["violations"]}
+        self.assertFalse(health["passed"])
+        self.assertIn("could_not_test", gates)
+        self.assertIn("pass_drop", gates)
+        self.assertIn("a2_a6_parameter", gates)
+
+        # Dirty harness tree refuses reuse/provenance and returns RC 3.
+        with mock.patch.object(fast.cells, "dirty_harness_files", return_value=["scripts/measure_profile_checks.py"]),              mock.patch.object(fast.sys, "argv", ["profile_fast.py", "--workers", "1", "--cells-file", "/dev/null"]):
+            # /dev/null causes cells-file parse failure before dirty check; use a temp valid spec.
+            import tempfile
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+                fh.write("{}")
+                spec = fh.name
+            with mock.patch.object(fast.sys, "argv", ["profile_fast.py", "--workers", "1", "--cells-file", spec]):
+                rc = fast.main()
+        self.assertEqual(rc, 3)
+
+    def test_origin_run_verification_fails_when_run_id_is_not_on_origin(self):
+        import subprocess
+        from unittest import mock
+        import profile_fast as fast
+
+        def fake_run(cmd, **kwargs):
+            if cmd[:2] == ["git", "fetch"]:
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            if cmd[:2] == ["git", "rev-parse"]:
+                return subprocess.CompletedProcess(cmd, 0, "deadbeef\n", "")
+            if cmd[:2] == ["git", "cat-file"]:
+                return subprocess.CompletedProcess(cmd, 1, "", "missing")
+            return subprocess.CompletedProcess(cmd, 1, "", "")
+
+        with mock.patch.object(fast.subprocess, "run", side_effect=fake_run):
+            ok, detail = fast.verify_origin_overlay("20990101T000000Z-abcdef")
+        self.assertFalse(ok)
+        self.assertIn("does not contain", detail)
+
+        def fake_run_ok(cmd, **kwargs):
+            if cmd[:2] == ["git", "fetch"]:
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            if cmd[:2] == ["git", "rev-parse"]:
+                return subprocess.CompletedProcess(cmd, 0, "deadbeef\n", "")
+            if cmd[:2] == ["git", "cat-file"]:
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            if cmd[:2] == ["git", "show"]:
+                return subprocess.CompletedProcess(cmd, 0, json.dumps({"run_id": "20990101T000000Z-abcdef"}), "")
+            if cmd[:2] == ["git", "grep"]:
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            return subprocess.CompletedProcess(cmd, 1, "", "")
+
+        with mock.patch.object(fast.subprocess, "run", side_effect=fake_run_ok):
+            ok, detail = fast.verify_origin_overlay("20990101T000000Z-abcdef")
+        self.assertTrue(ok)
+        self.assertIn("contains and cites run", detail)
 
     def test_c4_first_key_share_evidence_helper(self):
         import measure_profile_1_1 as mp11

@@ -1,0 +1,254 @@
+{
+  "worker": "4",
+  "network": "pq-worker-4",
+  "servers": [
+    {
+      "config_hash": "32181820d75fb74d78c8a8bb",
+      "name": "pq-worker4-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "cert_name": "server.crt",
+        "key_name": "server.key",
+        "ca_name": "ca.crt",
+        "mode": "mtls",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "bun/1.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-0d5ec12a67e54f6c"
+        },
+        {
+          "cell": "bun/1.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-63aa24dc01ff4fbc"
+        },
+        {
+          "cell": "bun/1.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-9b387ec4f0414594"
+        },
+        {
+          "cell": "rust/0.22/client/default/rustls-test",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-50d1e87a87e3402a"
+        },
+        {
+          "cell": "rust/0.22/client/default/rustls-test",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-f58f079cc23d4fa8"
+        },
+        {
+          "cell": "rust/0.22/client/default/rustls-test",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-07003352f9624b0c"
+        },
+        {
+          "cell": "ruby/3.1/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-7ea673c95545474d"
+        },
+        {
+          "cell": "ruby/3.1/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-f983dce11e9d417b"
+        },
+        {
+          "cell": "ruby/3.1/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-a2c5cb7fc29e4cb5"
+        },
+        {
+          "cell": "go/1.25/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-6a06af0fc81046ea"
+        },
+        {
+          "cell": "go/1.25/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-b13ed4a630c8491f"
+        },
+        {
+          "cell": "go/1.25/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-f6155cd213984e73"
+        },
+        {
+          "cell": "go/1.26/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-d1fb11677bbe4231"
+        },
+        {
+          "cell": "go/1.26/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-0e5d51d8390b4aa7"
+        },
+        {
+          "cell": "go/1.26/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-b986a53184334fd7"
+        }
+      ],
+      "started_at": "2027-01-01T18:14:19Z"
+    },
+    {
+      "config_hash": "4bcdd310c7effd2a6e97247a",
+      "name": "pq-worker4-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": true,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "bun/1.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-93c905f922574bec"
+        },
+        {
+          "cell": "bun/1.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-384638e06222487c"
+        },
+        {
+          "cell": "bun/1.3/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-86eb38b73666486a"
+        },
+        {
+          "cell": "bun/1.3/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-85fbad920dce44a6"
+        },
+        {
+          "cell": "rust/0.22/client/default/rustls-test",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-b59e060f12f2459b"
+        },
+        {
+          "cell": "rust/0.22/client/default/rustls-test",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-63f4ca9a8249461f"
+        },
+        {
+          "cell": "rust/0.22/client/default/rustls-test",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-4059953e1c014cee"
+        },
+        {
+          "cell": "rust/0.22/client/default/rustls-test",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-292f3420acdc4b46"
+        },
+        {
+          "cell": "ruby/3.1/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-0e8c6814de41404a"
+        },
+        {
+          "cell": "ruby/3.1/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-9f5c4da3475942d6"
+        },
+        {
+          "cell": "ruby/3.1/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-1ac89728602b4a76"
+        },
+        {
+          "cell": "ruby/3.1/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-fa1d3718220a43c1"
+        },
+        {
+          "cell": "go/1.25/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-fea1bc66f8cd4fe4"
+        },
+        {
+          "cell": "go/1.25/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-e023dc00217e41a1"
+        },
+        {
+          "cell": "go/1.25/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-4e67795094fc4379"
+        },
+        {
+          "cell": "go/1.25/client/default/alpine",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-b2a1bdb35c1746e9"
+        },
+        {
+          "cell": "go/1.26/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-89a8850b10074b12"
+        },
+        {
+          "cell": "go/1.26/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-264bf5efc3844880"
+        },
+        {
+          "cell": "go/1.26/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-24d38c346d2f486b"
+        },
+        {
+          "cell": "go/1.26/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-af03f58b86434a25"
+        }
+      ],
+      "started_at": "2027-01-01T18:13:34Z"
+    }
+  ]
+}
