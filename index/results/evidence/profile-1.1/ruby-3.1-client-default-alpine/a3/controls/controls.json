@@ -1,0 +1,15 @@
+{
+  "mldsa": {
+    "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nDONE",
+    "passed": true
+  },
+  "negative_classical": {
+    "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nPeer Temp Key: X25519, 253 bits\nDONE",
+    "passed": true
+  },
+  "passed": true,
+  "positive_pq": {
+    "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nHTTP/1.0 200 ok\nContent-type: text/plain\n\nError opening 'cdn-cgi/trace' mode='r'\n289D60B0FFFF0000:error:80000002:system library:BIO_new_file:No such file or directory:crypto/bio/bss_file.c:67:calling fopen(cdn-cgi/trace, r)\n289D60B0FFFF0000:error:10000080:BIO routines:BIO_new_file:no such file:crypto/bio/bss_file.c:75:",
+    "passed": true
+  }
+}
