@@ -79,3 +79,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:36:25Z **Q3** product `boringssl`: 1/1 rows measured (2/126 rows in queue).
 - 2027-01-01T04:37:31Z **Q3** product `bun`: 3/3 rows measured (5/126 rows in queue).
 - 2027-01-01T04:38:53Z **Q3** product `curl`: 12/12 rows measured (17/126 rows in queue).
+- 2027-01-01T04:40:52Z **Q3** product `dart`: 3/3 rows measured (20/126 rows in queue).
