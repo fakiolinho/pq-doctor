@@ -1363,6 +1363,103 @@ class IndexTests(unittest.TestCase):
             self.assertTrue(mpc.runtime_client_cert_error("", text), text)
         self.assertFalse(mpc.runtime_client_cert_error("", "FailedToOpenSocket"))
 
+    def test_tls_alert_capture_records_sender_and_named_alert(self):
+        import measure_profile_checks as mpc
+
+        server_trace = (
+            "<<< TLS 1.3, Handshake [length 0123], ClientHello\n"
+            ">>> TLS 1.3, Alert [length 0002], fatal handshake_failure\n"
+        )
+        self.assertEqual(
+            mpc.parse_openssl_trace_alerts(server_trace),
+            [("reference", "handshake_failure")],
+        )
+        client_sent = "<<< TLS 1.3, Alert [length 0002], fatal certificate_required\n"
+        self.assertEqual(
+            mpc.parse_openssl_trace_alerts(client_sent),
+            [("subject", "certificate_required")],
+        )
+        go_remote = "2027/01/01 00:00:00 remote error: tls: unknown certificate authority\n"
+        self.assertEqual(
+            mpc.parse_go_tls_alerts(go_remote),
+            [("subject", "unknown_ca")],
+        )
+        go_local = "2027/01/01 00:00:00 local error: tls: no cipher suite supported by both client and server\n"
+        self.assertEqual(
+            mpc.parse_go_tls_alerts(go_local),
+            [("reference", "handshake_failure")],
+        )
+        # A named failure alert beats close_notify or an unnamed alert line.
+        sender, name = mpc.extract_alert_details(
+            "openssl",
+            server_trace,
+            "",
+            "Error: received fatal alert: certificate_required\n",
+        )
+        self.assertEqual((sender, name), ("reference", "handshake_failure"))
+        sender, name = mpc.extract_alert_details(
+            "go",
+            go_local,
+            "",
+            "tls: failed to verify certificate: x509: certificate signed by unknown authority\n",
+        )
+        self.assertEqual((sender, name), ("reference", "handshake_failure"))
+        sender, name = mpc.extract_alert_details(
+            "openssl",
+            ">>> TLS 1.3, Alert [length 0002], close_notify\n",
+            "",
+            "",
+        )
+        self.assertEqual((sender, name), ("reference", "close_notify"))
+
+    def test_a5_client_key_products_and_cert_presentation_phrasing(self):
+        import measure_profile_checks as mpc
+
+        self.assertTrue({"go", "bun", "boringssl"} <= set(mpc.SEED_ONLY_CLIENT_KEY_PRODUCTS))
+        source = (ROOT / "scripts/measure_profile_checks.py").read_text(encoding="utf-8")
+        self.assertNotIn("harness cannot present a client certificate", source)
+        # With a client certificate supplied, certificate_required is a fail with
+        # captured client error evidence rather than a harness gap.
+        self.assertIn("client_certificate_not_used", source)
+        self.assertIn("client could not present a usable client certificate", source)
+        import index_profile
+        a5 = next(item for item in index_profile.load_checks() if item["id"] == "A5")
+        text = " ".join(str(a5.get(k) or "") for k in ("pass_condition", "required_evidence"))
+        for phrase in (
+            "no ML-DSA signature support fails A5",
+            "still run the mutual-TLS attempt",
+            "captured refusal as the failure evidence",
+            "Never derive the A5 fail from A1 alone",
+            "harness gap",
+            "not_tested with the exact reason",
+            "BoringSSL", "Deno 2.9", ".NET 10 and 11", "rustls", "wolfSSL ML-DSA",
+        ):
+            self.assertIn(phrase, text)
+
+    def test_c4_first_key_share_evidence_helper(self):
+        import measure_profile_1_1 as mp11
+
+        evidence = mp11.first_key_share_evidence(
+            ["X25519MLKEM768", "SecP384r1"],
+            ["SecP384r1", "SecP521r1"],
+            "SecP384r1",
+            False,
+        )
+        self.assertEqual(evidence["first_key_share"], "X25519MLKEM768")
+        self.assertEqual(evidence["first_supported_key_share"], "SecP384r1")
+        self.assertTrue(evidence["reference_server_accepted_first_key_share"])
+        self.assertEqual(evidence["selection_basis"], "first key share")
+        # A HelloRetryRequest or a different negotiated group is not first-key-share acceptance.
+        retry = mp11.first_key_share_evidence(
+            ["X25519MLKEM768"], ["SecP384r1"], "SecP384r1", True,
+        )
+        self.assertFalse(retry["reference_server_accepted_first_key_share"])
+        self.assertEqual(retry["first_key_share"], "X25519MLKEM768")
+        not_first = mp11.first_key_share_evidence(
+            ["X25519MLKEM768", "X25519"], ["X25519", "SecP384r1"], "SecP384r1", False,
+        )
+        self.assertFalse(not_first["reference_server_accepted_first_key_share"])
+
     def test_profile_1_1_endpoint_overlay_uses_public_origin_and_dates(self):
         path = ROOT / "index/results/overlays/profile-1.1/endpoints.json"
         if not path.exists():

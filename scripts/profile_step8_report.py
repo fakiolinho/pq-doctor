@@ -148,7 +148,10 @@ def main() -> int:
             item["_repaired_keys"] = repaired_keys
             repair_runs.append(item)
     start_report = read(run_dir / "start-limit-report.json")
-    merged_measurements = overlay.load_measurements()
+    cases: dict[str, dict[str, Any]] = {}
+    for path in sorted(OVERLAY_CASES.glob("*.json")):
+        cases.update((read(path).get("cases") or {}))
+    latest_rows = {str(r.get("key")): r for r in read(ROOT / "index/results/latest.json").get("results", [])}
     resource_path = run_dir / "resource-summary.json"
     resource = read(resource_path) if resource_path.is_file() else {}
     health_path = run_dir / "health-gate-report.json"
@@ -169,12 +172,13 @@ def main() -> int:
         slug = key.replace("/", "-")
         old_v2 = read(CELLS / slug / "profile-checks.json")
         old_p11 = read(CELLS / slug / "measurements.json")
-        new_v2 = merged_measurements.get(key, {})
-        new_p11 = new_v2
         old_cells[key] = cell_values(old_v2, old_p11)
-        new_cells[key] = cell_values(new_v2, new_p11)
+        overlay_checks = (cases.get(key) or {}).get("checks") or {}
+        new_cells[key] = {}
         for cid in CHECKS:
-            evidence_new[(key, cid)] = evidence_paths(new_v2, new_p11, cid)
+            payload = overlay_checks.get(cid) if isinstance(overlay_checks.get(cid), dict) else {}
+            new_cells[key][cid] = (str(payload.get("result") or ""), str(payload.get("reason") or ""))
+            evidence_new[(key, cid)] = [str(x) for x in (payload.get("evidence") or [])]
             if old_cells[key][cid] == new_cells[key][cid]:
                 unchanged.append({"row": key, "check": cid, "old": old_cells[key][cid], "new": new_cells[key][cid]})
             else:
@@ -204,10 +208,6 @@ def main() -> int:
         })
 
     # 23-cell sources over all rows and sample rows.
-    cases: dict[str, dict[str, Any]] = {}
-    for path in sorted(OVERLAY_CASES.glob("*.json")):
-        cases.update((read(path).get("cases") or {}))
-    latest_rows = {str(r.get("key")): r for r in read(ROOT / "index/results/latest.json").get("results", [])}
     live_violations = overlay.consistency_gate_violations(cases, list(latest_rows.values()))
     gate_result = {name: len(items) for name, items in live_violations.items()}
     source_rows = []
