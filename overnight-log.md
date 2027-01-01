@@ -151,3 +151,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T06:40:15Z **RERUN** controls q4: passed {"C4": true, "C6": true}
 - 2027-01-01T06:40:18Z **RERUN** started: 20 products, 126 client rows, workers=6.
 - 2027-01-01T06:42:13Z **RERUN** product `aws-lc`: 1/1 rows rerun (1/126 rows in rerun).
+- 2027-01-01T06:45:13Z **RERUN** product `boringssl`: 1/1 rows rerun (2/126 rows in rerun).

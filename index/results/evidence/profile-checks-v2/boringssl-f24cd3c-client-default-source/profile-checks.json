@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "boringssl/f24cd3c/client/default/source",
-  "measured_at": "2027-01-01T01:59:21Z",
+  "measured_at": "2027-01-01T06:44:45Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "pass",
@@ -64,6 +64,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run1.stdout.txt",
@@ -134,6 +136,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run2.stdout.txt",
@@ -204,6 +208,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run3.stdout.txt",
@@ -276,6 +282,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/go-run1.stdout.txt",
@@ -290,6 +298,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/go-run2.stdout.txt",
@@ -304,6 +314,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/go-run3.stdout.txt",
@@ -320,726 +332,43 @@
     "pq_only_offer": false
   },
   "retry_handshake": {
-    "result": "fail",
+    "result": "not_tested",
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3-preflight/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3-preflight/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3-preflight/openssl-run1.server.log"
+    ],
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.server.log",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.server.log",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.server.log"
-        ]
-      },
-      {
-        "stack": "Go 1.27.5 crypto/tls",
-        "result": "pass",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.server.log",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.server.log",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.server.log"
-        ]
+        "result": "not_tested"
       }
     ],
-    "repeats": 3,
+    "repeats": 0,
     "controls_passed": true,
-    "evidence": [
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.server.log"
-    ],
-    "runs": {
-      "openssl": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        }
-      ],
-      "go": [
-        {
-          "attempt": 1,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 2,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 3,
-          "passed": true,
-          "client_exit_code": 0,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/go-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": true,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace"
-        }
-      ]
-    },
+    "reason": "client offers no hybrid without a key share, retry cannot be triggered",
     "retry_evidence": {
-      "openssl": {
-        "supported_groups": [
-          "X25519MLKEM768",
-          "X25519",
-          "SecP256r1",
-          "SecP384r1"
-        ],
-        "key_share_groups": [
-          "X25519MLKEM768",
-          "X25519"
-        ],
-        "hello_retry_request": false,
-        "selected_group": "X25519MLKEM768"
-      },
-      "go": {
-        "final_groups": [
-          "X25519MLKEM768",
-          "X25519MLKEM768",
-          "X25519MLKEM768"
-        ],
-        "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
-      }
+      "supported_groups": [
+        "X25519MLKEM768",
+        "X25519",
+        "SecP256r1",
+        "SecP384r1"
+      ],
+      "key_share_groups": [
+        "X25519MLKEM768",
+        "X25519"
+      ],
+      "hello_retry_request": false,
+      "expected_group": ""
     }
   },
   "mtls_handshake": {
-    "result": "fail",
-    "peers": [
-      {
-        "stack": "OpenSSL 3.5.10",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.server.log",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.server.log",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.server.log"
-        ]
-      },
-      {
-        "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.server.log",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.server.log",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.server.log"
-        ]
-      }
-    ],
-    "repeats": 3,
-    "controls_passed": true,
-    "evidence": [
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.server.log",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.server.log"
-    ],
-    "runs": {
-      "openssl": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        }
-      ],
-      "go": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-          "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        }
-      ]
-    },
-    "certificate": {
-      "param_set": "ML-DSA-65 client certificate",
-      "leaf_path": "index/harness/tls/mtls/client.crt",
-      "ca_path": "index/harness/tls/mtls/ca.crt",
-      "leaf_sha256": "58d2d82a74690f0812841fe87fabd10ebab190b175db26a585ea165df42209d0",
-      "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
-      "leaf_pem_sha256": "0970ff2d6c50b34a47aa4007c2c55911509d529016e51e331f8dfe137c6f3dc5",
-      "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
-      "chain_pem_sha256": "595c6bcfe87c5e6295caab4c7f1941511201457d30a92d971d6542532feb4138",
-      "server_certificate": {
-        "param_set": "RSA server certificate",
-        "leaf_path": "index/harness/tls/mtls/server.crt",
-        "ca_path": "index/harness/tls/mtls/ca.crt",
-        "leaf_sha256": "d9e0b853248f5572901111796bfeb2e29514f98772306e46f5bef1bc8b267a2f",
-        "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
-        "leaf_pem_sha256": "70d3739c1072c95ce47429c47aebc465a66c181cc20a4b4e3d29d0b1d64036cd",
-        "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
-        "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
-      }
-    }
+    "result": "not_tested",
+    "evidence": [],
+    "peers": [],
+    "repeats": 0,
+    "controls_passed": null,
+    "reason": "harness cannot present a client certificate for this client"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -2018,345 +1347,12 @@
       }
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
-      "peers": [
-        {
-          "stack": "OpenSSL 3.5.10",
-          "result": "fail",
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.server.log"
-          ]
-        },
-        {
-          "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.server.log"
-          ]
-        }
-      ],
-      "repeats": 3,
-      "controls_passed": true,
-      "evidence": [
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stdout.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stderr.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.server.log",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stdout.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stderr.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.server.log",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stdout.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stderr.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.server.log",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stdout.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stderr.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.server.log",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stdout.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stderr.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.server.log",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stdout.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stderr.txt",
-        "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.server.log"
-      ],
-      "runs": {
-        "openssl": [
-          {
-            "attempt": 1,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run1.server.log"
-            },
-            "group": "X25519MLKEM768",
-            "response_ok": false,
-            "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
-              "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
-            },
-            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-            "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          },
-          {
-            "attempt": 2,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run2.server.log"
-            },
-            "group": "X25519MLKEM768",
-            "response_ok": false,
-            "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
-              "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
-            },
-            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-            "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          },
-          {
-            "attempt": 3,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/openssl-run3.server.log"
-            },
-            "group": "X25519MLKEM768",
-            "response_ok": false,
-            "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
-              "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
-            },
-            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-            "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          }
-        ],
-        "go": [
-          {
-            "attempt": 1,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.server.log"
-            },
-            "group": "",
-            "response_ok": false,
-            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-            "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          },
-          {
-            "attempt": 2,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run2.server.log"
-            },
-            "group": "",
-            "response_ok": false,
-            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-            "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          },
-          {
-            "attempt": 3,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run3.server.log"
-            },
-            "group": "",
-            "response_ok": false,
-            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-            "client_command": "/usr/local/bin/pq-boringssl-client https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          }
-        ]
-      },
-      "certificate": {
-        "param_set": "ML-DSA-65 client certificate",
-        "leaf_path": "index/harness/tls/mtls/client.crt",
-        "ca_path": "index/harness/tls/mtls/ca.crt",
-        "leaf_sha256": "58d2d82a74690f0812841fe87fabd10ebab190b175db26a585ea165df42209d0",
-        "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
-        "leaf_pem_sha256": "0970ff2d6c50b34a47aa4007c2c55911509d529016e51e331f8dfe137c6f3dc5",
-        "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
-        "chain_pem_sha256": "595c6bcfe87c5e6295caab4c7f1941511201457d30a92d971d6542532feb4138",
-        "server_certificate": {
-          "param_set": "RSA server certificate",
-          "leaf_path": "index/harness/tls/mtls/server.crt",
-          "ca_path": "index/harness/tls/mtls/ca.crt",
-          "leaf_sha256": "d9e0b853248f5572901111796bfeb2e29514f98772306e46f5bef1bc8b267a2f",
-          "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
-          "leaf_pem_sha256": "70d3739c1072c95ce47429c47aebc465a66c181cc20a4b4e3d29d0b1d64036cd",
-          "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
-          "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
-        }
-      }
+      "result": "not_tested",
+      "peers": [],
+      "repeats": 0,
+      "controls_passed": null,
+      "evidence": [],
+      "reason": "harness cannot present a client certificate for this client"
     }
   },
   "controls": {
@@ -2407,14 +1403,10 @@
   "repetitions": [
     {
       "attempt": 1,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
-        "A5:openssl": false,
-        "A5:go": false,
         "A6-all_mldsa_44:openssl": true,
         "A6-all_mldsa_44:go": true,
         "A6-all_mldsa_65:openssl": true,
@@ -2425,14 +1417,10 @@
     },
     {
       "attempt": 2,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
-        "A5:openssl": false,
-        "A5:go": false,
         "A6-all_mldsa_44:openssl": true,
         "A6-all_mldsa_44:go": true,
         "A6-all_mldsa_65:openssl": true,
@@ -2443,14 +1431,10 @@
     },
     {
       "attempt": 3,
-      "verdict": "fail",
+      "verdict": "pass",
       "cases": {
         "K2:openssl": true,
         "K2:go": true,
-        "K3:openssl": false,
-        "K3:go": true,
-        "A5:openssl": false,
-        "A5:go": false,
         "A6-all_mldsa_44:openssl": true,
         "A6-all_mldsa_44:go": true,
         "A6-all_mldsa_65:openssl": true,
@@ -2461,6 +1445,10 @@
     }
   ],
   "repetitions_stable": true,
+  "profile_controls": {
+    "evidence": "index/results/evidence/profile-1.1/controls/q2.json",
+    "failed_checks": []
+  },
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/A5/go-run1.server.log",
@@ -2869,8 +1857,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run1.server.log",
-      "sha256": "90cce8f4f2938f2e4b418f2aaf7fab0649e59495cc1aef7167bcfb579a5e3fa1",
-      "bytes": 41528
+      "sha256": "c1c9d12f8ce8a1b9ac01bf1bf516fbb2c47bb7ffe63764b90d32fe6fe94a9ea1",
+      "bytes": 14713
     },
     {
       "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run1.stderr.txt",
@@ -2884,8 +1872,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run2.server.log",
-      "sha256": "9f204469470847214e7b0582084d0fa728fbe6f23b316165ef84e6ea2c8f630d",
-      "bytes": 41528
+      "sha256": "f48d7e0a997bf73220e27eff7c7045938825d01de1b82109f82799f808f22c02",
+      "bytes": 14707
     },
     {
       "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run2.stderr.txt",
@@ -2899,8 +1887,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run3.server.log",
-      "sha256": "a315b45c4abcefd7bc0028fe3d664eac96c6d0645492f7b1d4d2fc3965dab2ab",
-      "bytes": 41528
+      "sha256": "110bb19df8f8f0de5f46f523cf48dd8b5827dfa87433b11d4f91ad43c2e4eab7",
+      "bytes": 14713
     },
     {
       "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K2/openssl-run3.stderr.txt",
@@ -2999,6 +1987,21 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3-preflight/openssl-run1.server.log",
+      "sha256": "1dc42c6bdf70c32821fef1557446e5eb6028071e25995cc0b98286269fc4302c",
+      "bytes": 14710
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3-preflight/openssl-run1.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/boringssl-f24cd3c-client-default-source/K3-preflight/openssl-run1.stdout.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
     },
