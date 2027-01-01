@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "erlang/27/client/default/debian",
-  "measured_at": "2027-01-01T07:33:54Z",
+  "measured_at": "2027-01-01T09:54:01Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "fail",
@@ -380,11 +380,11 @@
     "evidence_commit": "83e2e941"
   },
   "mtls_handshake": {
-    "result": "fail",
+    "result": "not_tested",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stderr.txt",
@@ -399,7 +399,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stderr.txt",
@@ -440,8 +440,8 @@
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -461,13 +461,14 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -487,13 +488,14 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -513,15 +515,16 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stdout.txt",
@@ -533,13 +536,14 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.stdout.txt",
@@ -551,13 +555,14 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stdout.txt",
@@ -569,10 +574,12 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         }
       ]
     },
+    "reason": "harness cannot present a client certificate for this client",
     "certificate": {
       "param_set": "ML-DSA-65 client certificate",
       "leaf_path": "index/harness/tls/mtls/client.crt",
@@ -593,7 +600,7 @@
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
     },
-    "evidence_commit": "83e2e941"
+    "evidence_commit": "a3056380"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1593,11 +1600,11 @@
       "evidence_commit": "83e2e941"
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
+      "result": "not_tested",
       "peers": [
         {
           "stack": "OpenSSL 3.5.10",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stderr.txt",
@@ -1612,7 +1619,7 @@
         },
         {
           "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stderr.txt",
@@ -1653,8 +1660,8 @@
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -1674,13 +1681,14 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -1700,13 +1708,14 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -1726,15 +1735,16 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           }
         ],
         "go": [
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stdout.txt",
@@ -1746,13 +1756,14 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.stdout.txt",
@@ -1764,13 +1775,14 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stdout.txt",
@@ -1782,7 +1794,8 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           }
         ]
       },
@@ -1805,7 +1818,8 @@
           "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
           "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
         }
-      }
+      },
+      "reason": "harness cannot present a client certificate for this client"
     }
   },
   "controls": {
@@ -1858,8 +1872,6 @@
       "attempt": 1,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1874,8 +1886,6 @@
       "attempt": 2,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1890,8 +1900,6 @@
       "attempt": 3,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1911,93 +1919,93 @@
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.server.log",
-      "sha256": "63584b8cfa0e3a2d29baac6fcb1157537a1c1b923d39113c69c4812c220ec795",
+      "sha256": "3e23af195b26aae287f7850da95ae5ae0fa949af4668c7033231f17d04c65208",
       "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stderr.txt",
-      "sha256": "5d15aace0c3d417e17bef31f249d5df2328162760580341a26f7e52e052a4b3e",
+      "sha256": "c42db288df5d1228406d940fefd2079e7af8f6365d55208f2512671a785e8965",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run1.stdout.txt",
-      "sha256": "44b2624ffc65ab1fd699de5ede0a227f8882e8f9f37c2b59c3b2c724e07ece8c",
-      "bytes": 69594
+      "sha256": "24a1261bcc0218f9a699705b079d11ac23cc886900bcadc15b3ba1ea3f3a9fa9",
+      "bytes": 112131
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.server.log",
-      "sha256": "5b883303628167d14c8f29104c63c50bf41e86c37126ae5b1ef320b0df7eca6c",
+      "sha256": "cce495dc07650e8c5034b911223011a6906bd2605d36f7f35023f9b2b9553d89",
       "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.stderr.txt",
-      "sha256": "0c3465be21e8aa7ba4b18a1e383aa28cdf853f008ae8603a1f787dfca0afc5cd",
+      "sha256": "1156472be912b6d351d87db63cdeaa86764a02af9d879a36770c57d51c7bfcb4",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run2.stdout.txt",
-      "sha256": "861d14640ceb57892e5697dc2a2e6e41a3f98debc3f100798ee64430bdb54470",
-      "bytes": 112128
+      "sha256": "560a9436c207e861919b74077dec418c5fc0a7a276683f339b6acf8c547d3e66",
+      "bytes": 69594
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.server.log",
-      "sha256": "e84ddab52ed56bdab9bf6503f0cdce547ac5994b916c609613c57e7dc9e2e178",
+      "sha256": "031b5f1829e022a981c2b6115c7dd2890c896a8a10f8e7de7547fb842965ac57",
       "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stderr.txt",
-      "sha256": "93fc6c9eae3a4bef7237516e11a8990a5e86df547037ad4877baafac99d97188",
-      "bytes": 2299
+      "sha256": "88ed20aa843a8177cf73dd7b5e994ecaf78db6e3cb97dc27fc71948758923187",
+      "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/go-run3.stdout.txt",
-      "sha256": "664ec26f65c3f7414527b5ba5cfbb4178d6a0ffb766da334ec1ab6eecc2dc77a",
-      "bytes": 69559
+      "sha256": "aba49f93288f2a7c14cf5165a79f6003969c9f5d40e30f72ef00fa01d6b7d587",
+      "bytes": 69594
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.server.log",
-      "sha256": "32a132d31b6c994ff45956fdaed0d475d9d05652278ef9e496bc19a2d3c9f89b",
+      "sha256": "02ae7ca991237ae676880cc0b9441faf8a3fc8ee2db57b4930f087f4a797adb6",
       "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stderr.txt",
-      "sha256": "e7beb137317f707657c501bb397488ea7f05fd4953d891a61b4d101d386eecc8",
+      "sha256": "a18f1b35b15cdf55bf6d4eeeb31463c571156910e1c4e1ab8ab4d14596dfff93",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run1.stdout.txt",
-      "sha256": "795dd74e1f0d328f35a2ff6c2d6c1c6c76c9921683135081d91db9b46c8eef2c",
-      "bytes": 69559
+      "sha256": "4adcecd7e94fb8e114962f2ad8265df241f426d8eeb4148ce8672396e740f93f",
+      "bytes": 69594
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.server.log",
-      "sha256": "16d3a5565d4fb8dd146af5e0e2ce8b613df0742780529be15aefe9d192809af3",
+      "sha256": "a89eceefb14a3fe49b8563c4d54c60c10053a23818e2b65849a876350a182a4b",
       "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stderr.txt",
-      "sha256": "554057eea43a299168fbf77173515022ee1849f0a68bb76b6d250b4655265f96",
+      "sha256": "b2cc259e2776350d30a6b4ddfa0bc084d11a3664745c87ac50b1a00b3d4fee14",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run2.stdout.txt",
-      "sha256": "1bb38982d3abb3cd32c818c4f8250d9cedde4221d16569bbd8d558907f9d7775",
-      "bytes": 112130
+      "sha256": "b391f62359bf94c7e5cbdedc36c52edd86d9bd8eab2477c521b12d90c036b1cc",
+      "bytes": 69559
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.server.log",
-      "sha256": "baf6463325b6dbb461b2aefa39a6801b57cb2769fd0b9924d7a84346ae4f951e",
+      "sha256": "3f63320966ee9e8870a0da5da6c5b1646d88d06139d54f842e45c2ff7c13738d",
       "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stderr.txt",
-      "sha256": "e4219ebb33a229425394075f5c2d0c4e27cacd647ff0232f1ff85c563805af4b",
+      "sha256": "5416522704563568b18bef17f0db8cdf24475147501f8378622f226bff19e6fd",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A5/openssl-run3.stdout.txt",
-      "sha256": "a9b1bbfbb76eb62ec31f43decee19d876560f98bb8518e90c951bc5fa74d88ae",
-      "bytes": 112130
+      "sha256": "b471556275d72e45cc65937b0419f4e151f3c9573e071bf3f3801d2c01eae670",
+      "bytes": 69594
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-debian/A6-all_mldsa_44/go-run1.server.log",

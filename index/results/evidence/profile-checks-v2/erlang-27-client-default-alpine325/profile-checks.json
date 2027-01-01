@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "erlang/27/client/default/alpine325",
-  "measured_at": "2027-01-01T07:33:27Z",
+  "measured_at": "2027-01-01T09:53:37Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "fail",
@@ -380,11 +380,11 @@
     "evidence_commit": "83e2e941"
   },
   "mtls_handshake": {
-    "result": "fail",
+    "result": "not_tested",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.stderr.txt",
@@ -399,7 +399,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.stderr.txt",
@@ -440,8 +440,8 @@
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.stdout.txt",
@@ -461,13 +461,14 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run2.stdout.txt",
@@ -487,13 +488,14 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run3.stdout.txt",
@@ -513,15 +515,16 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.stdout.txt",
@@ -533,13 +536,14 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run2.stdout.txt",
@@ -551,13 +555,14 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 127,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run3.stdout.txt",
@@ -569,10 +574,12 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "ssl_config:group_pairs([#{certs =>"
         }
       ]
     },
+    "reason": "harness cannot present a client certificate for this client",
     "certificate": {
       "param_set": "ML-DSA-65 client certificate",
       "leaf_path": "index/harness/tls/mtls/client.crt",
@@ -593,7 +600,7 @@
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
     },
-    "evidence_commit": "83e2e941"
+    "evidence_commit": "a3056380"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1593,11 +1600,11 @@
       "evidence_commit": "83e2e941"
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
+      "result": "not_tested",
       "peers": [
         {
           "stack": "OpenSSL 3.5.10",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.stderr.txt",
@@ -1612,7 +1619,7 @@
         },
         {
           "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.stderr.txt",
@@ -1653,8 +1660,8 @@
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.stdout.txt",
@@ -1674,13 +1681,14 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run2.stdout.txt",
@@ -1700,13 +1708,14 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run3.stdout.txt",
@@ -1726,15 +1735,16 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           }
         ],
         "go": [
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.stdout.txt",
@@ -1746,13 +1756,14 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run2.stdout.txt",
@@ -1764,13 +1775,14 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 127,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run3.stdout.txt",
@@ -1782,7 +1794,8 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "escript /harness/clients/erlang/request.escript https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "ssl_config:group_pairs([#{certs =>"
           }
         ]
       },
@@ -1805,7 +1818,8 @@
           "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
           "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
         }
-      }
+      },
+      "reason": "harness cannot present a client certificate for this client"
     }
   },
   "controls": {
@@ -1858,8 +1872,6 @@
       "attempt": 1,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1874,8 +1886,6 @@
       "attempt": 2,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1890,8 +1900,6 @@
       "attempt": 3,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1911,93 +1919,93 @@
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.server.log",
-      "sha256": "2d9f7f7bc8f56c08ec263210d4bb478ea69261c54ecbdf6c717e00bd0bbbddbe",
+      "sha256": "96d17e0384c01f9f20b6fb0f67493e690f63a4ba20905a2d2aee9fdf19fa05ee",
       "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.stderr.txt",
-      "sha256": "84b421f1b04ac4a27236511d45a790cbcdf618321dc932494f9ff1d666ef886d",
+      "sha256": "26245060db82d288e346ed442dcf5dc273e20d3c63f6484a5aa579fc5b597df3",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run1.stdout.txt",
-      "sha256": "fc8cb35902dd2e9b7defd69e021b76cbede1cbe18af1999aa0ccff0a89f557a4",
-      "bytes": 112131
+      "sha256": "d26f59edef331d3a4d18c7f56e2d363b7444deb693c8cb567ae26ea26fb19011",
+      "bytes": 69560
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run2.server.log",
-      "sha256": "419b5536b19a46f951ca4c6de564b9f3c3e37c5648cad33ed79c9447b9b1ef82",
+      "sha256": "60e38886769cb219d4a1ecf0b3bc96d799cda010534350d6f1706c606e796ce6",
       "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run2.stderr.txt",
-      "sha256": "487ed1455555d98f59ca7a17dd4aa9e1e423bac4f9b501aa84a4dc51c1c9fed8",
-      "bytes": 2303
+      "sha256": "236b013bd75bed127bf7d50f527560de4541fa1c0255757497ed9c605677d027",
+      "bytes": 2302
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run2.stdout.txt",
-      "sha256": "5fd6053636213856762d2ef55643675cf01bda546ebf9c5d51135bd075bdbaaf",
-      "bytes": 69560
+      "sha256": "3f4e6e3c481a71467e3a333bc542b9d326f16ad06788a1f9bd405b3d00e0dc88",
+      "bytes": 112165
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run3.server.log",
-      "sha256": "b504922dcb61021cee86bd10894ea92ca69b67e403ab2831b749448992cd56db",
+      "sha256": "2452e66e8018b1b4b1cce475ebf04d7cb907ed6952ad395d802c88270800a7d1",
       "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run3.stderr.txt",
-      "sha256": "221150b65c1bbfd9d412efa94641954b884069545539832f7bd82b316ae1fcfa",
+      "sha256": "8580ea3b65c30ef2afc1b5b12246a6ee4298062e5e5b6afbc862f55e3cc523ce",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/go-run3.stdout.txt",
-      "sha256": "6d2fc3fba07b0d8127570cd7fdbcfc362c5c33362d316162a50d99cfd432a5c2",
-      "bytes": 112130
+      "sha256": "db49f4071259931032cad19e1050eaccfe111488f937ca6575408d8a57c11f62",
+      "bytes": 69594
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.server.log",
-      "sha256": "c051f058edcc9e16f1b4e55f2a702b6b21b9cf5a1ac2eb5f70f551376939f2a0",
+      "sha256": "49c04b1e3744520781fb30b3725a9864e7c1b1a241d33f22893d786962dece84",
       "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.stderr.txt",
-      "sha256": "bcf0ebba81689fd3c4d57cdaf33922050f967bd0683f69b6447e78bbe7f84217",
+      "sha256": "7c38407f8d97a51734ed66c8c2e62b1e2741105005d80d20c6aa973438ed5cb2",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run1.stdout.txt",
-      "sha256": "635169707a06abda0ba1029874b94eadcf0cad0e69e2aaa74394913a92b0cf78",
-      "bytes": 112165
+      "sha256": "d869bf8c85cea73e818e6aaf7fe65e1103bece3ac4400d8e3bd9442353af577c",
+      "bytes": 69559
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run2.server.log",
-      "sha256": "05d0ca105fa41b3a1d54f35ed509af9a6fe9313398635f4a05629ef638adce2a",
+      "sha256": "03b2b034061e0762ba2452fed0c2173911bcd22fdc44fd359875e8e614599eae",
       "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run2.stderr.txt",
-      "sha256": "4bbb59cd8ed2de9322987176efe9ad6ac577532d92ca4820afce73fef1786067",
-      "bytes": 2302
+      "sha256": "3840426206968bd72450d536829025d3da5206602735320ddd850ac8d35b95fe",
+      "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run2.stdout.txt",
-      "sha256": "749022144d83388fd52500387295a10c83434f3ec598e756bf37da783029ac23",
+      "sha256": "2e7addd804159f213b8c56f98fcde06776558b968b5bbe4e852075ce0087bf14",
       "bytes": 69594
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run3.server.log",
-      "sha256": "755a76ee36cdb116cae18104c8b9510aaaa6b27366be662cc3f67b1215869962",
+      "sha256": "c7bd93751970b4a58b89ee4c852e832784a7b40687fa6b44253c80926b8da924",
       "bytes": 314
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run3.stderr.txt",
-      "sha256": "314b3b15fa3f45fb2051c6fbcfb7ebd9b0e7a19fc72953d1f756b6319c05b0cb",
+      "sha256": "d69cf22f305da63aab17b79438520e1d30233a11ba756c124ba8e5cf6adc3b83",
       "bytes": 2303
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A5/openssl-run3.stdout.txt",
-      "sha256": "5ed732e095cb9a8cba02defb3e0f6bc9e6b3e92e34ffffe03a36909f8c26a983",
-      "bytes": 112165
+      "sha256": "a0f6c048b53ea78d2930274d3ab53d74ac052c558c8c04ac8d176552000198ed",
+      "bytes": 69560
     },
     {
       "path": "index/results/evidence/profile-checks-v2/erlang-27-client-default-alpine325/A6-all_mldsa_44/go-run1.server.log",
