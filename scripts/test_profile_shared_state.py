@@ -58,6 +58,8 @@ class SharedStateFixtureTest(unittest.TestCase):
         self.assertNotEqual(leaf_hex[0], leaf_hex[1])
 
         tmp_dirs = [Path(tempfile.mkdtemp(prefix=f"pq-shared-state-{idx}-")) for idx in range(2)]
+        for tmp_dir in tmp_dirs:
+            self.addCleanup(shutil.rmtree, tmp_dir, True)
         results: dict[int, list[tuple[int, int, dict]]] = {0: [], 1: []}
         errors: list[tuple[int, str]] = []
         barrier = threading.Barrier(2)
@@ -78,6 +80,7 @@ class SharedStateFixtureTest(unittest.TestCase):
                     barrier.wait(timeout=60)
                     fixture_idx = (round_idx + idx) % 2
                     cert_dir = fixtures[fixture_idx]
+                    lab.out_dir = tmp_dirs[idx] / f"round-{round_idx}"
                     outcome = mpc.run_handshake(
                         lab,
                         check_id="K2",
@@ -101,7 +104,6 @@ class SharedStateFixtureTest(unittest.TestCase):
                     pass
             finally:
                 lab.close()
-                shutil.rmtree(tmp_dirs[idx], ignore_errors=True)
 
         threads = [threading.Thread(target=worker, args=(idx,), name=f"fixture-worker-{idx}") for idx in range(2)]
         for thread in threads:
@@ -116,25 +118,25 @@ class SharedStateFixtureTest(unittest.TestCase):
                 self.assertEqual(outcome.get("result"), "pass", (idx, round_idx, outcome.get("reason")))
                 own_hex = leaf_hex[fixture_idx]
                 other_hex = leaf_hex[1 - fixture_idx]
-                for peer, items in (outcome.get("runs") or {}).items():
-                    self.assertEqual(peer, "openssl")
-                    for run_item in items:
-                        attempt_id = str(run_item.get("attempt_id") or "")
-                        self.assertTrue(attempt_id.startswith("a-"))
-                        self.assertEqual(run_item.get("outcome"), "pass", (idx, round_idx, peer, run_item.get("reason")))
-                        probe = run_item.get("probe_output") or {}
-                        client_stdout = (ROOT / str(probe.get("stdout") or "")).read_text(encoding="utf-8", errors="replace")
-                        client_stderr = (ROOT / str(probe.get("stderr") or "")).read_text(encoding="utf-8", errors="replace")
-                        server_log = (ROOT / str(probe.get("server_log") or "")).read_text(encoding="utf-8", errors="replace")
-                        self.assertIn("kex=reference", client_stdout)
-                        self.assertIn(attempt_id, client_stdout + client_stderr)
-                        self.assertIn(attempt_id, server_log)
-                        self.assertIn("proxy_accept", server_log)
-                        raw = overlay._raw_server_log(server_log, attempt_id)
-                        self.assertIsNotNone(raw)
-                        cert_bytes = log_hex_bytes(str(raw))
-                        self.assertIn(own_hex, cert_bytes, f"worker {idx} round {round_idx} attempt {attempt_id} missing its fixture cert")
-                        self.assertNotIn(other_hex, cert_bytes, f"worker {idx} round {round_idx} attempt {attempt_id} saw the other fixture cert")
+                self.assertEqual(outcome.get("peer"), "openssl")
+                self.assertEqual(len(outcome.get("runs") or []), 2)
+                for run_item in (outcome.get("runs") or []):
+                    attempt_id = str(run_item.get("attempt_id") or "")
+                    self.assertTrue(attempt_id.startswith("a-"))
+                    self.assertEqual(run_item.get("outcome"), "pass", (idx, round_idx, run_item.get("reason")))
+                    probe = run_item.get("probe_output") or {}
+                    client_stdout = (ROOT / str(probe.get("stdout") or "")).read_text(encoding="utf-8", errors="replace")
+                    client_stderr = (ROOT / str(probe.get("stderr") or "")).read_text(encoding="utf-8", errors="replace")
+                    server_log = (ROOT / str(probe.get("server_log") or "")).read_text(encoding="utf-8", errors="replace")
+                    self.assertIn("kex=reference", client_stdout)
+                    self.assertIn(attempt_id, client_stdout + client_stderr)
+                    self.assertIn(attempt_id, server_log)
+                    self.assertIn("proxy_accept", server_log)
+                    raw = overlay._raw_server_log(server_log, attempt_id)
+                    self.assertIsNotNone(raw)
+                    cert_bytes = log_hex_bytes(str(raw))
+                    self.assertIn(own_hex, cert_bytes, f"worker {idx} round {round_idx} attempt {attempt_id} missing its fixture cert")
+                    self.assertNotIn(other_hex, cert_bytes, f"worker {idx} round {round_idx} attempt {attempt_id} saw the other fixture cert")
 
 
 if __name__ == "__main__":
