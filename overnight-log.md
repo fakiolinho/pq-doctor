@@ -64,3 +64,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T03:45:06Z **Q2** product `elixir`: 5/5 rows measured (36/126 rows in queue).
 - 2027-01-01T03:45:09Z **Q2** product `erlang`: 4/4 rows measured (40/126 rows in queue).
 - 2027-01-01T04:04:05Z **Q2** product `go`: 4/10 rows measured; failures: `go/1.23/client/default/debian` (timeout after 600s); `go/1.25/client/default/debian` (timeout after 600s); `go/1.24/client/default/debian` (timeout after 600s); `go/1.24/client/default/alpine` (timeout after 600s); `go/1.25/client/default/alpine` (timeout after 600s); `go/1.23/client/default/alpine` (timeout after 600s) (50/126 rows in queue).
+- 2027-01-01T04:04:11Z **Q2** product `java`: 5/5 rows measured (55/126 rows in queue).
