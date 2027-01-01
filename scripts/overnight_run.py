@@ -727,6 +727,30 @@ def run_morning() -> None:
     for cid in ("K1", "K4", "A3", "A4", "R1"):
         keys = current_diff[cid]
         lines.append(f"- **{cid}** ({len(keys)}): " + (", ".join(f"`{k}`" for k in keys) if keys else "none"))
+    gate_violations = overlay.consistency_gate_violations(cases, latest)
+    lines += [
+        "",
+        "### Consistency gates (overlay)",
+        "",
+        f"- Gate a (A2 pass with A6 fail at the A2 parameter set): **{len(gate_violations['a2_a6'])}** cells tripped.",
+        f"- Gate b (gated check evidence commit predates `b6c88a5e`): **{len(gate_violations['evidence_commit'])}** cells tripped.",
+        f"- Gate c (fail without a captured TLS alert or hello): **{len(gate_violations['fail_without_capture'])}** cells tripped.",
+        "",
+    ]
+    if gate_violations["a2_a6"]:
+        lines.append("- **Gate a cells**: " + ", ".join(
+            f"`{item['row']}` ({item['parameter_set']})" for item in gate_violations["a2_a6"]
+        ))
+    if gate_violations["evidence_commit"]:
+        lines.append("- **Gate b cells**: " + ", ".join(
+            f"`{item['row']}` {item['check']} ({item['evidence_commit']})" for item in gate_violations["evidence_commit"]
+        ))
+    if gate_violations["fail_without_capture"]:
+        lines.append("- **Gate c cells**: " + ", ".join(
+            f"`{item['row']}` {item['check']}" for item in gate_violations["fail_without_capture"]
+        ))
+    if not any(gate_violations.values()):
+        lines.append("- No cells tripped any consistency gate.")
     lines += [
         "",
         "## 6. Definition problems found",
