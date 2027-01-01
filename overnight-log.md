@@ -114,3 +114,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:35:30Z **Q4** product `perl`: 5/5 rows measured (90/134 rows in queue).
 - 2027-01-01T05:37:43Z **Q4** product `php`: 14/14 rows measured (104/134 rows in queue).
 - 2027-01-01T05:40:09Z **Q4** product `python`: 16/16 rows measured (120/134 rows in queue).
+- 2027-01-01T05:41:48Z **Q4** product `ruby`: 10/10 rows measured (130/134 rows in queue).
