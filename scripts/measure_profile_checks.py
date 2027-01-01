@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,45 @@ GO_RUNTIME = "golang:1.27"
 GO_STACK = "Go 1.27.5 crypto/tls"
 HRR_RANDOM = bytes.fromhex("cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c")
 REPEATS = 3
+
+# Step-0 timing instrumentation (no behaviour changes).
+_TIMING_LOCK = threading.Lock()
+_TIMING: dict[str, Any] = {"categories": {}, "by_check": {}, "events": []}
+
+
+def add_timing(category: str, seconds: float, check_id: str = "") -> None:
+    seconds = max(0.0, float(seconds))
+    with _TIMING_LOCK:
+        cats = _TIMING["categories"]
+        cats[category] = cats.get(category, 0.0) + seconds
+        if check_id:
+            item = _TIMING["by_check"].setdefault(check_id, {"categories": {}, "total": 0.0})
+            item["categories"][category] = item["categories"].get(category, 0.0) + seconds
+            item["total"] += seconds
+        _TIMING["events"].append({"category": category, "check_id": check_id, "seconds": round(seconds, 4)})
+
+
+def timing_snapshot() -> dict[str, Any]:
+    with _TIMING_LOCK:
+        return {
+            "categories": {k: round(v, 4) for k, v in sorted(_TIMING["categories"].items())},
+            "by_check": {
+                cid: {
+                    "categories": {k: round(v, 4) for k, v in sorted(item["categories"].items())},
+                    "total": round(item["total"], 4),
+                }
+                for cid, item in sorted(_TIMING["by_check"].items())
+            },
+            "event_count": len(_TIMING["events"]),
+        }
+
+
+def dump_timing(path: Path, extra: dict[str, Any] | None = None) -> None:
+    payload = timing_snapshot()
+    if extra:
+        payload.update(extra)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, sort_keys=False) + "\n", encoding="utf-8")
 
 GROUP_IDS = {
     0x0017: "SecP256r1",
@@ -279,20 +319,24 @@ def evidence_commit() -> str:
 
 def ensure_image(image: str) -> str:
     """Return a local Docker image ref, building dockerfile:<path> refs once."""
-    if image.startswith("dockerfile:"):
-        dockerfile = ROOT / image.split(":", 1)[1]
-        if not dockerfile.is_file():
-            raise RuntimeError(f"Dockerfile not found: {dockerfile}")
-        tag = "pq-profile-build-" + sha256_file(dockerfile)[:12]
-        inspect = run(["docker", "image", "inspect", tag], check=False)
-        if inspect.returncode == 0:
+    started = time.time()
+    try:
+        if image.startswith("dockerfile:"):
+            dockerfile = ROOT / image.split(":", 1)[1]
+            if not dockerfile.is_file():
+                raise RuntimeError(f"Dockerfile not found: {dockerfile}")
+            tag = "pq-profile-build-" + sha256_file(dockerfile)[:12]
+            inspect = run(["docker", "image", "inspect", tag], check=False)
+            if inspect.returncode == 0:
+                return tag
+            run(["docker", "build", "-f", str(dockerfile), "-t", tag, str(ROOT)], timeout=900)
             return tag
-        run(["docker", "build", "-f", str(dockerfile), "-t", tag, str(ROOT)], timeout=900)
-        return tag
-    inspect = run(["docker", "image", "inspect", image], check=False)
-    if inspect.returncode != 0:
-        run(["docker", "pull", image], timeout=600)
-    return image
+        inspect = run(["docker", "image", "inspect", image], check=False)
+        if inspect.returncode != 0:
+            run(["docker", "pull", image], timeout=600)
+        return image
+    finally:
+        add_timing("build_pull", time.time() - started)
 
 
 def rel(path: Path) -> str:
@@ -550,7 +594,9 @@ def _cached_go_server() -> Path:
 def _cached_controls(out_dir: Path) -> dict[str, Any]:
     global _CONTROLS_CACHE
     if _CONTROLS_CACHE is None:
+        started = time.time()
         _CONTROLS_CACHE = v2.run_controls(None)
+        add_timing("controls", time.time() - started)
     controls_dir = out_dir / "controls"
     controls_dir.mkdir(parents=True, exist_ok=True)
     (controls_dir / "controls.json").write_text(
@@ -566,16 +612,20 @@ class DockerLab:
         self.network = f"pq-v2-{os.getpid()}"
         self.tmp = tempfile.TemporaryDirectory(prefix="pq-profile-v2-")
         self.tmp_path = Path(self.tmp.name)
+        started = time.time()
         run(["docker", "network", "create", self.network], check=False)
         self.go_server = _cached_go_server()
+        add_timing("setup", time.time() - started)
 
     def next_name(self, prefix: str) -> str:
         self.counter += 1
         return f"pq-v2-{os.getpid()}-{prefix}-{self.counter}"
 
     def close(self) -> None:
+        started = time.time()
         run(["docker", "network", "rm", "-f", self.network], check=False)
         self.tmp.cleanup()
+        add_timing("cleanup", time.time() - started)
 
 
 def client_mount_dir(base: Path, ca: Path, client_cert: Path | None = None, client_key: Path | None = None) -> Path:
@@ -617,6 +667,7 @@ def start_openssl_server(
     groups: str = "",
     mtls: bool = False,
     sigalgs: str = "",
+    check_id: str = "",
 ) -> str:
     if mtls:
         args = [
@@ -639,8 +690,12 @@ def start_openssl_server(
                "-v", f"{www.resolve()}:/www:ro",
                "--entrypoint", "sh", OPENSSL_IMAGE, "-c",
                "cd /www && exec openssl " + " ".join(args)]
+    started = time.time()
     run(command)
+    add_timing("server_start", time.time() - started, check_id)
+    started = time.time()
     wait_server_log(name, "ACCEPT")
+    add_timing("wait", time.time() - started, check_id)
     return "openssl " + " ".join(args)
 
 
@@ -652,10 +707,13 @@ def start_go_server(
     key_name: str,
     ca_name: str,
     mode: str,
+    *,
+    check_id: str = "",
 ) -> str:
     args = [
         f"/tls/{cert_name}", f"/tls/{key_name}", f"/tls/{ca_name}", mode,
     ]
+    started = time.time()
     run([
         "docker", "run", "-d", "--rm", "--name", name,
         "--network", lab.network, "--network-alias", "subject",
@@ -664,7 +722,10 @@ def start_go_server(
         "--entrypoint", "/reference_server", GO_RUNTIME,
         *args,
     ])
+    add_timing("server_start", time.time() - started, check_id)
+    started = time.time()
     wait_server_log(name, "listening")
+    add_timing("wait", time.time() - started, check_id)
     return "/reference_server " + " ".join(args)
 
 
@@ -788,24 +849,34 @@ def run_handshake(
                     groups=groups,
                     mtls=is_mtls,
                     sigalgs=sigalgs,
+                    check_id=check_id,
                 )
             else:
                 server_command = start_go_server(
                     lab, name, cert_dir, server_cert, server_key, server_ca, mode,
+                    check_id=check_id,
                 )
             extra_env: dict[str, str] = {}
             if client_cert is not None and client_key is not None:
                 extra_env["PQ_CLIENT_CERT"] = "/harness/tls/client.crt"
                 extra_env["PQ_CLIENT_KEY"] = "/harness/tls/client.key"
+            hs_started = time.time()
             rc, stdout, stderr = run_client(
                 lab, client_image, client_command, tls_mount, extra_env,
                 trust=trust, timeout=timeout,
             )
+            add_timing("handshake", time.time() - hs_started, check_id)
+            wait_started = time.time()
             time.sleep(0.1)
+            add_timing("wait", time.time() - wait_started, check_id)
+            logs_started = time.time()
             logs = run(["docker", "logs", name], check=False, timeout=20)
+            add_timing("server_logs", time.time() - logs_started, check_id)
             server_log = (logs.stdout or "") + "\n" + (logs.stderr or "")
         finally:
+            stop_started = time.time()
             run(["docker", "rm", "-f", name], check=False)
+            add_timing("server_stop", time.time() - stop_started, check_id)
         client_out = check_dir / f"{peer}-run{attempt}.stdout.txt"
         client_err = check_dir / f"{peer}-run{attempt}.stderr.txt"
         server_log_path = check_dir / f"{peer}-run{attempt}.server.log"
@@ -1432,6 +1503,7 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     checks = [item.strip().lower() for item in args.checks.split(",") if item.strip()]
     stored = measure_row(product, case, row, out_dir, checks=checks)
+    dump_timing(out_dir / "timing.json", {"case_key": args.case_key, "checks": checks})
     signature_cases = stored.get("signature_cases") or {}
     print(json.dumps({
         "case_key": args.case_key,

@@ -373,6 +373,10 @@ def main() -> int:
     args = parser.parse_args()
     checks = [item.strip().lower() for item in args.checks.split(",") if item.strip()]
     result = measure_case(args.case_key, checks, args.out_root)
+    mpc.dump_timing(args.out_root / args.case_key.replace("/", "-") / "timing.json", {
+        "case_key": args.case_key,
+        "checks": checks,
+    })
     print(json.dumps({"case_key": args.case_key, **result}, indent=2))
     return 0
 
