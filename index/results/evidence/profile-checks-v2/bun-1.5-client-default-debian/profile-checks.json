@@ -1,14 +1,14 @@
 {
   "profile_checks_version": "v2",
   "case_key": "bun/1.5/client/default/debian",
-  "measured_at": "2027-01-01T02:00:10Z",
+  "measured_at": "2027-01-01T06:47:05Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
-    "result": "fail",
+    "result": "pass",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run1.stderr.txt",
@@ -23,7 +23,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run1.stderr.txt",
@@ -63,15 +63,17 @@
       "openssl": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run1.server.log"
           },
           "group": "X25519MLKEM768",
-          "response_ok": false,
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -135,15 +137,17 @@
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run2.server.log"
           },
           "group": "X25519MLKEM768",
-          "response_ok": false,
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -207,15 +211,17 @@
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run3.server.log"
           },
           "group": "X25519MLKEM768",
-          "response_ok": false,
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -281,43 +287,49 @@
       "go": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace"
         }
@@ -326,390 +338,34 @@
     "pq_only_offer": false
   },
   "retry_handshake": {
-    "result": "fail",
+    "result": "not_tested",
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.server.log"
+    ],
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.server.log",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.server.log",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.server.log"
-        ]
-      },
-      {
-        "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.server.log",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.server.log",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.server.log"
-        ]
+        "result": "not_tested"
       }
     ],
-    "repeats": 3,
+    "repeats": 0,
     "controls_passed": true,
-    "evidence": [
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.server.log",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.server.log",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.server.log",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.server.log",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.server.log",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.server.log"
-    ],
-    "runs": {
-      "openssl": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768"
-          }
-        }
-      ],
-      "go": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace"
-        }
-      ]
-    },
+    "reason": "client offers no hybrid without a key share, retry cannot be triggered",
     "retry_evidence": {
-      "openssl": {
-        "supported_groups": [
-          "X25519MLKEM768",
-          "X25519",
-          "SecP256r1",
-          "SecP384r1"
-        ],
-        "key_share_groups": [
-          "X25519MLKEM768",
-          "X25519"
-        ],
-        "hello_retry_request": false,
-        "selected_group": "X25519MLKEM768"
-      },
-      "go": {
-        "final_groups": [
-          "",
-          "",
-          ""
-        ],
-        "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
-      }
+      "supported_groups": [
+        "X25519MLKEM768",
+        "X25519",
+        "SecP256r1",
+        "SecP384r1"
+      ],
+      "key_share_groups": [
+        "X25519MLKEM768",
+        "X25519"
+      ],
+      "hello_retry_request": false,
+      "expected_group": ""
     }
   },
   "mtls_handshake": {
@@ -773,71 +429,23 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
@@ -846,71 +454,23 @@
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
@@ -919,71 +479,23 @@
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_128_GCM_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
@@ -994,6 +506,8 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stdout.txt",
@@ -1009,6 +523,8 @@
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run2.stdout.txt",
@@ -1024,6 +540,8 @@
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.stdout.txt",
@@ -2114,71 +1632,23 @@
           {
             "attempt": 1,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
@@ -2187,71 +1657,23 @@
           {
             "attempt": 2,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
@@ -2260,71 +1682,23 @@
           {
             "attempt": 3,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_128_GCM_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_128_GCM_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "bun /harness/clients/bun/request.js https://subject:8443/cdn-cgi/trace",
@@ -2335,6 +1709,8 @@
           {
             "attempt": 1,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stdout.txt",
@@ -2350,6 +1726,8 @@
           {
             "attempt": 2,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run2.stdout.txt",
@@ -2365,6 +1743,8 @@
           {
             "attempt": 3,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.stdout.txt",
@@ -2451,10 +1831,8 @@
       "attempt": 1,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
+        "K2:openssl": true,
+        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2469,10 +1847,8 @@
       "attempt": 2,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
+        "K2:openssl": true,
+        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2487,10 +1863,8 @@
       "attempt": 3,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
+        "K2:openssl": true,
+        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2503,16 +1877,20 @@
     }
   ],
   "repetitions_stable": true,
+  "profile_controls": {
+    "evidence": "index/results/evidence/profile-1.1/controls/q2.json",
+    "failed_checks": []
+  },
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.server.log",
-      "sha256": "c797c899b2440f95217e76ce557e05d235140af6b3c57db66fd60d200fae3000",
-      "bytes": 155
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "2b4812ef8e0e47bb7af596047e99b64b47c1b7698c7601a7a208c59bd4ffb924",
+      "bytes": 181
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run1.stdout.txt",
@@ -2521,13 +1899,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run2.server.log",
-      "sha256": "cdcfcba61e6d3bb6969ae7aff93215fe002c5f2277eb5f6fc5f6f266893fe845",
-      "bytes": 155
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run2.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "2b4812ef8e0e47bb7af596047e99b64b47c1b7698c7601a7a208c59bd4ffb924",
+      "bytes": 181
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run2.stdout.txt",
@@ -2536,13 +1914,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.server.log",
-      "sha256": "17618d11805f7c290f9cabd4130813b648ae39879af9903d0676bb4b74979576",
-      "bytes": 155
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "2b4812ef8e0e47bb7af596047e99b64b47c1b7698c7601a7a208c59bd4ffb924",
+      "bytes": 181
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/go-run3.stdout.txt",
@@ -2551,13 +1929,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.server.log",
-      "sha256": "ecc1acd4719d8f816fe80a68798d918688a1ef8089f31f7224fbcfb67f662bbb",
-      "bytes": 16733
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stderr.txt",
-      "sha256": "3994bcd6b524f8305010ea98d5ae490cbbea736f1e95b675547161f2ab685503",
-      "bytes": 323
+      "sha256": "2b4812ef8e0e47bb7af596047e99b64b47c1b7698c7601a7a208c59bd4ffb924",
+      "bytes": 181
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -2566,13 +1944,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.server.log",
-      "sha256": "ec2fab034aa36f49b5541cc60e2c8e67df3478cf7dc8084c01fae89546ff1c23",
-      "bytes": 16733
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.stderr.txt",
-      "sha256": "3994bcd6b524f8305010ea98d5ae490cbbea736f1e95b675547161f2ab685503",
-      "bytes": 323
+      "sha256": "2b4812ef8e0e47bb7af596047e99b64b47c1b7698c7601a7a208c59bd4ffb924",
+      "bytes": 181
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -2581,13 +1959,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.server.log",
-      "sha256": "fbcdfcd8ee187e70f9f3d6b79893af6ee694dea2e6849589d74f39dff9088fbf",
-      "bytes": 16733
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stderr.txt",
-      "sha256": "3994bcd6b524f8305010ea98d5ae490cbbea736f1e95b675547161f2ab685503",
-      "bytes": 323
+      "sha256": "2b4812ef8e0e47bb7af596047e99b64b47c1b7698c7601a7a208c59bd4ffb924",
+      "bytes": 181
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -2866,93 +2244,93 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run1.server.log",
-      "sha256": "a160f6d63619c3130eae3ab31e1a5cb505d983ae556fc22eb02440f0ac6dd297",
-      "bytes": 155
+      "sha256": "831a24d3480d01c0f6d423b8901e5a0ac70fdff5f5bb44cd1d49cc00751875a2",
+      "bytes": 80
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run1.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run2.server.log",
-      "sha256": "12056edca700c5d41d6fafbb02de6f4b77daa7bd28d8d1d9be9f510ef4652329",
-      "bytes": 155
+      "sha256": "831a24d3480d01c0f6d423b8901e5a0ac70fdff5f5bb44cd1d49cc00751875a2",
+      "bytes": 80
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run2.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.server.log",
-      "sha256": "a9a1927e929686df3df5682297a3b63d69a27c08eb4ce479b827e256b10d3a91",
-      "bytes": 155
+      "sha256": "831a24d3480d01c0f6d423b8901e5a0ac70fdff5f5bb44cd1d49cc00751875a2",
+      "bytes": 80
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run1.server.log",
-      "sha256": "3c90e2da3345f0e59b98998f7c94a6325c27bf967ba3bc7efbeffbc261f065c9",
-      "bytes": 38946
+      "sha256": "d0fd385d2e04232687cd8b8b54d6e39fcb2da39912831aee1d97ed42ec28544c",
+      "bytes": 14817
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run1.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run2.server.log",
-      "sha256": "12ac83dd24341c3b46b0cb6959f21218ea4947f681882e888f74fc394762a846",
-      "bytes": 38946
+      "sha256": "4c9742186a469ba24696b14d5b7d37949361dd92f62efc1661fb8772355c099b",
+      "bytes": 14820
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run2.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run3.server.log",
-      "sha256": "af638e6490c93678bd6ffcba99b952f4a00ae87a75c669ef224734ce8ffb1632",
-      "bytes": 38946
+      "sha256": "272171a8474eee02b424a9606df88d9b470f9c8c9df6d9f185577ba38e44c9a1",
+      "bytes": 14820
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run3.stderr.txt",
-      "sha256": "30724d3a9c2309e84d9d55c46b03ca68ac2c5a607af97eabcb2cd200fc6cc7f5",
-      "bytes": 323
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run3.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.server.log",
@@ -3045,9 +2423,24 @@
       "bytes": 0
     },
     {
+      "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.server.log",
+      "sha256": "e821fe05fb5d7ada9c5fca9fe1f837e5860e81c74a9bffea813c6b4dcb7e27e9",
+      "bytes": 14820
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
+    },
+    {
       "path": "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/controls/controls.json",
-      "sha256": "3543c31d22da2c3c26c6bb19f1e62a6eb666b9308f4a7d7d554287d56a7c8e37",
-      "bytes": 1676
+      "sha256": "e1f1a3ab677723b8a09c2b5c3bfd785d851c1137931c863ee5f04e018b1314f9",
+      "bytes": 1034
     }
   ]
 }

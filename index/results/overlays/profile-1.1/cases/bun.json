@@ -312,8 +312,29 @@
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/controls/controls.json"
           ],
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -329,18 +350,40 @@
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c4/C4/go-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
           "result": "fail",
           "selected_group": "X25519",
           "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519",
             "X25519",
             "X25519",
             "X25519"
@@ -358,16 +401,16 @@
           ],
           "peers": [
             {
-              "result": "fail",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
-          "reason": "DSA offered or accepted",
+          "reason": "TLS 1.2 or IKE evidence not recorded",
           "repeats": 1,
-          "result": "fail"
+          "result": "not_tested"
         },
         "C6": {
-          "classical_path_exercised": false,
+          "classical_path_exercised": true,
           "controls_passed": true,
           "evidence": [
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/openssl-run1.stdout.txt",
@@ -379,13 +422,44 @@
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/controls/controls.json"
           ],
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": true,
+              "selected_groups": [
+                "SecP384r1",
+                "SecP384r1",
+                "SecP384r1"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": true,
+              "selected_groups": [
+                "SecP384r1",
+                "SecP384r1",
+                "SecP384r1"
+              ]
             }
           },
           "peers": [
@@ -401,14 +475,32 @@
                 "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.3-client-default-debian/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
-          "result": "fail",
+          "result": "pass",
           "selected_group": "SecP384r1",
           "selected_groups": [
+            "SecP384r1",
+            "SecP384r1",
+            "SecP384r1",
             "SecP384r1",
             "SecP384r1",
             "SecP384r1"
@@ -495,59 +587,19 @@
         "K3": {
           "controls_passed": true,
           "evidence": [
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run3.server.log"
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
           "peers": [
             {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/openssl-run3.server.log"
-              ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.3-client-default-debian/K3/go-run3.server.log"
-              ],
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
+          "result": "not_tested"
         },
         "K4": {
           "controls_passed": null,
@@ -990,8 +1042,29 @@
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/controls/controls.json"
           ],
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -1007,18 +1080,40 @@
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c4/C4/go-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
           "result": "fail",
           "selected_group": "X25519",
           "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519",
             "X25519",
             "X25519",
             "X25519"
@@ -1037,13 +1132,13 @@
           ],
           "peers": [
             {
-              "result": "fail",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
-          "reason": "DSA offered or accepted",
+          "reason": "TLS 1.2 or IKE evidence not recorded",
           "repeats": 1,
-          "result": "fail"
+          "result": "not_tested"
         },
         "C6": {
           "classical_path_exercised": false,
@@ -1058,13 +1153,44 @@
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/controls/controls.json"
           ],
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
             }
           },
           "peers": [
@@ -1080,14 +1206,32 @@
                 "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.4-client-default-debian/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
-          "result": "fail",
+          "result": "pass",
           "selected_group": "X25519MLKEM768",
           "selected_groups": [
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            "X25519MLKEM768",
             "X25519MLKEM768",
             "X25519MLKEM768",
             "X25519MLKEM768"
@@ -1149,7 +1293,7 @@
                 "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K2/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K2/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -1164,70 +1308,30 @@
                 "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K2/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K2/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "pq_only_offer": false,
           "repeats": 3,
-          "result": "fail"
+          "result": "pass"
         },
         "K3": {
           "controls_passed": true,
           "evidence": [
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run3.server.log"
+            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
           "peers": [
             {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/openssl-run3.server.log"
-              ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.4-client-default-debian/K3/go-run3.server.log"
-              ],
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
+          "result": "not_tested"
         },
         "K4": {
           "controls_passed": null,
@@ -1352,7 +1456,7 @@
       },
       "key": "bun/1.4/client/default/debian",
       "levels": {
-        "1": "fail",
+        "1": "incomplete",
         "2": "fail"
       },
       "profile_version": "1.1",
@@ -1426,7 +1530,7 @@
                 "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/a3/A3/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/a3/A3/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -1441,12 +1545,12 @@
                 "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/a3/A3/go-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/a3/A3/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
-          "result": "fail",
+          "result": "pass",
           "test_chain": {
             "ca_curve": "secp384r1",
             "ca_key": "P-384",
@@ -1669,8 +1773,29 @@
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run1.server.log",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run2.server.log",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/controls/controls.json"
           ],
+          "peer_selected_groups": {
+            "go": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ],
+            "openssl": [
+              "X25519",
+              "X25519",
+              "X25519"
+            ]
+          },
           "peers": [
             {
               "evidence": [
@@ -1686,18 +1811,40 @@
               ],
               "result": "fail",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run1.server.log",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run2.server.log",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c4/C4/go-run3.server.log"
+              ],
+              "result": "fail",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "preference_only": true,
           "reference_server": {
             "certificate": "EC P-384",
             "groups": "X25519:secp256r1:secp384r1",
-            "mode": "classical-only"
+            "mode": "classical-only",
+            "peers": [
+              "openssl",
+              "go"
+            ]
           },
           "repeats": 3,
           "result": "fail",
           "selected_group": "X25519",
           "selected_groups": [
+            "X25519",
+            "X25519",
+            "X25519",
             "X25519",
             "X25519",
             "X25519"
@@ -1716,13 +1863,13 @@
           ],
           "peers": [
             {
-              "result": "fail",
+              "result": "not_tested",
               "stack": "unrecorded"
             }
           ],
-          "reason": "DSA offered or accepted",
+          "reason": "TLS 1.2 or IKE evidence not recorded",
           "repeats": 1,
-          "result": "fail"
+          "result": "not_tested"
         },
         "C6": {
           "classical_path_exercised": false,
@@ -1737,13 +1884,44 @@
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/openssl-run3.stdout.txt",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/openssl-run3.stderr.txt",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/openssl-run3.server.log",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run1.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run1.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run1.server.log",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run2.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run2.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run2.server.log",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run3.stdout.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run3.stderr.txt",
+            "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run3.server.log",
             "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/controls/controls.json"
           ],
           "interim_path_handshake": {
             "reference_server": {
               "certificate": "EC P-384",
               "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+              "peers": [
+                "openssl",
+                "go"
+              ],
               "signature_schemes": "ecdsa_secp384r1_sha384"
+            }
+          },
+          "peer_selected_groups": {
+            "go": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
+            },
+            "openssl": {
+              "classical_path_exercised": false,
+              "selected_groups": [
+                "X25519MLKEM768",
+                "X25519MLKEM768",
+                "X25519MLKEM768"
+              ]
             }
           },
           "peers": [
@@ -1759,14 +1937,32 @@
                 "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "OpenSSL 3.5.10"
+            },
+            {
+              "evidence": [
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run1.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run1.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run1.server.log",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run2.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run2.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run2.server.log",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run3.stdout.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run3.stderr.txt",
+                "index/results/evidence/profile-1.1/bun-1.5-client-default-debian/c6/C6/go-run3.server.log"
+              ],
+              "result": "pass",
+              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "repeats": 3,
-          "result": "fail",
+          "result": "pass",
           "selected_group": "X25519MLKEM768",
           "selected_groups": [
+            "X25519MLKEM768",
+            "X25519MLKEM768",
+            "X25519MLKEM768",
             "X25519MLKEM768",
             "X25519MLKEM768",
             "X25519MLKEM768"
@@ -1828,7 +2024,7 @@
                 "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/openssl-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "OpenSSL 3.5.10"
             },
             {
@@ -1843,70 +2039,30 @@
                 "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.stderr.txt",
                 "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K2/go-run3.server.log"
               ],
-              "result": "fail",
+              "result": "pass",
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
           "pq_only_offer": false,
           "repeats": 3,
-          "result": "fail"
+          "result": "pass"
         },
         "K3": {
           "controls_passed": true,
           "evidence": [
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.server.log"
+            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3-preflight/openssl-run1.server.log"
           ],
           "peers": [
             {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run1.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run2.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/openssl-run3.server.log"
-              ],
-              "result": "fail",
+              "result": "not_tested",
               "stack": "OpenSSL 3.5.10"
-            },
-            {
-              "evidence": [
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run1.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run2.server.log",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stdout.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.stderr.txt",
-                "index/results/evidence/profile-checks-v2/bun-1.5-client-default-debian/K3/go-run3.server.log"
-              ],
-              "result": "fail",
-              "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "repeats": 3,
-          "result": "fail"
+          "reason": "client offers no hybrid without a key share, retry cannot be triggered",
+          "repeats": 0,
+          "result": "not_tested"
         },
         "K4": {
           "controls_passed": null,
@@ -2031,7 +2187,7 @@
       },
       "key": "bun/1.5/client/default/debian",
       "levels": {
-        "1": "fail",
+        "1": "incomplete",
         "2": "fail"
       },
       "profile_version": "1.1",

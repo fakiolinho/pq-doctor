@@ -3,11 +3,11 @@ ACCEPT
 <<< TLS 1.0, RecordHeader [length 0005]
     16 03 01 02 00
 <<< TLS 1.3, Handshake [length 0200], ClientHello
-    01 00 01 fc 03 03 21 3a b0 10 57 94 a6 6b b4 b3
-    56 8f 30 ac c9 12 98 f9 f4 a2 a4 36 44 cf af 32
-    fa e2 63 8e fc e8 20 bc 44 97 8c a7 45 00 25 1a
-    1b 1e 66 98 ff 51 b1 1a c2 ff f7 e5 de 65 f7 84
-    5c 3e 31 85 c1 d9 24 00 22 13 01 13 02 13 03 c0
+    01 00 01 fc 03 03 ee 80 50 64 fa 25 06 1a ca b6
+    d5 f6 dc 30 e1 43 3e 94 8c a6 9c 94 bf a8 ec 98
+    3d 54 e2 9b fe f1 20 98 9c 90 af 39 bb c2 71 af
+    66 33 d7 3c 79 33 8a ed 6e a7 ad 3f c7 42 34 1b
+    8d 5b 18 85 85 ee 6f 00 22 13 01 13 02 13 03 c0
     2b c0 2f c0 2c c0 30 cc a9 cc a8 c0 09 c0 13 c0
     0a c0 14 00 9c 00 9d 00 2f 00 35 01 00 01 91 00
     00 00 0c 00 0a 00 00 07 73 75 62 6a 65 63 74 00
@@ -16,9 +16,9 @@ ACCEPT
     00 0b 00 09 08 68 74 74 70 2f 31 2e 31 00 05 00
     05 01 00 00 00 00 00 0d 00 14 00 12 04 03 08 04
     04 01 05 03 08 05 05 01 08 06 06 01 02 01 00 12
-    00 00 00 33 00 26 00 24 00 1d 00 20 e5 b9 6c 9e
-    2a e9 ce 78 86 08 f8 a8 66 b7 24 1c ab f0 d2 d8
-    2f 9f 82 90 25 ba 55 73 6b e0 1e 07 00 2d 00 02
+    00 00 00 33 00 26 00 24 00 1d 00 20 56 01 34 32
+    a1 88 7d a3 89 a2 83 08 41 e4 da 6b 3a df e3 5f
+    ff cb 8e bb bb 38 45 e9 5d 87 c5 76 00 2d 00 02
     01 01 00 2b 00 05 04 03 04 03 03 00 15 00 f1 00
     00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
     00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -38,14 +38,14 @@ ACCEPT
 >>> TLS 1.2, RecordHeader [length 0005]
     16 03 03 00 7a
 >>> TLS 1.3, Handshake [length 007a], ServerHello
-    02 00 00 76 03 03 4a c6 a0 8e 11 19 69 1d b9 6b
-    c6 6a bb 7a 8c 6f e0 18 2b 83 2e 36 7b fa b3 2b
-    f9 3e 98 80 3e 79 20 bc 44 97 8c a7 45 00 25 1a
-    1b 1e 66 98 ff 51 b1 1a c2 ff f7 e5 de 65 f7 84
-    5c 3e 31 85 c1 d9 24 13 01 00 00 2e 00 2b 00 02
-    03 04 00 33 00 24 00 1d 00 20 62 51 42 ad 65 7d
-    ca 6c 3b 0e b7 4b 42 01 95 4c 74 f1 74 d4 96 ed
-    01 36 1b 1a 74 5f 15 6d 60 53
+    02 00 00 76 03 03 68 4c ad 98 54 7a c7 f9 1e d5
+    9a a5 4e 6d 92 df bb 9a 3d 2d a8 af 6f 7d 4c e7
+    c1 91 09 74 ea 89 20 98 9c 90 af 39 bb c2 71 af
+    66 33 d7 3c 79 33 8a ed 6e a7 ad 3f c7 42 34 1b
+    8d 5b 18 85 85 ee 6f 13 01 00 00 2e 00 2b 00 02
+    03 04 00 33 00 24 00 1d 00 20 c4 f5 74 1c c5 c7
+    99 da 5f 8a 64 33 ec 1c 46 44 22 c3 fd a2 6a 0f
+    b5 38 31 73 8f 31 99 1a 75 5b
 >>> TLS 1.2, RecordHeader [length 0005]
     14 03 03 00 01
 >>> TLS 1.3, ChangeCipherSpec [length 0001]
@@ -97,25 +97,25 @@ ACCEPT
     c7 e2 ed 7b 88 56 bd dd 33 35 be 9b ff d1 4d 34
     08 82 39 98 d2 dc 41 57 71 1d 72 b5 00 00
 >>> TLS 1.2, RecordHeader [length 0005]
-    17 03 03 00 80
+    17 03 03 00 81
 >>> TLS 1.2, InnerContent [length 0001]
     16
->>> TLS 1.3, Handshake [length 006f], CertificateVerify
-    0f 00 00 6b 05 03 00 67 30 65 02 30 71 c0 cc 2e
-    67 a2 cf 7e 07 0b da fb 21 fa c2 cc c4 fe 59 9c
-    99 77 08 40 83 13 b7 b4 ed 8c df fc 46 13 ab f3
-    20 93 2a 5e 6a 5e 0c 17 66 ab 1e f9 02 31 00 81
-    46 ee 24 b3 ea a8 84 18 34 aa 8b 9f 8d 22 bf 3c
-    e5 22 99 fa 0a d4 ea 2b d0 53 90 b8 24 0e 80 78
-    d5 46 97 87 0b 3e 0f 49 91 1d 54 94 01 e5 de
+>>> TLS 1.3, Handshake [length 0070], CertificateVerify
+    0f 00 00 6c 05 03 00 68 30 66 02 31 00 a9 2d 1d
+    3f 1f df f7 54 3f 96 56 ec 90 c9 87 9f 06 65 09
+    79 66 0a 37 b2 99 63 6c 93 48 35 35 e0 56 90 f1
+    bc d4 41 71 38 99 7a 45 a3 e1 85 5f 2a 02 31 00
+    d7 ae 85 db f4 38 09 3d d6 22 c0 26 00 7b 76 5d
+    95 99 01 2f 1f 0b 76 3c 6c e0 5a 68 34 0f 78 2e
+    2c 91 47 ff f7 b4 fc 90 65 a4 f4 bd a9 ce d3 34
 >>> TLS 1.2, RecordHeader [length 0005]
     17 03 03 00 35
 >>> TLS 1.2, InnerContent [length 0001]
     16
 >>> TLS 1.3, Handshake [length 0024], Finished
-    14 00 00 20 1a 31 9d 2b 3e 14 f8 8b 6a 02 78 d5
-    d5 a6 59 1b 63 ab 48 ea ff a1 2d 93 05 d0 cc de
-    15 fd 7d fc
+    14 00 00 20 1f 28 c5 c1 3f 3f 70 17 ee 47 b9 ae
+    6a 24 ce cd e0 c7 4b d8 39 0d de 59 32 93 7e 07
+    28 10 c1 0e
 <<< TLS 1.2, RecordHeader [length 0005]
     14 03 03 00 01
 <<< TLS 1.3, ChangeCipherSpec [length 0001]
@@ -125,55 +125,66 @@ ACCEPT
 <<< TLS 1.3, InnerContent [length 0001]
     16
 <<< TLS 1.3, Handshake [length 0024], Finished
-    14 00 00 20 e2 95 96 a1 ac 81 8e e2 44 c7 e9 62
-    2a 78 67 32 08 79 64 9e 20 c1 70 5a b9 bd f5 45
-    4e 67 52 97
+    14 00 00 20 b3 99 ff c9 b3 9f 4a ad 2e 50 e0 1a
+    c6 72 12 3e c9 6d 8a 25 a8 23 42 15 c3 fa 4e a9
+    aa 96 7b 9a
 >>> TLS 1.2, RecordHeader [length 0005]
     17 03 03 00 ea
 >>> TLS 1.2, InnerContent [length 0001]
     16
 >>> TLS 1.3, Handshake [length 00d9], NewSessionTicket
-    04 00 00 d5 00 00 1c 20 61 53 fc 56 08 00 00 00
-    00 00 00 00 00 00 c0 71 1f bc 4f 96 7a e1 6b 00
-    73 60 5d 86 96 5b 19 80 6f f6 be f8 a4 6f b7 93
-    62 35 33 a0 7e d1 a6 ff 46 5b a3 dd d3 dd 1a 69
-    f9 1e c3 2e f9 80 78 b6 24 04 06 72 12 c6 bb d1
-    0a 27 0d 05 2f 12 ad 7c 23 a0 e2 26 05 d3 06 f1
-    66 ba 62 18 76 3e 7e d1 88 a2 94 d2 2d e6 97 7a
-    27 8e 6f 21 ee 39 6a 0e d9 4a 6e 23 b5 88 de 06
-    94 aa f7 eb 59 cd 66 73 c8 ae 39 84 c8 3a c1 6e
-    80 a2 9e b3 3a 49 12 1c fe e5 a7 f9 d0 59 45 a4
-    d9 57 fb f2 70 13 df aa f0 9a 5b 44 c3 b3 6b 78
-    f6 30 68 73 de ab 8d cd fb 22 60 f2 82 93 72 be
-    85 4d b8 e8 31 7c 9f 76 3e ff 8d e6 66 46 77 b7
-    7e 45 95 f1 d6 c2 73 00 00
+    04 00 00 d5 00 00 1c 20 67 4e 1c 80 08 00 00 00
+    00 00 00 00 00 00 c0 da ae a4 95 2c 01 46 c6 07
+    62 a1 83 18 30 9d 7f ab 65 27 55 ba e0 4a f1 ac
+    28 42 f6 e1 de 75 ce 08 51 62 d5 82 fb 05 08 29
+    4c af 46 6e 04 e6 aa 6d 6a 84 f2 2b ea 3a d4 e0
+    70 02 9a 66 b8 99 c3 3d 54 2a 14 05 06 65 79 83
+    14 45 b6 72 90 55 82 a0 75 e9 2e 09 ae 9c e3 09
+    f1 a9 54 c9 17 1a 3a 6e 88 b2 c1 92 a4 37 e3 00
+    39 38 38 4a 68 88 2f e8 80 b2 1d ae ef 44 9c 95
+    63 ed 9b f7 d8 1f 84 c4 1f 42 52 a4 0d cf 95 85
+    56 83 5a 33 13 95 1c 34 9b 64 84 89 e8 30 6b de
+    bc 88 2e ec dd 65 00 97 b8 43 90 f9 8c 99 c5 9e
+    3a a0 58 7f b7 aa 75 a0 cd 24 96 fc e7 b4 19 0c
+    bb ec 49 ab b9 a4 02 00 00
 >>> TLS 1.2, RecordHeader [length 0005]
     17 03 03 00 ea
 >>> TLS 1.2, InnerContent [length 0001]
     16
 >>> TLS 1.3, Handshake [length 00d9], NewSessionTicket
-    04 00 00 d5 00 00 1c 20 4e 63 a2 96 08 00 00 00
-    00 00 00 00 01 00 c0 71 1f bc 4f 96 7a e1 6b 00
-    73 60 5d 86 96 5b 19 95 71 60 f3 0f a6 d0 4d a0
-    87 dd 0e 52 6f 0c b8 ac 30 35 e2 6f 99 87 d7 f7
-    97 e5 cf eb 52 3b 0b 7a b3 84 f7 45 0a 85 79 41
-    19 92 fc ab a8 b2 00 36 4b a1 d4 54 4d da 78 a3
-    15 c0 56 d8 8f 5e 9b a7 ba aa 04 01 51 18 26 7a
-    1b a8 21 40 90 43 d5 83 46 23 ff d4 c0 5a f0 bf
-    0f 35 aa 42 30 af 1a 03 2b 6e c3 f2 00 de de f9
-    f9 5b 9a 5d bf e2 22 95 ae 74 bd e4 60 df e5 42
-    73 41 60 25 6f f5 07 72 69 0d 95 2e 1d ab 09 b5
-    6a 72 70 6d a8 6f 3b bf 2e 47 69 ba 41 9a dd a3
-    58 e2 4a ad f9 66 d4 ec 03 77 ef c5 fc 62 f2 bd
-    ff 24 b0 a5 05 dd 7a 00 00
+    04 00 00 d5 00 00 1c 20 e7 bd 82 93 08 00 00 00
+    00 00 00 00 01 00 c0 da ae a4 95 2c 01 46 c6 07
+    62 a1 83 18 30 9d 7f 9f ed 37 a0 c9 9b 50 29 62
+    f0 0d 1a 7c a3 e0 c7 7d 6b 20 f2 46 51 0f 5a 4d
+    71 2a e8 1d 21 b6 98 2a 91 22 c3 d8 ca 6e e7 e8
+    56 7c 1b d2 08 69 41 ba df 2e 91 83 7c 0e d5 4b
+    bf bf 63 3b 28 4e 1a 7b ff e7 6e 68 ed f5 7a 47
+    04 d9 6b 76 89 d3 f3 e7 83 a7 11 3f e1 a7 4f c2
+    44 a7 c6 e7 ee aa 18 98 64 29 84 23 1a 32 11 60
+    df 02 44 bc e9 13 ce 42 90 33 95 2a 18 35 0d 0e
+    b3 ac bc cd 2f ba bc b2 5b 1f 09 f1 16 d7 97 df
+    05 32 25 c3 e6 8e 42 5e 40 cd 23 03 5a fc 6f 7c
+    6d 88 7e 77 ce 13 36 11 0c b1 07 4d 6d 1f bd 66
+    54 40 e2 4e 59 ca b2 00 00
+<<< TLS 1.2, RecordHeader [length 0005]
+    17 03 03 00 ab
+<<< TLS 1.3, InnerContent [length 0001]
+    17
+>>> TLS 1.2, RecordHeader [length 0005]
+    17 03 03 00 4c
+>>> TLS 1.2, InnerContent [length 0001]
+    17
+>>> TLS 1.2, RecordHeader [length 0005]
+    17 03 03 00 13
+>>> TLS 1.2, InnerContent [length 0001]
+    15
+>>> TLS 1.3, Alert [length 0002], warning close_notify
+    01 00
 <<< TLS 1.2, RecordHeader [length 0005]
     17 03 03 00 13
 <<< TLS 1.3, InnerContent [length 0001]
     15
 <<< TLS 1.3, Alert [length 0002], warning close_notify
     01 00
->>> TLS 1.2, RecordHeader [length 0005]
-    17 03 03 00 13
->>> TLS 1.2, InnerContent [length 0001]
-    15
 
+FILE:cdn-cgi/trace
