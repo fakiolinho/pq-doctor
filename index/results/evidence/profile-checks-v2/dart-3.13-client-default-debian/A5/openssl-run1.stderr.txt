@@ -1,3 +1,7 @@
 Unhandled exception:
-HttpException: 
-	TLSV1_ALERT_CERTIFICATE_REQUIRED(tls_record.cc:491) error 268436572, uri = https://subject:8443/cdn-cgi/trace
+Invalid argument(s): Expected private key, but none was found
+#0      _SecurityContext.usePrivateKeyBytes (dart:io-patch/secure_socket_patch.dart:255:75)
+#1      _SecurityContext.usePrivateKey (dart:io-patch/secure_socket_patch.dart:251:5)
+#2      main (file:///harness/clients/dart/request.dart:14:13)
+#3      _delayEntrypointInvocation.<anonymous closure> (dart:isolate-patch/isolate_patch.dart:311:33)
+#4      _RawReceivePort._handleMessage (dart:isolate-patch/isolate_patch.dart:192:12)

@@ -1,14 +1,14 @@
 {
   "profile_checks_version": "v2",
   "case_key": "dart/3.14/client/default/debian",
-  "measured_at": "2027-01-01T02:05:09Z",
+  "measured_at": "2027-01-01T07:03:15Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
-    "result": "fail",
+    "result": "could_not_test",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "could_not_test",
         "evidence": [
           "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run1.stderr.txt",
@@ -23,7 +23,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run1.stderr.txt",
@@ -64,13 +64,15 @@
         {
           "attempt": 1,
           "passed": false,
-          "client_exit_code": 255,
+          "outcome": "could_not_test",
+          "reason": "reference handshake timed out after 90s",
+          "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run1.server.log"
           },
-          "group": "",
+          "group": "X25519MLKEM768",
           "response_ok": false,
           "handshake_capture": {
             "client_hellos": [
@@ -113,25 +115,37 @@
                 "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
             "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "timeout"
         },
         {
           "attempt": 2,
           "passed": false,
-          "client_exit_code": 255,
+          "outcome": "could_not_test",
+          "reason": "reference handshake timed out after 90s",
+          "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run2.server.log"
           },
-          "group": "",
+          "group": "X25519MLKEM768",
           "response_ok": false,
           "handshake_capture": {
             "client_hellos": [
@@ -174,25 +188,37 @@
                 "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
             "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "timeout"
         },
         {
           "attempt": 3,
           "passed": false,
-          "client_exit_code": 255,
+          "outcome": "could_not_test",
+          "reason": "reference handshake timed out after 90s",
+          "client_exit_code": 124,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run3.server.log"
           },
-          "group": "",
+          "group": "X25519MLKEM768",
           "response_ok": false,
           "handshake_capture": {
             "client_hellos": [
@@ -235,415 +261,109 @@
                 "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
             "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
+          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
+          "failure_classification": "timeout"
         }
       ],
       "go": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 255,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 255,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 255,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
         }
       ]
     },
+    "reason": "reference handshake timed out after 90s",
     "pq_only_offer": false
   },
   "retry_handshake": {
-    "result": "fail",
+    "result": "not_tested",
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3-preflight/openssl-run1.server.log"
+    ],
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.server.log",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.server.log",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.server.log"
-        ]
-      },
-      {
-        "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.server.log",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.server.log",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.server.log"
-        ]
+        "result": "not_tested"
       }
     ],
-    "repeats": 3,
+    "repeats": 0,
     "controls_passed": true,
-    "evidence": [
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.server.log",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.server.log",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.server.log",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.server.log",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.server.log",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.server.log"
-    ],
-    "runs": {
-      "openssl": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 255,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run1.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": ""
-          }
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 255,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run2.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": ""
-          }
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 255,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
-          "retry_evidence": {
-            "supported_groups": [
-              "X25519MLKEM768",
-              "X25519",
-              "SecP256r1",
-              "SecP384r1"
-            ],
-            "key_share_groups": [
-              "X25519MLKEM768",
-              "X25519"
-            ],
-            "hello_retry_request": false,
-            "selected_group": ""
-          }
-        }
-      ],
-      "go": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 255,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run1.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 255,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run2.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 255,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/go-run3.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
-          "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace"
-        }
-      ]
-    },
+    "reason": "client offers no hybrid without a key share, retry cannot be triggered",
     "retry_evidence": {
-      "openssl": {
-        "supported_groups": [
-          "X25519MLKEM768",
-          "X25519",
-          "SecP256r1",
-          "SecP384r1"
-        ],
-        "key_share_groups": [
-          "X25519MLKEM768",
-          "X25519"
-        ],
-        "hello_retry_request": false,
-        "selected_group": ""
-      },
-      "go": {
-        "final_groups": [
-          "",
-          "",
-          ""
-        ],
-        "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
-      }
+      "supported_groups": [
+        "X25519MLKEM768",
+        "X25519",
+        "SecP256r1",
+        "SecP384r1"
+      ],
+      "key_share_groups": [
+        "X25519MLKEM768",
+        "X25519"
+      ],
+      "hello_retry_request": false,
+      "expected_group": ""
     }
   },
   "mtls_handshake": {
@@ -707,69 +427,23 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
@@ -778,69 +452,23 @@
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
@@ -849,69 +477,23 @@
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.server.log"
           },
-          "group": "X25519MLKEM768",
+          "group": "",
           "response_ok": false,
           "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_AES_256_GCM_SHA384",
-                  "0xcca9",
-                  "0xcca8",
-                  "0xc02b",
-                  "0xc02f",
-                  "0xc02c",
-                  "0xc030",
-                  "0xc009",
-                  "0xc013",
-                  "0xc00a",
-                  "0xc014",
-                  "0x009c",
-                  "0x009d",
-                  "0x002f",
-                  "0x0035"
-                ],
-                "supported_groups": [
-                  "X25519MLKEM768",
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768",
-                  "X25519"
-                ],
-                "alpn": [],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
+            "client_hellos": [],
+            "server_hellos": [],
             "hello_retry_request": false,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-            "supported_version": "TLS 1.3"
+            "selected_group": "",
+            "cipher_suite": "",
+            "supported_version": ""
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
@@ -922,6 +504,8 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run1.stdout.txt",
@@ -937,6 +521,8 @@
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run2.stdout.txt",
@@ -952,6 +538,8 @@
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 255,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.stdout.txt",
@@ -1943,69 +1531,23 @@
           {
             "attempt": 1,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
@@ -2014,69 +1556,23 @@
           {
             "attempt": 2,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
@@ -2085,69 +1581,23 @@
           {
             "attempt": 3,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.stdout.txt",
               "stderr": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.stderr.txt",
               "server_log": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.server.log"
             },
-            "group": "X25519MLKEM768",
+            "group": "",
             "response_ok": false,
             "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_AES_256_GCM_SHA384",
-                    "0xcca9",
-                    "0xcca8",
-                    "0xc02b",
-                    "0xc02f",
-                    "0xc02c",
-                    "0xc030",
-                    "0xc009",
-                    "0xc013",
-                    "0xc00a",
-                    "0xc014",
-                    "0x009c",
-                    "0x009d",
-                    "0x002f",
-                    "0x0035"
-                  ],
-                  "supported_groups": [
-                    "X25519MLKEM768",
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768",
-                    "X25519"
-                  ],
-                  "alpn": [],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
+              "client_hellos": [],
+              "server_hellos": [],
               "hello_retry_request": false,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_CHACHA20_POLY1305_SHA256",
-              "supported_version": "TLS 1.3"
+              "selected_group": "",
+              "cipher_suite": "",
+              "supported_version": ""
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "dart /harness/clients/dart/request.dart https://subject:8443/cdn-cgi/trace",
@@ -2158,6 +1608,8 @@
           {
             "attempt": 1,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run1.stdout.txt",
@@ -2173,6 +1625,8 @@
           {
             "attempt": 2,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run2.stdout.txt",
@@ -2188,6 +1642,8 @@
           {
             "attempt": 3,
             "passed": false,
+            "outcome": "fail",
+            "reason": "",
             "client_exit_code": 255,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.stdout.txt",
@@ -2275,9 +1731,7 @@
       "verdict": "fail",
       "cases": {
         "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
+        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2293,9 +1747,7 @@
       "verdict": "fail",
       "cases": {
         "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
+        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2311,9 +1763,7 @@
       "verdict": "fail",
       "cases": {
         "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
+        "K2:go": true,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2326,16 +1776,20 @@
     }
   ],
   "repetitions_stable": true,
+  "profile_controls": {
+    "evidence": "index/results/evidence/profile-1.1/controls/q2.json",
+    "failed_checks": []
+  },
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run1.server.log",
-      "sha256": "824767363fcd805343825344fdc42df2a1ee8f849a40225dd3ecb34d598a6e89",
-      "bytes": 121
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run1.stderr.txt",
-      "sha256": "828a7d7986f685479a5de0b9862174ef73b9bafdef0814af6423f9fb86e521e2",
-      "bytes": 148
+      "sha256": "03f5705a8dc6fa8f7ab751d3a008b993e67ab705d32e3b8d5b2a2bbb1098a7dc",
+      "bytes": 512
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run1.stdout.txt",
@@ -2344,13 +1798,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run2.server.log",
-      "sha256": "97f92f2af53f56c08878dbe651423f1dff66e5e2743db602af4e200103fb5e12",
-      "bytes": 121
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run2.stderr.txt",
-      "sha256": "0dcecdde52c5ded2bfee83c9d2d4b88a014a7413c5c633173a3624293fb3975e",
-      "bytes": 90
+      "sha256": "03f5705a8dc6fa8f7ab751d3a008b993e67ab705d32e3b8d5b2a2bbb1098a7dc",
+      "bytes": 512
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run2.stdout.txt",
@@ -2359,13 +1813,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.server.log",
-      "sha256": "2c75da45a346a22887ebd9b71f014acc58a3de31fe6b3fffc51856e954ec1361",
-      "bytes": 121
+      "sha256": "7818bcfa2200decef733a8300eb4add898dc602ba85ab449e43ab3b6e7feb51e",
+      "bytes": 11
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.stderr.txt",
-      "sha256": "0dcecdde52c5ded2bfee83c9d2d4b88a014a7413c5c633173a3624293fb3975e",
-      "bytes": 90
+      "sha256": "03f5705a8dc6fa8f7ab751d3a008b993e67ab705d32e3b8d5b2a2bbb1098a7dc",
+      "bytes": 512
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/go-run3.stdout.txt",
@@ -2374,13 +1828,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.server.log",
-      "sha256": "e0dd746495ce08f2aea41c04ce6f7e155ba088c7fcadbfb85ab34b8759dcbc70",
-      "bytes": 17223
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.stderr.txt",
-      "sha256": "828a7d7986f685479a5de0b9862174ef73b9bafdef0814af6423f9fb86e521e2",
-      "bytes": 148
+      "sha256": "03f5705a8dc6fa8f7ab751d3a008b993e67ab705d32e3b8d5b2a2bbb1098a7dc",
+      "bytes": 512
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run1.stdout.txt",
@@ -2389,13 +1843,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.server.log",
-      "sha256": "aa9ecebc41deeb6add675b0d72848c8d97d06b666090d37394d041e107d97c15",
-      "bytes": 17223
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.stderr.txt",
-      "sha256": "828a7d7986f685479a5de0b9862174ef73b9bafdef0814af6423f9fb86e521e2",
-      "bytes": 148
+      "sha256": "03f5705a8dc6fa8f7ab751d3a008b993e67ab705d32e3b8d5b2a2bbb1098a7dc",
+      "bytes": 512
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run2.stdout.txt",
@@ -2404,13 +1858,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.server.log",
-      "sha256": "00d0d06615502ddc5df749347eade33c048ee922d7260f6b4659ab2575d75979",
-      "bytes": 17223
+      "sha256": "8a68f294f5bd5ef4f1ce18b926706af4e728502f3e6689a77be22d415fcd9bf0",
+      "bytes": 86
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.stderr.txt",
-      "sha256": "828a7d7986f685479a5de0b9862174ef73b9bafdef0814af6423f9fb86e521e2",
-      "bytes": 148
+      "sha256": "03f5705a8dc6fa8f7ab751d3a008b993e67ab705d32e3b8d5b2a2bbb1098a7dc",
+      "bytes": 512
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/A5/openssl-run3.stdout.txt",
@@ -2689,58 +2143,58 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run1.server.log",
-      "sha256": "a31b745ed86fac2c2db6ad168c231a0e5b724b46c03a9c5785c0527abd42b694",
-      "bytes": 152
+      "sha256": "a8a24fec5db5a83b914d57e291c614fa8afd3f7dbccb8f875cfb49a1256c4211",
+      "bytes": 72
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run1.stderr.txt",
-      "sha256": "2d8a4018184c8e5ada093636ebbe16475cb2cde94799af339305af64e7d68279",
-      "bytes": 836
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run2.server.log",
-      "sha256": "ce53a878d2646503b7364b7c2f99aa83f76026a353da5d4ad05c4e84726b0d29",
-      "bytes": 152
+      "sha256": "a8a24fec5db5a83b914d57e291c614fa8afd3f7dbccb8f875cfb49a1256c4211",
+      "bytes": 72
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run2.stderr.txt",
-      "sha256": "cea8fb9aadfb804fcd1c1fc34519a3f39d33c5a972bafc58ed55f7aa8e0ce340",
-      "bytes": 529
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.server.log",
-      "sha256": "22ca00aaa1119083e53c64575971a9c51eee2693aca94c668556ffd7af4708bd",
-      "bytes": 152
+      "sha256": "a8a24fec5db5a83b914d57e291c614fa8afd3f7dbccb8f875cfb49a1256c4211",
+      "bytes": 72
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.stderr.txt",
-      "sha256": "cea8fb9aadfb804fcd1c1fc34519a3f39d33c5a972bafc58ed55f7aa8e0ce340",
-      "bytes": 529
-    },
-    {
-      "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.stdout.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
     },
     {
+      "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/go-run3.stdout.txt",
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
+    },
+    {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run1.server.log",
-      "sha256": "73238be70a0bbd83e66b54b3dc894890b9bc955c0fb9a80c52c43604a80c2305",
-      "bytes": 5142
+      "sha256": "4131306cc3df8ec761bb4c3e1f2b400200f123ba313339caa61f2d4da903701d",
+      "bytes": 14527
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run1.stderr.txt",
-      "sha256": "cea8fb9aadfb804fcd1c1fc34519a3f39d33c5a972bafc58ed55f7aa8e0ce340",
-      "bytes": 529
+      "sha256": "4aaf3f835b4242a9547e1aea77223bc0eb34dbbf51b3ee8fb5586bd4c8d5e2d8",
+      "bytes": 39
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run1.stdout.txt",
@@ -2749,13 +2203,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run2.server.log",
-      "sha256": "76e249c2be0ca2e81d86e4d2e18927bfc84516518f4996fa25075e432b81c768",
-      "bytes": 5142
+      "sha256": "044b252ceb4c02002fa32c9737e8c3aa68ba9793549c1a879b210f38fd9b0247",
+      "bytes": 14530
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run2.stderr.txt",
-      "sha256": "cea8fb9aadfb804fcd1c1fc34519a3f39d33c5a972bafc58ed55f7aa8e0ce340",
-      "bytes": 529
+      "sha256": "4aaf3f835b4242a9547e1aea77223bc0eb34dbbf51b3ee8fb5586bd4c8d5e2d8",
+      "bytes": 39
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run2.stdout.txt",
@@ -2764,13 +2218,13 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run3.server.log",
-      "sha256": "767026a0ad258c96ba1de532f86a9ea5c285a8257e1b90fb0d08e227e4cb6d18",
-      "bytes": 5142
+      "sha256": "23c8ff2dab507b085567a3b775e00fe3992ad477319662726ad0f59959d63ff2",
+      "bytes": 14527
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run3.stderr.txt",
-      "sha256": "2d8a4018184c8e5ada093636ebbe16475cb2cde94799af339305af64e7d68279",
-      "bytes": 836
+      "sha256": "4aaf3f835b4242a9547e1aea77223bc0eb34dbbf51b3ee8fb5586bd4c8d5e2d8",
+      "bytes": 39
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K2/openssl-run3.stdout.txt",
@@ -2864,6 +2318,21 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3-preflight/openssl-run1.server.log",
+      "sha256": "968717cdaee426211babd03c1536a86ad1e4b9ea06aeb10bdf215ac593c74f0f",
+      "bytes": 14524
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+      "sha256": "4aaf3f835b4242a9547e1aea77223bc0eb34dbbf51b3ee8fb5586bd4c8d5e2d8",
+      "bytes": 39
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/dart-3.14-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
     },
