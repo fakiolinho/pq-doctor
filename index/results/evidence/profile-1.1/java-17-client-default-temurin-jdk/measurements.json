@@ -387,7 +387,7 @@
       "chain_pem_sha256": "92ecb831a6fbeb5716115640ecec1054c335499f97d26364609d5975e0ef0cd1"
     }
   },
-  "measured_at": "2027-01-01T05:30:12Z",
+  "measured_at": "2027-01-01T10:38:45Z",
   "profile_checks_version": "1.1",
   "case_key": "java/17/client/default/temurin-jdk",
   "c4_classical_fallback": {
@@ -407,6 +407,21 @@
           "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/openssl-run3.stderr.txt",
           "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/openssl-run3.server.log"
         ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.server.log",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.stdout.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.stderr.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.server.log",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.stdout.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.stderr.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.server.log"
+        ]
       }
     ],
     "repeats": 3,
@@ -421,6 +436,15 @@
       "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/openssl-run3.stdout.txt",
       "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/openssl-run3.stderr.txt",
       "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/openssl-run3.server.log",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.stdout.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.stderr.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.server.log",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.stdout.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.stderr.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.server.log",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.stdout.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.stderr.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.server.log",
       "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/controls/controls.json"
     ],
     "runs": {
@@ -428,6 +452,8 @@
         {
           "attempt": 1,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/openssl-run1.stdout.txt",
@@ -534,6 +560,8 @@
         {
           "attempt": 2,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/openssl-run2.stdout.txt",
@@ -640,6 +668,8 @@
         {
           "attempt": 3,
           "passed": false,
+          "outcome": "fail",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/openssl-run3.stdout.txt",
@@ -743,14 +773,85 @@
             "0x0104"
           ]
         }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "outcome": "fail",
+          "reason": "",
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run1.server.log"
+          },
+          "group": "X25519",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+          "client_command": "java /harness/clients/java/Request.java https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519",
+          "supported_groups": []
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "outcome": "fail",
+          "reason": "",
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run2.server.log"
+          },
+          "group": "X25519",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+          "client_command": "java /harness/clients/java/Request.java https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519",
+          "supported_groups": []
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "outcome": "fail",
+          "reason": "",
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c4/C4/go-run3.server.log"
+          },
+          "group": "X25519",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+          "client_command": "java /harness/clients/java/Request.java https://subject:8443/cdn-cgi/trace",
+          "selected_group": "X25519",
+          "supported_groups": []
+        }
       ]
     },
     "selected_group": "X25519",
     "selected_groups": [
       "X25519",
       "X25519",
+      "X25519",
+      "X25519",
+      "X25519",
       "X25519"
     ],
+    "peer_selected_groups": {
+      "openssl": [
+        "X25519",
+        "X25519",
+        "X25519"
+      ],
+      "go": [
+        "X25519",
+        "X25519",
+        "X25519"
+      ]
+    },
     "supported_groups": [
       "X25519",
       "SecP256r1",
@@ -766,9 +867,14 @@
     "reference_server": {
       "groups": "X25519:secp256r1:secp384r1",
       "certificate": "EC P-384",
-      "mode": "classical-only"
+      "mode": "classical-only",
+      "peers": [
+        "openssl",
+        "go"
+      ]
     },
-    "preference_only": true
+    "preference_only": true,
+    "evidence_commit": "1436cb87"
   },
   "c6_interim_path": {
     "result": "pass",
@@ -787,6 +893,21 @@
           "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/openssl-run3.stderr.txt",
           "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/openssl-run3.server.log"
         ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "pass",
+        "evidence": [
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.stdout.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.stderr.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.server.log",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.stdout.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.stderr.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.server.log",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.stdout.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.stderr.txt",
+          "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.server.log"
+        ]
       }
     ],
     "repeats": 3,
@@ -801,6 +922,15 @@
       "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/openssl-run3.stdout.txt",
       "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/openssl-run3.stderr.txt",
       "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/openssl-run3.server.log",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.stdout.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.stderr.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.server.log",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.stdout.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.stderr.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.server.log",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.stdout.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.stderr.txt",
+      "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.server.log",
       "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/controls/controls.json"
     ],
     "runs": {
@@ -808,6 +938,8 @@
         {
           "attempt": 1,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/openssl-run1.stdout.txt",
@@ -983,6 +1115,8 @@
         {
           "attempt": 2,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/openssl-run2.stdout.txt",
@@ -1158,6 +1292,8 @@
         {
           "attempt": 3,
           "passed": true,
+          "outcome": "pass",
+          "reason": "",
           "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/openssl-run3.stdout.txt",
@@ -1330,14 +1466,94 @@
           ],
           "classical_path_exercised": true
         }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run1.server.log"
+          },
+          "group": "SecP384r1",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt interim",
+          "client_command": "java /harness/clients/java/Request.java https://subject:8443/cdn-cgi/trace",
+          "selected_group": "SecP384r1",
+          "supported_groups": [],
+          "classical_path_exercised": true
+        },
+        {
+          "attempt": 2,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run2.server.log"
+          },
+          "group": "SecP384r1",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt interim",
+          "client_command": "java /harness/clients/java/Request.java https://subject:8443/cdn-cgi/trace",
+          "selected_group": "SecP384r1",
+          "supported_groups": [],
+          "classical_path_exercised": true
+        },
+        {
+          "attempt": 3,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-1.1/java-17-client-default-temurin-jdk/c6/C6/go-run3.server.log"
+          },
+          "group": "SecP384r1",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt interim",
+          "client_command": "java /harness/clients/java/Request.java https://subject:8443/cdn-cgi/trace",
+          "selected_group": "SecP384r1",
+          "supported_groups": [],
+          "classical_path_exercised": true
+        }
       ]
     },
     "selected_group": "SecP384r1",
     "selected_groups": [
       "SecP384r1",
       "SecP384r1",
+      "SecP384r1",
+      "SecP384r1",
+      "SecP384r1",
       "SecP384r1"
     ],
+    "peer_selected_groups": {
+      "openssl": {
+        "selected_groups": [
+          "SecP384r1",
+          "SecP384r1",
+          "SecP384r1"
+        ],
+        "classical_path_exercised": true
+      },
+      "go": {
+        "selected_groups": [
+          "SecP384r1",
+          "SecP384r1",
+          "SecP384r1"
+        ],
+        "classical_path_exercised": true
+      }
+    },
     "supported_groups": [
       "X25519",
       "SecP256r1",
@@ -1356,8 +1572,13 @@
       "reference_server": {
         "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
         "signature_schemes": "ecdsa_secp384r1_sha384",
-        "certificate": "EC P-384"
+        "certificate": "EC P-384",
+        "peers": [
+          "openssl",
+          "go"
+        ]
       }
-    }
+    },
+    "evidence_commit": "1436cb87"
   }
 }

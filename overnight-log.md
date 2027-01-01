@@ -203,3 +203,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T10:25:05Z **RERUN** started: 20 products, 126 client rows, workers=6.
 - 2027-01-01T10:26:35Z **RERUN** product `bun`: 3/3 rows rerun (3/126 rows in rerun queue).
 - 2027-01-01T10:35:49Z **RERUN** product `dart`: 3/3 rows rerun (6/126 rows in rerun queue).
+- 2027-01-01T10:39:03Z **RERUN** product `java`: 5/5 rows rerun (11/126 rows in rerun queue).
