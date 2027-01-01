@@ -109,6 +109,24 @@ def selected_case_rows(only_rows: set[str] | None = None) -> list[dict[str, Any]
     return rows
 
 
+def interleave_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Round-robin rows across product families for representative health gates."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    order: list[str] = []
+    for row in rows:
+        product_id = str(row.get("key") or "").split("/", 1)[0]
+        if product_id not in groups:
+            groups[product_id] = []
+            order.append(product_id)
+        groups[product_id].append(row)
+    out: list[dict[str, Any]] = []
+    while any(groups[product_id] for product_id in order):
+        for product_id in order:
+            if groups[product_id]:
+                out.append(groups[product_id].pop(0))
+    return out
+
+
 def docker_image_digest(ref: str) -> str:
     resolved = mpc.ensure_image(ref)
     proc = subprocess.run(
@@ -1053,6 +1071,7 @@ def main() -> int:
     rows = selected_case_rows(only_rows)
     if not rows:
         raise SystemExit("no client-tls client rows selected")
+    rows = interleave_rows(rows)
     case_map = {}
     for product in lib.load_products():
         for case in product.get("cases") or []:
