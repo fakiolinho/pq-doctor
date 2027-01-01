@@ -55,3 +55,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T03:34:03Z **Q2** product `wolfssl`: 0/2 rows measured; failures: `wolfssl/5.9/client/default/alpine` (meError(f"command failed ({proc.returncode}): {' '.join(cmd)}\n{proc.stdout}\n{proc.stderr}") RuntimeError: command failed (125): docker run -d --rm --name pq-v); `wolfssl/5.9/client/default/alpine-mldsa` (meError(f"command failed ({proc.returncode}): {' '.join(cmd)}\n{proc.stdout}\n{proc.stderr}") RuntimeError: command failed (125): docker run -d --rm --name pq-v) (126/126 rows in queue).
 - 2027-01-01T03:34:40Z **Q2** started: 20 products, 126 client-tls rows, workers=6.
 - 2027-01-01T03:34:40Z **Q2** product `aws-lc`: 1/1 rows measured (1/126 rows in queue).
+- 2027-01-01T03:34:44Z **Q2** product `boringssl`: 1/1 rows measured (2/126 rows in queue).
