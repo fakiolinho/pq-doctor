@@ -82,6 +82,24 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def ensure_image(image: str) -> str:
+    """Return a local Docker image ref, building dockerfile:<path> refs once."""
+    if image.startswith("dockerfile:"):
+        dockerfile = ROOT / image.split(":", 1)[1]
+        if not dockerfile.is_file():
+            raise RuntimeError(f"Dockerfile not found: {dockerfile}")
+        tag = "pq-profile-build-" + sha256_file(dockerfile)[:12]
+        inspect = run(["docker", "image", "inspect", tag], check=False)
+        if inspect.returncode == 0:
+            return tag
+        run(["docker", "build", "-f", str(dockerfile), "-t", tag, str(ROOT)], timeout=900)
+        return tag
+    inspect = run(["docker", "image", "inspect", image], check=False)
+    if inspect.returncode != 0:
+        run(["docker", "pull", image], timeout=600)
+    return image
+
+
 def rel(path: Path) -> str:
     try:
         return str(path.resolve().relative_to(ROOT))
@@ -690,9 +708,7 @@ def measure_row(product: dict[str, Any], case: dict[str, Any], result: dict[str,
     image = str(case["platform"])
     if not image:
         raise SystemExit("case has no platform image")
-    inspect = run(["docker", "image", "inspect", image], check=False)
-    if inspect.returncode != 0:
-        run(["docker", "pull", image], timeout=600)
+    image = ensure_image(image)
     controls_dir = out_dir / "controls"
     controls = _cached_controls(out_dir)
     if not controls.get("passed"):

@@ -31,10 +31,8 @@ C6_SIGALGS = "ecdsa_secp384r1_sha384"
 EVIDENCE_ROOT = ROOT / "index" / "results" / "evidence" / "profile-1.1"
 
 
-def _ensure_image(image: str) -> None:
-    inspect = mpc.run(["docker", "image", "inspect", image], check=False)
-    if inspect.returncode != 0:
-        mpc.run(["docker", "pull", image], timeout=600)
+def _ensure_image(image: str) -> str:
+    return mpc.ensure_image(image)
 
 
 def _controls(out_dir: Path) -> dict[str, Any]:
@@ -74,8 +72,7 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, 
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("A3 measurement currently supports client-tls client rows")
-    image = str(case["platform"])
-    _ensure_image(image)
+    image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
     out_dir = out_root / slug / "a3"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -121,8 +118,7 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("C4 measurement currently supports client-tls client rows")
-    image = str(case["platform"])
-    _ensure_image(image)
+    image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
     out_dir = out_root / slug / "c4"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -179,8 +175,7 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("C6 measurement currently supports client-tls client rows")
-    image = str(case["platform"])
-    _ensure_image(image)
+    image = _ensure_image(str(case["platform"]))
     slug = case_key.replace("/", "-")
     out_dir = out_root / slug / "c6"
     out_dir.mkdir(parents=True, exist_ok=True)
