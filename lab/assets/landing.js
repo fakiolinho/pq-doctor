@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  document.documentElement.classList.add("js");
+
   function el(tag, cls, text) {
     var node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -61,6 +63,8 @@
     function done() {
       if (button._copyTimer) window.clearTimeout(button._copyTimer);
       button.textContent = "Copied";
+      button.classList.remove("copied");
+      void button.offsetWidth;
       button.classList.add("copied");
       button._copyTimer = window.setTimeout(function () {
         button.textContent = "Copy";
@@ -130,8 +134,57 @@
     });
   }
 
+  function initScrollChrome() {
+    var header = document.querySelector("header.top");
+    var progress = document.createElement("div");
+    progress.className = "scroll-progress";
+    progress.setAttribute("aria-hidden", "true");
+    document.body.appendChild(progress);
+    var ticking = false;
+    function update() {
+      var scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+      var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      progress.style.transform = "scaleX(" + Math.min(1, Math.max(0, scrollTop / max)) + ")";
+      if (header) header.classList.toggle("is-scrolled", scrollTop > 8);
+      ticking = false;
+    }
+    function requestUpdate() {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(update);
+    }
+    window.addEventListener("scroll", requestUpdate, { passive: true });
+    window.addEventListener("resize", requestUpdate);
+    update();
+  }
+
+  function initReveal() {
+    var items = Array.prototype.slice.call(
+      document.querySelectorAll("main > h2, .card:not(.result), .host, .sponsor, .site-footer")
+    );
+    if (!items.length) return;
+    if (!("IntersectionObserver" in window)) {
+      items.forEach(function (item) { item.classList.add("reveal", "is-visible"); });
+      return;
+    }
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.06 });
+    items.forEach(function (item, index) {
+      item.classList.add("reveal");
+      item.style.transitionDelay = (index % 5) * 35 + "ms";
+      observer.observe(item);
+    });
+  }
+
   enhanceCommandBlocks();
   prepareResponsiveTables();
+  initScrollChrome();
+  initReveal();
 
   var target = document.getElementById("handshake-result");
   if (!target) return;
@@ -142,6 +195,11 @@
       return res.json();
     })
     .then(function (data) {
+      target.classList.remove("is-loading");
+      target.classList.add("is-ready");
+      target.setAttribute("aria-busy", "false");
+      var resultCard = target.closest(".card.result");
+      if (resultCard) resultCard.classList.add("is-live");
       target.textContent = "";
       var group = String((data.negotiated && data.negotiated.group) || "unknown");
       group = group.replace(/\s*\(0x[0-9a-f]+\)$/i, "");
@@ -200,6 +258,8 @@
       }
     })
     .catch(function (err) {
+      target.classList.remove("is-loading");
+      target.setAttribute("aria-busy", "false");
       target.textContent = "Could not read your handshake JSON: " + err.message;
     });
 })();

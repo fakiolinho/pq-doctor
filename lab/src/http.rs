@@ -493,8 +493,8 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
       <span class="brand-text">Post-Quantum Index <small>· PQ LAB v1</small></span>
     </a>
     <nav class="links" aria-label="Primary">
-      <a href="https://postquantumindex.org/" target="_blank" rel="noopener">Post-Quantum Index</a>
-      <a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">pq-doctor</a>
+      <a href="https://postquantumindex.org/" target="_blank" rel="noopener">Post-Quantum Index <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">pq-doctor <span aria-hidden="true">↗</span></a>
       <a href="/docs">Docs</a>
       <a href="#commands">Hostnames</a>
       <a href="#sponsor" class="nav-sponsor">Sponsor</a>
@@ -510,13 +510,13 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
 
   <section class="card result" aria-live="polite">
     <h2 style="margin-top:0">Your handshake</h2>
-    <div id="handshake-result">Checking this browser's TLS handshake…</div>
+    <div id="handshake-result" class="is-loading" aria-busy="true">Checking this browser's TLS handshake…</div>
     <p class="muted">This result is your own browser's handshake. The JSON returned by <code>/hello.json</code> (and <code>/</code> on the other hosts) always describes the caller's own handshake, not your application's.</p>
-    <p class="muted">Timelines: <a href="https://fakiolinho.github.io/pq-doctor/guides/nist-timelines/" target="_blank" rel="noopener">NIST timelines</a> · NIST catalog <span id="nist-catalog-version">0.1.0</span>.</p>
+    <p class="muted">Timelines: <a href="https://fakiolinho.github.io/pq-doctor/guides/nist-timelines/" target="_blank" rel="noopener">NIST timelines <span aria-hidden="true">↗</span></a> · NIST catalog <span id="nist-catalog-version">0.1.0</span>.</p>
   </section>
 
   <h2 id="checks">What each check means</h2>
-  <p class="lede">K1–K4 are not all answered by every host, K3 needs a specific client behaviour, C4 is reported only on <code>classical</code> and C6 only on <code>p384-only</code>. The <a href="https://postquantumindex.org/profile/" target="_blank" rel="noopener">profile page</a> defines the checks; dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401" target="_blank" rel="noopener">10.5281/zenodo.25835401</a>.</p>
+  <p class="lede">K1–K4 are not all answered by every host, K3 needs a specific client behaviour, C4 is reported only on <code>classical</code> and C6 only on <code>p384-only</code>. The <a href="https://postquantumindex.org/profile/" target="_blank" rel="noopener">profile page <span aria-hidden="true">↗</span></a> defines the checks; dataset DOI <a href="https://doi.org/10.5281/zenodo.25835401" target="_blank" rel="noopener">10.5281/zenodo.25835401 <span aria-hidden="true">↗</span></a>.</p>
   {check_guides}
 
   <h2 id="hosts">Hostname table</h2>
@@ -560,10 +560,10 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
       <div>
         <h2>Explore</h2>
         <ul>
-          <li><a href="https://postquantumindex.org/" target="_blank" rel="noopener">Post-Quantum Index</a></li>
-          <li><a href="https://postquantumindex.org/profile/" target="_blank" rel="noopener">Profile checks</a></li>
-          <li><a href="https://postquantumindex.org/test-your-client/" target="_blank" rel="noopener">Test your client</a></li>
-          <li><a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">pq-doctor on GitHub</a></li>
+          <li><a href="https://postquantumindex.org/" target="_blank" rel="noopener">Post-Quantum Index <span aria-hidden="true">↗</span></a></li>
+          <li><a href="https://postquantumindex.org/profile/" target="_blank" rel="noopener">Profile checks <span aria-hidden="true">↗</span></a></li>
+          <li><a href="https://postquantumindex.org/test-your-client/" target="_blank" rel="noopener">Test your client <span aria-hidden="true">↗</span></a></li>
+          <li><a href="https://github.com/fakiolinho/pq-doctor" target="_blank" rel="noopener">pq-doctor on GitHub <span aria-hidden="true">↗</span></a></li>
         </ul>
       </div>
       <div>
@@ -581,15 +581,15 @@ pub fn landing_html(base: &Host, roots: &[RootEntry]) -> String {
       <div>
         <h2>Sponsor</h2>
         <ul>
-          <li><a href="https://hammercontrol.com/?utm_source=pq-index&amp;utm_medium=lab-footer" target="_blank" rel="noopener">Hammer Control</a></li>
-          <li><a href="https://hammercontrol.com/?utm_source=pq-index&amp;utm_medium=lab-footer" target="_blank" rel="noopener">Check your fleet ↗</a></li>
-          <li><a href="https://helloworldpc.com/" target="_blank" rel="noopener">HelloWorld PC</a></li>
+          <li><a href="https://hammercontrol.com/?utm_source=pq-index&amp;utm_medium=lab-footer" target="_blank" rel="noopener">Hammer Control <span aria-hidden="true">↗</span></a></li>
+          <li><a href="https://hammercontrol.com/?utm_source=pq-index&amp;utm_medium=lab-footer" target="_blank" rel="noopener">Check your fleet <span aria-hidden="true">↗</span></a></li>
+          <li><a href="https://helloworldpc.com/" target="_blank" rel="noopener">HelloWorld PC <span aria-hidden="true">↗</span></a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>Built and maintained by <a href="https://helloworldpc.com/" target="_blank" rel="noopener">HelloWorld PC</a>.</span>
-      <span>Code MIT · Post-Quantum Index data <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></span>
+      <span>Built and maintained by <a href="https://helloworldpc.com/" target="_blank" rel="noopener">HelloWorld PC <span aria-hidden="true">↗</span></a>.</span>
+      <span>Code MIT · Post-Quantum Index data <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0 <span aria-hidden="true">↗</span></a></span>
       <span>Post-Quantum Index · pq-doctor</span>
     </div>
   </div>

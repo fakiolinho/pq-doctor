@@ -173,10 +173,12 @@ def main() -> int:
             assert 'class="copy-btn"' in base_text
             assert 'class="language-shell"' in base_text
             assert 'aria-label="Copy curl command"' in base_text
-            for tag in re.findall(r"<a\b[^>]*>", base_text):
+            for anchor in re.findall(r"<a\b[^>]*>.*?</a>", base_text, re.S):
+                tag = re.match(r"<a\b[^>]*>", anchor).group(0)
                 href = re.search(r'href="([^"]+)"', tag)
                 if href and href.group(1).startswith(("http://", "https://")) and "lab.postquantumindex.org" not in href.group(1):
                     assert 'target="_blank"' in tag and 'rel="noopener"' in tag, tag
+                    assert '<span aria-hidden="true">↗</span>' in anchor, anchor
             st, h, svg = openssl_request(port, "lab.postquantumindex.org", pub, "/assets/mark.svg")
             assert st == 200 and svg.startswith(b"<svg") and "image/svg+xml" in h.get("content-type", "")
             st, h, svg = openssl_request(port, "lab.postquantumindex.org", pub, "/assets/hammer-control.svg")
@@ -262,10 +264,12 @@ def main() -> int:
             assert "default-src 'self'" in h.get("content-security-policy", "")
             assert "/assets/mark.svg" in html and "Sponsor: Hammer Control" in html
             assert 'class="docs-footer"' in html
-            for tag in re.findall(r"<a\b[^>]*>", html):
+            for anchor in re.findall(r"<a\b[^>]*>.*?</a>", html, re.S):
+                tag = re.match(r"<a\b[^>]*>", anchor).group(0)
                 href = re.search(r'href="([^"]+)"', tag)
                 if href and href.group(1).startswith(("http://", "https://")) and "lab.postquantumindex.org" not in href.group(1):
                     assert 'target="_blank"' in tag and 'rel="noopener"' in tag, tag
+                    assert '<span aria-hidden="true">↗</span>' in anchor, anchor
 
         check("headers, errors, HEAD, CSP, metrics isolation", headers_and_errors)
 
