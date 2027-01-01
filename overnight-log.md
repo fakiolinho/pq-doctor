@@ -111,3 +111,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:32:26Z **Q4** product `node`: 12/12 rows measured (68/134 rows in queue).
 - 2027-01-01T05:33:23Z **Q4** product `openssh`: 8/8 rows measured (76/134 rows in queue).
 - 2027-01-01T05:34:45Z **Q4** product `openssl`: 9/9 rows measured (85/134 rows in queue).
+- 2027-01-01T05:35:30Z **Q4** product `perl`: 5/5 rows measured (90/134 rows in queue).
