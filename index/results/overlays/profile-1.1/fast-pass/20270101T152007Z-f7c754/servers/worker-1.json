@@ -1,0 +1,697 @@
+{
+  "worker": "1",
+  "network": "pq-worker-1",
+  "servers": [
+    {
+      "config_hash": "226ecff1d0b43f3b7a01c1a1",
+      "name": "pq-worker1-srv-go-7",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt group:secp256r1mlkem768",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "group:secp256r1mlkem768",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K3",
+          "attempt": 1,
+          "attempt_id": "a-0b7f6cc6c98e4e59"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K3",
+          "attempt": 2,
+          "attempt_id": "a-c9ea00745b4b43ee"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K3",
+          "attempt": 3,
+          "attempt_id": "a-d89243e6700b49e9"
+        }
+      ],
+      "started_at": "2027-01-01T15:23:52Z"
+    },
+    {
+      "config_hash": "46219c6c71005cacc7663327",
+      "name": "pq-worker1-srv-go-13",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "a599b43a696bc7adf70c9b5404698dc867ae8a9f9b38a1feeb4814980d0e9d56",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 1,
+          "attempt_id": "a-235eea57de9b49cd"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 2,
+          "attempt_id": "a-f4427dfe6035406d"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 3,
+          "attempt_id": "a-373999f2e633424f"
+        }
+      ],
+      "started_at": "2027-01-01T15:24:49Z"
+    },
+    {
+      "config_hash": "612f455b4679b486b8787517",
+      "name": "pq-worker1-srv-openssl-8",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "550112cc73d156bcac1f2a99d4ba6cc8414e49fc50231d191a93a10bd1a15eee",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": true,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-e84c9ce82993409a"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-c78bfc4fff5d4307"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-7cd8c78d5855418d"
+        }
+      ],
+      "started_at": "2027-01-01T15:24:02Z"
+    },
+    {
+      "config_hash": "7cac7aa76b306c8918bec539",
+      "name": "pq-worker1-srv-openssl-20",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+        "mtls": false,
+        "sigalgs": "ecdsa_secp384r1_sha384",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C6",
+          "attempt": 1,
+          "attempt_id": "a-c2df071bfe1b4d65"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C6",
+          "attempt": 2,
+          "attempt_id": "a-69b2928bfcc744de"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C6",
+          "attempt": 3,
+          "attempt_id": "a-6f6aa50c2afa4b8e"
+        }
+      ],
+      "started_at": "2027-01-01T15:26:00Z"
+    },
+    {
+      "config_hash": "87a42f1b24edef632bfbc5d9",
+      "name": "pq-worker1-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "pqonly",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K2",
+          "attempt": 1,
+          "attempt_id": "a-eaa5d7c3a80946c1"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K2",
+          "attempt": 2,
+          "attempt_id": "a-377f15bda80e4d5e"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K2",
+          "attempt": 3,
+          "attempt_id": "a-0788269b598d4780"
+        }
+      ],
+      "started_at": "2027-01-01T15:23:30Z"
+    },
+    {
+      "config_hash": "901481b49a29f1c3afa3f985",
+      "name": "pq-worker1-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519MLKEM768",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519MLKEM768",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K2",
+          "attempt": 1,
+          "attempt_id": "a-70cc54b5a13540e7"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K2",
+          "attempt": 2,
+          "attempt_id": "a-513cb774d9d7439c"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K2",
+          "attempt": 3,
+          "attempt_id": "a-adb020f1aa2b45d6"
+        }
+      ],
+      "started_at": "2027-01-01T15:23:16Z"
+    },
+    {
+      "config_hash": "96766b84388d243e959d19a9",
+      "name": "pq-worker1-srv-openssl-14",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "7268d10b68eb58332de369dc7e02ebb3d44f874d3dc15fe5cc2acc03f8a6bf1d",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 1,
+          "attempt_id": "a-1541ab436b1949b9"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 2,
+          "attempt_id": "a-4e8cc70a78e049f1"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 3,
+          "attempt_id": "a-6acbdec47dd54560"
+        }
+      ],
+      "started_at": "2027-01-01T15:24:56Z"
+    },
+    {
+      "config_hash": "9c7486fdb744f832c9f084de",
+      "name": "pq-worker1-srv-go-17",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "2e4767c3d235d4a675784d5db62f9815e8f3ff7d7d11c1915a9d085d5f1a2120",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A3",
+          "attempt": 1,
+          "attempt_id": "a-ff0e6edbaceb42eb"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A3",
+          "attempt": 2,
+          "attempt_id": "a-359d5107998c48ce"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A3",
+          "attempt": 3,
+          "attempt_id": "a-8e6bd219c69d4b2b"
+        }
+      ],
+      "started_at": "2027-01-01T15:25:32Z"
+    },
+    {
+      "config_hash": "af75de0e373e865e3fbddf29",
+      "name": "pq-worker1-srv-go-21",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt interim",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "interim",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C6",
+          "attempt": 1,
+          "attempt_id": "a-2c386f322a9c4f21"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C6",
+          "attempt": 2,
+          "attempt_id": "a-f69e052d80794905"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C6",
+          "attempt": 3,
+          "attempt_id": "a-6d315655645343e6"
+        }
+      ],
+      "started_at": "2027-01-01T15:26:10Z"
+    },
+    {
+      "config_hash": "b26bce15bcd90534c0ad5f12",
+      "name": "pq-worker1-srv-go-9",
+      "peer": "go",
+      "command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "550112cc73d156bcac1f2a99d4ba6cc8414e49fc50231d191a93a10bd1a15eee",
+        "cert_name": "server.crt",
+        "key_name": "server.key",
+        "ca_name": "ca.crt",
+        "mode": "mtls",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-51cbe648c65c42f7"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-1dd4f2410537418b"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-0148bcf293ba4f5a"
+        }
+      ],
+      "started_at": "2027-01-01T15:24:12Z"
+    },
+    {
+      "config_hash": "b883dc77e6325d6bd21a8a45",
+      "name": "pq-worker1-srv-openssl-10",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "60ac1b91c7698465d2e8e2903325b7fd8e011c5b77588889d855cda973f8d07b",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 1,
+          "attempt_id": "a-a3f9a83385b146ae"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 2,
+          "attempt_id": "a-5f24a55be6af4ba1"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 3,
+          "attempt_id": "a-99c3c3c526ef4017"
+        }
+      ],
+      "started_at": "2027-01-01T15:24:22Z"
+    },
+    {
+      "config_hash": "ba8f03e3bc8b88347e05cc70",
+      "name": "pq-worker1-srv-go-15",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "f0d7a565ad5ba4ac550128b518925c43d9c4ccc7c6a6f832e0d40e8cd1ceaf5d",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 1,
+          "attempt_id": "a-4febedca0ec74ed6"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 2,
+          "attempt_id": "a-d9230e28f85346cb"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 3,
+          "attempt_id": "a-e1844403ab8842ad"
+        }
+      ],
+      "started_at": "2027-01-01T15:25:08Z"
+    },
+    {
+      "config_hash": "d3783ad3e09e44fcafbffcc5",
+      "name": "pq-worker1-srv-openssl-12",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "43efcf554856f4db517d22648febf89cf3c73d2c01307d58d5d1656457dd7a41",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 1,
+          "attempt_id": "a-c4aefa92e6534e95"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 2,
+          "attempt_id": "a-12d43bbcb1db4e48"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 3,
+          "attempt_id": "a-d49b194266564e9e"
+        }
+      ],
+      "started_at": "2027-01-01T15:24:40Z"
+    },
+    {
+      "config_hash": "d4a4a42ecde2f50f9792e136",
+      "name": "pq-worker1-srv-openssl-5",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K3-preflight",
+          "attempt": 1,
+          "attempt_id": "a-a78081f900d74b24"
+        }
+      ],
+      "started_at": "2027-01-01T15:23:38Z"
+    },
+    {
+      "config_hash": "d76fd98f1148cde964c96c4f",
+      "name": "pq-worker1-srv-go-11",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "a923ead0345e949beb762f2549e125c7545e8ad0ea0b3329b54c894a20324296",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 1,
+          "attempt_id": "a-7eb24cfe76024a4b"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 2,
+          "attempt_id": "a-0d6e0f6f71a4445c"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 3,
+          "attempt_id": "a-849f90e6bb22421e"
+        }
+      ],
+      "started_at": "2027-01-01T15:24:33Z"
+    },
+    {
+      "config_hash": "d8ad18b356cd21a9ac39f0cf",
+      "name": "pq-worker1-srv-openssl-16",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "ea8eedfae2daaa273f356a62c567701fa35bd3517db64ab4ee4d7f92d172023b",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A3",
+          "attempt": 1,
+          "attempt_id": "a-1b52a3dc7285468a"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A3",
+          "attempt": 2,
+          "attempt_id": "a-618bf266aa9646f9"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "A3",
+          "attempt": 3,
+          "attempt_id": "a-1b11a19e951b4d63"
+        }
+      ],
+      "started_at": "2027-01-01T15:25:20Z"
+    },
+    {
+      "config_hash": "f3ca3104741a4a7f658e4957",
+      "name": "pq-worker1-srv-openssl-6",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups SecP256r1MLKEM768",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "SecP256r1MLKEM768",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K3",
+          "attempt": 1,
+          "attempt_id": "a-9ba91bc43e7e4803"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K3",
+          "attempt": 2,
+          "attempt_id": "a-1fa123f83ca440dc"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "K3",
+          "attempt": 3,
+          "attempt_id": "a-acfbd265c8be4cc9"
+        }
+      ],
+      "started_at": "2027-01-01T15:23:45Z"
+    },
+    {
+      "config_hash": "f60825f4306b2694306eb623",
+      "name": "pq-worker1-srv-openssl-18",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519:secp256r1:secp384r1",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519:secp256r1:secp384r1",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 1,
+          "attempt_id": "a-1738fd66fae343cf"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 2,
+          "attempt_id": "a-b27c7884fbe8435b"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 3,
+          "attempt_id": "a-e7bb734fba52424f"
+        }
+      ],
+      "started_at": "2027-01-01T15:25:43Z"
+    },
+    {
+      "config_hash": "f7bf8019739b19526859c9f7",
+      "name": "pq-worker1-srv-go-19",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "classical-only",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 1,
+          "attempt_id": "a-159762f439094318"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 2,
+          "attempt_id": "a-06602fb9b6e74325"
+        },
+        {
+          "cell": "go/1.27/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 3,
+          "attempt_id": "a-6a22ea1b68074a2a"
+        }
+      ],
+      "started_at": "2027-01-01T15:25:50Z"
+    }
+  ]
+}

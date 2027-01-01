@@ -1,0 +1,64 @@
+{
+  "key": "ff42bd91a756f4288103cc2dd255d31da64f1a307137169377943c66379050cf",
+  "harness_commit": "8888f6a96",
+  "peer_versions": {
+    "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+    "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]"
+  },
+  "check_definition_hashes": {
+    "K2": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+    "K3": "9fc9b3d2a0204315d946a2d856f6266eea2c37d4c066178c093bc611909d216d",
+    "A5": "a9ba6c6cf026c2b697a5d4b34bb35e48c455b69812211f47b9a48a2a02bd6c88",
+    "A6": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+    "A3": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+    "C4": "ff61adc1f2a5207cdbceb6ea58a0bdb1fe118d8907d9855189909fe2f3050b35",
+    "C6": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354"
+  },
+  "judging_date": "2027-01-01",
+  "catalog_version": "0.1.0",
+  "run_at": "2027-01-01T15:22:54Z",
+  "passed": true,
+  "queues": {
+    "q2": {
+      "returncode": 0,
+      "passed": true
+    },
+    "q3": {
+      "returncode": 0,
+      "passed": true
+    },
+    "q4": {
+      "returncode": 0,
+      "passed": true
+    }
+  },
+  "b7_controls": {
+    "positive_pq": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nDONE"
+    },
+    "negative_classical": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nPeer Temp Key: X25519, 253 bits\nDONE"
+    },
+    "mldsa": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nDONE"
+    },
+    "passed": true
+  },
+  "files": {
+    "q2": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270101T152007Z-f7c754/controls/q2.json",
+      "sha256": "e8ef7cd7bfacc6c81bfa8589626c32a790c2209879d440706075e8f09a8e4d5f"
+    },
+    "q3": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270101T152007Z-f7c754/controls/q3.json",
+      "sha256": "72e615ad95266da1113cd020342bf48572499cf7dbb7e7853b4dd5f9a0332c81"
+    },
+    "q4": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270101T152007Z-f7c754/controls/q4.json",
+      "sha256": "fc27f2cc56da041d830a6cd55cb66f361993dc2463ae1a5370670869f5915372"
+    }
+  }
+}
