@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Fail if a hash-pinned file's working tree bytes differ from its recorded hash.
+"""Fail if a hash-pinned file's committed blob differs from its recorded hash.
 
-This catches line-ending conversion on Windows (and any other checkout
-transformation) for files whose SHA-256 is recorded in the repository.
+Batches git operations so the whole check stays fast: one temporary-index
+`git add --renormalize`, one `git ls-files -s`, and one `git cat-file --batch`.
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,52 +20,16 @@ ROOT = Path(__file__).resolve().parents[1]
 errors: list[str] = []
 
 
-def git_blob_bytes(path: Path, tmp_objects: Path) -> bytes:
-    """Bytes of the blob git would commit (clean filters applied), without touching the index."""
-    rel = str(path.relative_to(ROOT))
-    env = os.environ.copy()
-    env["GIT_OBJECT_DIRECTORY"] = str(tmp_objects)
-    common = subprocess.run(
-        ["git", "rev-parse", "--git-common-dir"],
+def git_path(name: str) -> Path:
+    value = subprocess.run(
+        ["git", "rev-parse", "--git-path", name],
         cwd=str(ROOT), text=True, capture_output=True, check=True,
     ).stdout.strip()
-    common_path = (ROOT / common).resolve() if not Path(common).is_absolute() else Path(common)
-    env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = str(common_path / "objects")
-    oid = subprocess.run(
-        ["git", "hash-object", "-w", "--path", rel, str(path)],
-        cwd=str(ROOT), env=env, text=True, capture_output=True, check=True,
-    ).stdout.strip()
-    return subprocess.run(
-        ["git", "cat-file", "blob", oid],
-        cwd=str(ROOT), env=env, capture_output=True, check=True,
-    ).stdout
+    path = Path(value)
+    return path if path.is_absolute() else (ROOT / path)
 
 
-def check_blob(label: str, path: Path, expected: str, tmp_objects: Path) -> None:
-    if not path.is_file():
-        errors.append(f"{label}: missing {path.relative_to(ROOT)}")
-        return
-    content = git_blob_bytes(path, tmp_objects)
-    actual = hashlib.sha256(content).hexdigest()
-    if actual != expected:
-        errors.append(
-            f"{label}: {path.relative_to(ROOT)} blob sha256 {actual} != recorded {expected}"
-        )
-    if path.read_bytes() != content:
-        errors.append(
-            f"{label}: {path.relative_to(ROOT)} working tree differs from committed blob; line-ending conversion is active"
-        )
-
-
-def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="pq-hash-objects-") as tmp:
-        tmp_objects = Path(tmp) / "objects"
-        tmp_objects.mkdir(parents=True)
-        return _main(tmp_objects)
-
-
-def _main(tmp_objects: Path) -> int:
-    # Every hash-pinned/generated path must have -text so git never converts bytes.
+def check_attributes() -> None:
     pinned_globs = [
         "data/nist", "lab/examples/captures", "index", "tests/fixtures",
         "lab/testca", "lab/testdata",
@@ -74,21 +39,135 @@ def _main(tmp_objects: Path) -> int:
         cwd=str(ROOT), capture_output=True, check=True,
     ).stdout.split(b"\0")
     paths = sorted({p.decode("utf-8", errors="replace") for p in listed if p})
-    if paths:
-        attr = subprocess.run(
-            ["git", "check-attr", "text", "--stdin"],
-            cwd=str(ROOT), input="\n".join(paths) + "\n",
-            text=True, capture_output=True, check=True,
-        )
-        for line in attr.stdout.splitlines():
-            if "text: set" in line or "text: auto" in line or "text eol=" in line:
-                errors.append(f"gitattributes: {line} (pinned paths must be -text/unset)")
+    if not paths:
+        return
+    attr = subprocess.run(
+        ["git", "check-attr", "text", "--stdin"],
+        cwd=str(ROOT), input="\n".join(paths) + "\n",
+        text=True, capture_output=True, check=True,
+    )
+    for line in attr.stdout.splitlines():
+        if "text: set" in line or "text: auto" in line or "text eol=" in line:
+            errors.append(f"gitattributes: {line} (pinned paths must be -text/unset)")
 
+
+def batch_blob_bytes(paths: list[Path]) -> dict[str, bytes]:
+    """Return clean-filtered committed blob bytes for paths using one temp index."""
+    rels = sorted({str(p.relative_to(ROOT)).replace("\\", "/") for p in paths if p.is_file()})
+    if not rels:
+        return {}
+    with tempfile.TemporaryDirectory(prefix="pq-hash-objects-") as tmp:
+        tmp_path = Path(tmp)
+        index = tmp_path / "index"
+        shutil.copyfile(git_path("index"), index)
+        objects = tmp_path / "objects"
+        objects.mkdir()
+        env = os.environ.copy()
+        env["GIT_INDEX_FILE"] = str(index)
+        env["GIT_OBJECT_DIRECTORY"] = str(objects)
+        env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = str(git_path("objects"))
+        pathspec_file = tmp_path / "pathspec"
+        pathspec_file.write_bytes(b"\0".join(rel.encode("utf-8") for rel in rels) + b"\0")
+        subprocess.run(
+            ["git", "add", "--renormalize", "--pathspec-from-file", str(pathspec_file),
+             "--pathspec-file-nul"],
+            cwd=str(ROOT), env=env, capture_output=True, check=True,
+        )
+        listing = subprocess.run(
+            ["git", "ls-files", "-s", "-z"],
+            cwd=str(ROOT), env=env, capture_output=True, check=True,
+        ).stdout
+        rel_set = set(rels)
+        oid_by_rel: dict[str, str] = {}
+        for entry in listing.split(b"\0"):
+            if not entry:
+                continue
+            meta, raw_path = entry.split(b"\t", 1)
+            rel = raw_path.decode("utf-8").replace("\\", "/")
+            if rel not in rel_set:
+                continue
+            oid_by_rel[rel] = meta.split()[1].decode()
+        unique_oids = sorted(set(oid_by_rel.values()))
+        if not unique_oids:
+            return {}
+        batch = subprocess.run(
+            ["git", "cat-file", "--batch"],
+            cwd=str(ROOT), env=env, input=("\n".join(unique_oids) + "\n").encode(),
+            capture_output=True, check=True,
+        ).stdout
+        contents: dict[str, bytes] = {}
+        pos = 0
+        while pos < len(batch):
+            nl = batch.index(b"\n", pos)
+            header = batch[pos:nl].decode().split()
+            oid, kind, size = header[0], header[1], int(header[2])
+            pos = nl + 1
+            data = batch[pos:pos + size]
+            pos += size + 1
+            if kind == "blob":
+                contents[oid] = data
+        return {
+            rel: contents[oid]
+            for rel, oid in oid_by_rel.items()
+            if oid in contents
+        }
+
+
+def main() -> int:
+    check_attributes()
+
+    checks: list[tuple[str, Path, str]] = []
     # NIST catalog files: hashes recorded in SOURCE.json.
     nist_dir = ROOT / "data" / "nist" / "0.1.0"
     source = json.loads((nist_dir / "SOURCE.json").read_text(encoding="utf-8"))
     for entry in source["files"]:
-        check_blob("NIST catalog", nist_dir / entry["name"], entry["sha256"], tmp_objects)
+        checks.append(("NIST catalog", nist_dir / entry["name"], entry["sha256"]))
+
+    # Signed dataset snapshot: signed_sha256 in snapshot.sig.json.
+    signed = ROOT / "index" / "results" / "signed"
+    sig = json.loads((signed / "snapshot.sig.json").read_text(encoding="utf-8"))
+    checks.append(("signed snapshot", signed / "snapshot.json", sig["signed_sha256"]))
+
+    # Result receipts: raw_sha256 points at the raw report under index/results/.
+    for receipt_path in sorted((signed / "results").glob("*.json")):
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        raw = receipt.get("raw_report")
+        expected = receipt.get("raw_sha256")
+        if raw and expected:
+            checks.append((f"receipt {receipt_path.name}", ROOT / "index" / "results" / raw, expected))
+
+    # Snapshot manifest entries for signed result receipts and raw reports.
+    manifest = json.loads((signed / "snapshot.json").read_text(encoding="utf-8"))
+    for entry in manifest.get("files", []):
+        path = str(entry.get("path", ""))
+        if path.startswith("signed/results/"):
+            checks.append((
+                "snapshot manifest",
+                signed / "results" / path.split("/", 2)[2],
+                entry["sha256"],
+            ))
+        elif path.startswith("raw/"):
+            checks.append(("snapshot manifest", ROOT / "index" / "results" / path, entry["sha256"]))
+
+    blobs = batch_blob_bytes([path for _, path, _ in checks])
+    for label, path, expected in checks:
+        if not path.is_file():
+            errors.append(f"{label}: missing {path.relative_to(ROOT)}")
+            continue
+        rel_key = str(path.relative_to(ROOT)).replace("\\", "/")
+        content = blobs.get(rel_key)
+        if content is None:
+            errors.append(f"{label}: could not read committed blob for {path.relative_to(ROOT)}")
+            continue
+        actual = hashlib.sha256(content).hexdigest()
+        if actual != expected:
+            errors.append(
+                f"{label}: {path.relative_to(ROOT)} blob sha256 {actual} != recorded {expected}"
+            )
+        if path.read_bytes() != content:
+            errors.append(
+                f"{label}: {path.relative_to(ROOT)} working tree differs from committed blob; line-ending conversion is active"
+            )
 
     # Lab test roots: hashes recorded in lab/testca/roots.json are over the
     # DER-encoded certificate, not the PEM wrapper.
@@ -107,33 +186,6 @@ def _main(tmp_objects: Path) -> int:
             errors.append(
                 f"lab root: {path.relative_to(ROOT)} DER sha256 {actual} != recorded {entry['sha256']}"
             )
-
-    # Signed dataset snapshot: signed_sha256 in snapshot.sig.json.
-    signed = ROOT / "index" / "results" / "signed"
-    sig = json.loads((signed / "snapshot.sig.json").read_text(encoding="utf-8"))
-    check_blob("signed snapshot", signed / "snapshot.json", sig["signed_sha256"], tmp_objects)
-
-    # Result receipts: raw_sha256 points at the raw report under index/results/.
-    for receipt_path in sorted((signed / "results").glob("*.json")):
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        raw = receipt.get("raw_report")
-        expected = receipt.get("raw_sha256")
-        if raw and expected:
-            check_blob(f"receipt {receipt_path.name}", ROOT / "index" / "results" / raw, expected, tmp_objects)
-
-    # Snapshot manifest entries for signed result receipts and raw reports.
-    manifest = json.loads((signed / "snapshot.json").read_text(encoding="utf-8"))
-    for entry in manifest.get("files", []):
-        path = str(entry.get("path", ""))
-        if path.startswith("signed/results/"):
-            check_blob(
-                "snapshot manifest",
-                signed / "results" / path.split("/", 2)[2],
-                entry["sha256"],
-                tmp_objects,
-            )
-        elif path.startswith("raw/"):
-            check_blob("snapshot manifest", ROOT / "index" / "results" / path, entry["sha256"], tmp_objects)
 
     if errors:
         print("hash-pinned file check FAILED:", file=sys.stderr)
