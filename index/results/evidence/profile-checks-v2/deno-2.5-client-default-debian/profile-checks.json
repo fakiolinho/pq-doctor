@@ -1,14 +1,14 @@
 {
   "profile_checks_version": "v2",
   "case_key": "deno/2.5/client/default/debian",
-  "measured_at": "2027-01-01T02:08:31Z",
+  "measured_at": "2027-01-01T07:08:01Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
-    "result": "fail",
+    "result": "pass",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run1.stderr.txt",
@@ -23,7 +23,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run1.stderr.txt",
@@ -63,15 +63,17 @@
       "openssl": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -106,28 +108,80 @@
                   "http/1.1"
                 ],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "0xc02c",
+                  "0xc02b",
+                  "0xcca9",
+                  "0xc030",
+                  "0xc02f",
+                  "0xcca8",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "X25519MLKEM768"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768"
+                ],
+                "alpn": [
+                  "h2",
+                  "http/1.1"
+                ],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -162,28 +216,80 @@
                   "http/1.1"
                 ],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "0xc02c",
+                  "0xc02b",
+                  "0xcca9",
+                  "0xc030",
+                  "0xc02f",
+                  "0xcca8",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "X25519MLKEM768"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768"
+                ],
+                "alpn": [
+                  "h2",
+                  "http/1.1"
+                ],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -218,13 +324,63 @@
                   "http/1.1"
                 ],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "0xc02c",
+                  "0xc02b",
+                  "0xcca9",
+                  "0xc030",
+                  "0xc02f",
+                  "0xcca8",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "X25519MLKEM768"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768"
+                ],
+                "alpn": [
+                  "h2",
+                  "http/1.1"
+                ],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
@@ -233,56 +389,63 @@
       "go": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
         }
       ]
     },
+    "evidence_commit": "11b713cb",
     "pq_only_offer": false
   },
   "retry_handshake": {
-    "result": "fail",
+    "result": "pass",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run1.stderr.txt",
@@ -297,7 +460,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "pass",
         "evidence": [
           "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run1.stderr.txt",
@@ -337,15 +500,17 @@
       "openssl": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -380,13 +545,63 @@
                   "http/1.1"
                 ],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "0xc02c",
+                  "0xc02b",
+                  "0xcca9",
+                  "0xc030",
+                  "0xc02f",
+                  "0xcca8",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "X25519MLKEM768"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768"
+                ],
+                "alpn": [
+                  "h2",
+                  "http/1.1"
+                ],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
@@ -400,21 +615,24 @@
             "key_share_groups": [
               "X25519"
             ],
-            "hello_retry_request": false,
-            "selected_group": ""
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "expected_group": "X25519MLKEM768"
           }
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -449,13 +667,63 @@
                   "http/1.1"
                 ],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "0xc02c",
+                  "0xc02b",
+                  "0xcca9",
+                  "0xc030",
+                  "0xc02f",
+                  "0xcca8",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "X25519MLKEM768"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768"
+                ],
+                "alpn": [
+                  "h2",
+                  "http/1.1"
+                ],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
@@ -469,21 +737,24 @@
             "key_share_groups": [
               "X25519"
             ],
-            "hello_retry_request": false,
-            "selected_group": ""
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "expected_group": "X25519MLKEM768"
           }
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
+          "group": "X25519MLKEM768",
+          "response_ok": true,
           "handshake_capture": {
             "client_hellos": [
               {
@@ -518,13 +789,63 @@
                   "http/1.1"
                 ],
                 "direction": "received_by_server"
+              },
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_AES_128_GCM_SHA256",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "0xc02c",
+                  "0xc02b",
+                  "0xcca9",
+                  "0xc030",
+                  "0xc02f",
+                  "0xcca8",
+                  "0x00ff"
+                ],
+                "supported_groups": [
+                  "X25519",
+                  "SecP256r1",
+                  "SecP384r1",
+                  "X25519MLKEM768"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768"
+                ],
+                "alpn": [
+                  "h2",
+                  "http/1.1"
+                ],
+                "direction": "received_by_server"
               }
             ],
-            "server_hellos": [],
-            "hello_retry_request": false,
-            "selected_group": "",
-            "cipher_suite": "",
-            "supported_version": ""
+            "server_hellos": [
+              {
+                "hello_retry_request": true,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              },
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
@@ -538,57 +859,74 @@
             "key_share_groups": [
               "X25519"
             ],
-            "hello_retry_request": false,
-            "selected_group": ""
+            "hello_retry_request": true,
+            "selected_group": "X25519MLKEM768",
+            "expected_group": "X25519MLKEM768"
           }
         }
       ],
       "go": [
         {
           "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run1.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run1.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run1.server.log"
           },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "group": "X25519MLKEM768",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt group:x25519mlkem768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run2.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run2.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run2.server.log"
           },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "group": "X25519MLKEM768",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt group:x25519mlkem768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
         },
         {
           "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
+          "passed": true,
+          "outcome": "pass",
+          "reason": "",
+          "client_exit_code": 0,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run3.stdout.txt",
             "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run3.stderr.txt",
             "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run3.server.log"
           },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "group": "X25519MLKEM768",
+          "response_ok": true,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt group:x25519mlkem768",
           "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace"
         }
       ]
     },
     "retry_evidence": {
+      "chosen_group": "X25519MLKEM768",
+      "supported_groups": [
+        "X25519",
+        "SecP256r1",
+        "SecP384r1",
+        "X25519MLKEM768"
+      ],
+      "key_share_groups": [
+        "X25519"
+      ],
       "openssl": {
         "supported_groups": [
           "X25519",
@@ -599,467 +937,29 @@
         "key_share_groups": [
           "X25519"
         ],
-        "hello_retry_request": false,
-        "selected_group": ""
+        "hello_retry_request": true,
+        "selected_group": "X25519MLKEM768",
+        "expected_group": "X25519MLKEM768"
       },
       "go": {
         "final_groups": [
-          "",
-          "",
-          ""
+          "X25519MLKEM768",
+          "X25519MLKEM768",
+          "X25519MLKEM768"
         ],
         "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
       }
-    }
+    },
+    "evidence_commit": "11b713cb"
   },
   "mtls_handshake": {
-    "result": "fail",
-    "peers": [
-      {
-        "stack": "OpenSSL 3.5.10",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.server.log",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.server.log",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.server.log"
-        ]
-      },
-      {
-        "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
-        "evidence": [
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stdout.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stderr.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.server.log",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stdout.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stderr.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.server.log",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stdout.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stderr.txt",
-          "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.server.log"
-        ]
-      }
-    ],
-    "repeats": 3,
-    "controls_passed": true,
-    "evidence": [
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.server.log",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.server.log",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.server.log",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stdout.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stderr.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.server.log",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stdout.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stderr.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.server.log",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stdout.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stderr.txt",
-      "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.server.log"
-    ],
-    "runs": {
-      "openssl": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02c",
-                  "0xc02b",
-                  "0xcca9",
-                  "0xc030",
-                  "0xc02f",
-                  "0xcca8",
-                  "0x00ff"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1",
-                  "X25519MLKEM768"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              },
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02c",
-                  "0xc02b",
-                  "0xcca9",
-                  "0xc030",
-                  "0xc02f",
-                  "0xcca8",
-                  "0x00ff"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1",
-                  "X25519MLKEM768"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": true,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              },
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": true,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-          "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02c",
-                  "0xc02b",
-                  "0xcca9",
-                  "0xc030",
-                  "0xc02f",
-                  "0xcca8",
-                  "0x00ff"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1",
-                  "X25519MLKEM768"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              },
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02c",
-                  "0xc02b",
-                  "0xcca9",
-                  "0xc030",
-                  "0xc02f",
-                  "0xcca8",
-                  "0x00ff"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1",
-                  "X25519MLKEM768"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": true,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              },
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": true,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-          "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.server.log"
-          },
-          "group": "X25519MLKEM768",
-          "response_ok": false,
-          "handshake_capture": {
-            "client_hellos": [
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02c",
-                  "0xc02b",
-                  "0xcca9",
-                  "0xc030",
-                  "0xc02f",
-                  "0xcca8",
-                  "0x00ff"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1",
-                  "X25519MLKEM768"
-                ],
-                "key_share_groups": [
-                  "X25519"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              },
-              {
-                "legacy_version": "TLS 1.2",
-                "supported_versions": [
-                  "TLS 1.3",
-                  "TLS 1.2"
-                ],
-                "cipher_suites": [
-                  "TLS_AES_256_GCM_SHA384",
-                  "TLS_AES_128_GCM_SHA256",
-                  "TLS_CHACHA20_POLY1305_SHA256",
-                  "0xc02c",
-                  "0xc02b",
-                  "0xcca9",
-                  "0xc030",
-                  "0xc02f",
-                  "0xcca8",
-                  "0x00ff"
-                ],
-                "supported_groups": [
-                  "X25519",
-                  "SecP256r1",
-                  "SecP384r1",
-                  "X25519MLKEM768"
-                ],
-                "key_share_groups": [
-                  "X25519MLKEM768"
-                ],
-                "alpn": [
-                  "h2",
-                  "http/1.1"
-                ],
-                "direction": "received_by_server"
-              }
-            ],
-            "server_hellos": [
-              {
-                "hello_retry_request": true,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              },
-              {
-                "hello_retry_request": false,
-                "selected_group": "X25519MLKEM768",
-                "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                "supported_version": "TLS 1.3",
-                "alpn": [],
-                "direction": "sent_by_server"
-              }
-            ],
-            "hello_retry_request": true,
-            "selected_group": "X25519MLKEM768",
-            "cipher_suite": "TLS_AES_256_GCM_SHA384",
-            "supported_version": "TLS 1.3"
-          },
-          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-          "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        }
-      ],
-      "go": [
-        {
-          "attempt": 1,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-          "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        },
-        {
-          "attempt": 2,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-          "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        },
-        {
-          "attempt": 3,
-          "passed": false,
-          "client_exit_code": 1,
-          "probe_output": {
-            "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stdout.txt",
-            "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stderr.txt",
-            "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.server.log"
-          },
-          "group": "",
-          "response_ok": false,
-          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-          "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
-        }
-      ]
-    },
-    "certificate": {
-      "param_set": "ML-DSA-65 client certificate",
-      "leaf_path": "index/harness/tls/mtls/client.crt",
-      "ca_path": "index/harness/tls/mtls/ca.crt",
-      "leaf_sha256": "58d2d82a74690f0812841fe87fabd10ebab190b175db26a585ea165df42209d0",
-      "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
-      "leaf_pem_sha256": "0970ff2d6c50b34a47aa4007c2c55911509d529016e51e331f8dfe137c6f3dc5",
-      "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
-      "chain_pem_sha256": "595c6bcfe87c5e6295caab4c7f1941511201457d30a92d971d6542532feb4138",
-      "server_certificate": {
-        "param_set": "RSA server certificate",
-        "leaf_path": "index/harness/tls/mtls/server.crt",
-        "ca_path": "index/harness/tls/mtls/ca.crt",
-        "leaf_sha256": "d9e0b853248f5572901111796bfeb2e29514f98772306e46f5bef1bc8b267a2f",
-        "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
-        "leaf_pem_sha256": "70d3739c1072c95ce47429c47aebc465a66c181cc20a4b4e3d29d0b1d64036cd",
-        "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
-        "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
-      }
-    }
+    "result": "not_tested",
+    "evidence": [],
+    "peers": [],
+    "repeats": 0,
+    "controls_passed": null,
+    "reason": "harness cannot present a client certificate for this client",
+    "evidence_commit": "11b713cb"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1343,7 +1243,8 @@
         "leaf_pem_sha256": "e57e21d25212f60821ce15c09070c6857f1fb56e51d42afa62bd77157d0cea71",
         "ca_pem_sha256": "63448f3a3c7b586677acb5168731875c5d219c4def111e278cb83ff43c93933a",
         "chain_pem_sha256": "c3e679253c51471d07417dcb7b8a1ffb9897f3d669ef1d18510cf9c33e544033"
-      }
+      },
+      "evidence_commit": "11b713cb"
     },
     "all_mldsa_65": {
       "result": "fail",
@@ -1626,7 +1527,8 @@
         "leaf_pem_sha256": "ec5265829d2fc7e27a773ba0f52bc6c047caf53dd1d2e77f274261994d84ef76",
         "ca_pem_sha256": "167a6937b42c209caddcf1011783f86cea1ef92cea44ce24f6f12df6ef2960d9",
         "chain_pem_sha256": "66c7103d29af412a00a06eb5216271ab96d03e0fa980e2caf7f079c971131769"
-      }
+      },
+      "evidence_commit": "11b713cb"
     },
     "all_mldsa_87": {
       "result": "fail",
@@ -1909,456 +1811,16 @@
         "leaf_pem_sha256": "76e61b8ac8aac839e94a8c5f16180d93fa50bebb5569b71542880ef505d4a46f",
         "ca_pem_sha256": "276abdc5e0a26ee21d815cdc3f86731a66a11d05fe9505d5743307f56f63f9fc",
         "chain_pem_sha256": "aa05b4a75c2cbbc8377c7851c8eb91de107477fed37d8a1b7816dda1cf8a74a0"
-      }
+      },
+      "evidence_commit": "11b713cb"
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
-      "peers": [
-        {
-          "stack": "OpenSSL 3.5.10",
-          "result": "fail",
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.server.log"
-          ]
-        },
-        {
-          "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
-          "evidence": [
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.server.log",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.server.log",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.server.log"
-          ]
-        }
-      ],
-      "repeats": 3,
-      "controls_passed": true,
-      "evidence": [
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stdout.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stderr.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.server.log",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stdout.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stderr.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.server.log",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stdout.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stderr.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.server.log",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stdout.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stderr.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.server.log",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stdout.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stderr.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.server.log",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stdout.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stderr.txt",
-        "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.server.log"
-      ],
-      "runs": {
-        "openssl": [
-          {
-            "attempt": 1,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.server.log"
-            },
-            "group": "X25519MLKEM768",
-            "response_ok": false,
-            "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02c",
-                    "0xc02b",
-                    "0xcca9",
-                    "0xc030",
-                    "0xc02f",
-                    "0xcca8",
-                    "0x00ff"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1",
-                    "X25519MLKEM768"
-                  ],
-                  "key_share_groups": [
-                    "X25519"
-                  ],
-                  "alpn": [
-                    "h2",
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                },
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02c",
-                    "0xc02b",
-                    "0xcca9",
-                    "0xc030",
-                    "0xc02f",
-                    "0xcca8",
-                    "0x00ff"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1",
-                    "X25519MLKEM768"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768"
-                  ],
-                  "alpn": [
-                    "h2",
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": true,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                },
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
-              "hello_retry_request": true,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_256_GCM_SHA384",
-              "supported_version": "TLS 1.3"
-            },
-            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-            "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          },
-          {
-            "attempt": 2,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.server.log"
-            },
-            "group": "X25519MLKEM768",
-            "response_ok": false,
-            "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02c",
-                    "0xc02b",
-                    "0xcca9",
-                    "0xc030",
-                    "0xc02f",
-                    "0xcca8",
-                    "0x00ff"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1",
-                    "X25519MLKEM768"
-                  ],
-                  "key_share_groups": [
-                    "X25519"
-                  ],
-                  "alpn": [
-                    "h2",
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                },
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02c",
-                    "0xc02b",
-                    "0xcca9",
-                    "0xc030",
-                    "0xc02f",
-                    "0xcca8",
-                    "0x00ff"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1",
-                    "X25519MLKEM768"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768"
-                  ],
-                  "alpn": [
-                    "h2",
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": true,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                },
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
-              "hello_retry_request": true,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_256_GCM_SHA384",
-              "supported_version": "TLS 1.3"
-            },
-            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-            "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          },
-          {
-            "attempt": 3,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.server.log"
-            },
-            "group": "X25519MLKEM768",
-            "response_ok": false,
-            "handshake_capture": {
-              "client_hellos": [
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02c",
-                    "0xc02b",
-                    "0xcca9",
-                    "0xc030",
-                    "0xc02f",
-                    "0xcca8",
-                    "0x00ff"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1",
-                    "X25519MLKEM768"
-                  ],
-                  "key_share_groups": [
-                    "X25519"
-                  ],
-                  "alpn": [
-                    "h2",
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                },
-                {
-                  "legacy_version": "TLS 1.2",
-                  "supported_versions": [
-                    "TLS 1.3",
-                    "TLS 1.2"
-                  ],
-                  "cipher_suites": [
-                    "TLS_AES_256_GCM_SHA384",
-                    "TLS_AES_128_GCM_SHA256",
-                    "TLS_CHACHA20_POLY1305_SHA256",
-                    "0xc02c",
-                    "0xc02b",
-                    "0xcca9",
-                    "0xc030",
-                    "0xc02f",
-                    "0xcca8",
-                    "0x00ff"
-                  ],
-                  "supported_groups": [
-                    "X25519",
-                    "SecP256r1",
-                    "SecP384r1",
-                    "X25519MLKEM768"
-                  ],
-                  "key_share_groups": [
-                    "X25519MLKEM768"
-                  ],
-                  "alpn": [
-                    "h2",
-                    "http/1.1"
-                  ],
-                  "direction": "received_by_server"
-                }
-              ],
-              "server_hellos": [
-                {
-                  "hello_retry_request": true,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                },
-                {
-                  "hello_retry_request": false,
-                  "selected_group": "X25519MLKEM768",
-                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
-                  "supported_version": "TLS 1.3",
-                  "alpn": [],
-                  "direction": "sent_by_server"
-                }
-              ],
-              "hello_retry_request": true,
-              "selected_group": "X25519MLKEM768",
-              "cipher_suite": "TLS_AES_256_GCM_SHA384",
-              "supported_version": "TLS 1.3"
-            },
-            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
-            "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          }
-        ],
-        "go": [
-          {
-            "attempt": 1,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.server.log"
-            },
-            "group": "",
-            "response_ok": false,
-            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-            "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          },
-          {
-            "attempt": 2,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.server.log"
-            },
-            "group": "",
-            "response_ok": false,
-            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-            "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          },
-          {
-            "attempt": 3,
-            "passed": false,
-            "client_exit_code": 1,
-            "probe_output": {
-              "stdout": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stdout.txt",
-              "stderr": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stderr.txt",
-              "server_log": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.server.log"
-            },
-            "group": "",
-            "response_ok": false,
-            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
-            "client_command": "deno run --allow-net --cert /harness/tls/tls.crt /harness/clients/deno/request.js https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
-          }
-        ]
-      },
-      "certificate": {
-        "param_set": "ML-DSA-65 client certificate",
-        "leaf_path": "index/harness/tls/mtls/client.crt",
-        "ca_path": "index/harness/tls/mtls/ca.crt",
-        "leaf_sha256": "58d2d82a74690f0812841fe87fabd10ebab190b175db26a585ea165df42209d0",
-        "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
-        "leaf_pem_sha256": "0970ff2d6c50b34a47aa4007c2c55911509d529016e51e331f8dfe137c6f3dc5",
-        "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
-        "chain_pem_sha256": "595c6bcfe87c5e6295caab4c7f1941511201457d30a92d971d6542532feb4138",
-        "server_certificate": {
-          "param_set": "RSA server certificate",
-          "leaf_path": "index/harness/tls/mtls/server.crt",
-          "ca_path": "index/harness/tls/mtls/ca.crt",
-          "leaf_sha256": "d9e0b853248f5572901111796bfeb2e29514f98772306e46f5bef1bc8b267a2f",
-          "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
-          "leaf_pem_sha256": "70d3739c1072c95ce47429c47aebc465a66c181cc20a4b4e3d29d0b1d64036cd",
-          "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
-          "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
-        }
-      }
+      "result": "not_tested",
+      "peers": [],
+      "repeats": 0,
+      "controls_passed": null,
+      "evidence": [],
+      "reason": "harness cannot present a client certificate for this client"
     }
   },
   "controls": {
@@ -2411,12 +1873,10 @@
       "attempt": 1,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
-        "A5:openssl": false,
-        "A5:go": false,
+        "K2:openssl": true,
+        "K2:go": true,
+        "K3:openssl": true,
+        "K3:go": true,
         "A6-all_mldsa_44:openssl": false,
         "A6-all_mldsa_44:go": false,
         "A6-all_mldsa_65:openssl": false,
@@ -2429,12 +1889,10 @@
       "attempt": 2,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
-        "A5:openssl": false,
-        "A5:go": false,
+        "K2:openssl": true,
+        "K2:go": true,
+        "K3:openssl": true,
+        "K3:go": true,
         "A6-all_mldsa_44:openssl": false,
         "A6-all_mldsa_44:go": false,
         "A6-all_mldsa_65:openssl": false,
@@ -2447,12 +1905,10 @@
       "attempt": 3,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
-        "K3:openssl": false,
-        "K3:go": false,
-        "A5:openssl": false,
-        "A5:go": false,
+        "K2:openssl": true,
+        "K2:go": true,
+        "K3:openssl": true,
+        "K3:go": true,
         "A6-all_mldsa_44:openssl": false,
         "A6-all_mldsa_44:go": false,
         "A6-all_mldsa_65:openssl": false,
@@ -2463,6 +1919,10 @@
     }
   ],
   "repetitions_stable": true,
+  "profile_controls": {
+    "evidence": "index/results/evidence/profile-1.1/controls/q2.json",
+    "failed_checks": []
+  },
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.server.log",
@@ -2826,188 +2286,203 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run1.server.log",
-      "sha256": "b86e8b9516786a96b955232d79034d2c602d26cee3b7d50f2a05c4e234b6307c",
-      "bytes": 152
+      "sha256": "d78bf1c09a52252f954b6375d1bad239c7213ef9dab08a3568ed6336cc9460a9",
+      "bytes": 74
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run1.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run2.server.log",
-      "sha256": "ca9806549989b512d4d6477d1e886c4f4d1937b3e118bf7e6997d053d9428fac",
-      "bytes": 152
+      "sha256": "d78bf1c09a52252f954b6375d1bad239c7213ef9dab08a3568ed6336cc9460a9",
+      "bytes": 74
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run2.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run3.server.log",
-      "sha256": "d44c633d10b1f4f753a5859d6d39f0cb62fdacfbec3f75200a45b66f360d4cee",
-      "bytes": 152
+      "sha256": "d78bf1c09a52252f954b6375d1bad239c7213ef9dab08a3568ed6336cc9460a9",
+      "bytes": 74
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run3.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/go-run3.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run1.server.log",
-      "sha256": "366e15050407cc0e17f113faf4d6764bd342f941e78568b014ddc36c80b0b797",
-      "bytes": 1208
+      "sha256": "68960d628abcda8131b9aad9099492b8f539bd74ae955284e09153a6cf83a40c",
+      "bytes": 16143
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run1.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run2.server.log",
-      "sha256": "5c6d3f29b5436f12327e58aa71e898a0cc9b23221f0f17e329c8b4760b114511",
-      "bytes": 1208
+      "sha256": "2717647aea6b8821ab34385f7304d129905635f2033195742afb8f7172be2bf5",
+      "bytes": 16146
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run2.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run3.server.log",
-      "sha256": "71b59982dfda1f362fd005e675bc72cf61d50cc18004bcda3d3e21c66b4be438",
-      "bytes": 1208
+      "sha256": "3e9b311b23e5a9512fcc260f7916941ee2cd0c975cbc3bc29a40618a1e700772",
+      "bytes": 16143
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run3.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K2/openssl-run3.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run1.server.log",
-      "sha256": "246582e024f73b52bdebf7577e9e5a0d1fd86c8cfce6c3ce7be65da635378860",
-      "bytes": 152
+      "sha256": "d78bf1c09a52252f954b6375d1bad239c7213ef9dab08a3568ed6336cc9460a9",
+      "bytes": 74
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run1.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run2.server.log",
-      "sha256": "63aa076a5884c169f81b7406d5293c67d02a59527375b96977b2f9fa4e92cad3",
-      "bytes": 152
+      "sha256": "d78bf1c09a52252f954b6375d1bad239c7213ef9dab08a3568ed6336cc9460a9",
+      "bytes": 74
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run2.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run3.server.log",
-      "sha256": "94bc2d1cdafcc6ab395446b99d24359288dada1da3a25165ae07b59d25ec7c50",
-      "bytes": 152
+      "sha256": "d78bf1c09a52252f954b6375d1bad239c7213ef9dab08a3568ed6336cc9460a9",
+      "bytes": 74
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run3.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/go-run3.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "cec4c33e02abab78215c9e6e3ad51b52b0a4c4002fea6708932a54baa362a829",
+      "bytes": 19
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run1.server.log",
-      "sha256": "c63219b5e10d383709c8f19645c2d760b03b2255f7bb0f58057c883c04ed8958",
-      "bytes": 1208
+      "sha256": "78adf7dca43e9a7e5eca35c270652c598f98641307b36bc273103220105506a0",
+      "bytes": 16143
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run1.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run1.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run2.server.log",
-      "sha256": "74c4022123465cb374113d1246c94bf3135f23f99b2c88e6a5bac8a839927983",
-      "bytes": 1208
+      "sha256": "2654726ec9ec2534e6ad0b189b6ca1ed963f6b014c0e32673173fb3c8f9446e9",
+      "bytes": 16143
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run2.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run2.stdout.txt",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run3.server.log",
-      "sha256": "662ce550c314927ca319987b84a22b483fc3c1b0273f03a3d7fbffc02e2e758a",
-      "bytes": 1208
+      "sha256": "3eb70b080e67c6d607c2df25d56ff94e58f9a3436a4cfe4d8f35fede74f96add",
+      "bytes": 16143
     },
     {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run3.stderr.txt",
-      "sha256": "8e3134935f6b8639a763a2557c5b995abc4a075b4971bc6a49fbf8baf9f1c320",
-      "bytes": 576
-    },
-    {
-      "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run3.stdout.txt",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
     },
     {
+      "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3/openssl-run3.stdout.txt",
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3-preflight/openssl-run1.server.log",
+      "sha256": "efd419fe312ee4b96e7c60cb3944ce31d045c58f49fbde522900d8241b9a356f",
+      "bytes": 16143
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3-preflight/openssl-run1.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/K3-preflight/openssl-run1.stdout.txt",
+      "sha256": "eb4a21c65220d1c8887847c020a70b10c0f1dbd5145ee2e4528d446d95f6e3af",
+      "bytes": 14
+    },
+    {
       "path": "index/results/evidence/profile-checks-v2/deno-2.5-client-default-debian/controls/controls.json",
-      "sha256": "a9ca99dcb31cca7ea80632fc63d3fa29381cba4e130770a62ba7207441cb6c10",
-      "bytes": 1355
+      "sha256": "e1f1a3ab677723b8a09c2b5c3bfd785d851c1137931c863ee5f04e018b1314f9",
+      "bytes": 1034
     }
   ]
 }

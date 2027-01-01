@@ -155,3 +155,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T06:49:00Z **RERUN** product `bun`: 3/3 rows rerun (5/126 rows in rerun).
 - 2027-01-01T06:53:44Z **RERUN** product `curl`: 12/12 rows rerun (17/126 rows in rerun).
 - 2027-01-01T07:03:52Z **RERUN** product `dart`: 2/3 rows rerun; failures: `dart/3.13/client/default/debian` (k2k3a5: timeout after 600s) (20/126 rows in rerun).
+- 2027-01-01T07:09:38Z **RERUN** product `deno`: 7/7 rows rerun (27/126 rows in rerun).
