@@ -130,3 +130,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:48:37Z **Q5** product `kafka`: no-cert run generated no certificate (10/22 products).
 - 2027-01-01T05:49:04Z **Q5** product `mariadb`: no-cert run generated no certificate (11/22 products).
 - 2027-01-01T05:49:55Z **Q5** product `mongodb`: no-cert run generated no certificate (12/22 products).
+- 2027-01-01T05:50:41Z **Q5** product `mysql`: no-cert run generated no certificate (13/22 products).

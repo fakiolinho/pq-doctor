@@ -1,0 +1,29 @@
+{
+  "format": "postquantumindex-no-cert-run/1",
+  "probe_raw_report": null,
+  "probe_key_exchange": "",
+  "probe_signature": "",
+  "probe_chain": null,
+  "product_id": "mysql",
+  "case_key": "mysql/26.10/server/default/oraclelinux",
+  "image": "docker.io/library/mysql:26.10",
+  "started_at": "2027-01-01T05:50:30Z",
+  "container_state": "running 0",
+  "error": "",
+  "logs_tail": " [MY-015696] [Server] Plugin mysqlx reported: 'TLS channel 'mysqlx' is not configured to require post-quantum key exchange algorithms; future TLS sessions may use a non-post-quantum key exchange algorithm because force_pqc is disabled'\n2027-01-01T05:50:36.203745Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Socket: /var/run/mysqld/mysqlx.sock\n2027-01-01T05:50:36.203790Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '26.10.0'  socket: '/var/run/mysqld/mysqld.sock'  port: 0  MySQL Community Server - GPL.\n2027-01-01T05:50:37.312848Z 11 [System] [MY-013172] [Server] Received SHUTDOWN from user root. Shutting down mysqld (Version: 26.10.0).\n2027-01-01T05:50:38.637914Z 0 [System] [MY-010910] [Server] /usr/sbin/mysqld: Shutdown complete (mysqld 26.10.0)  MySQL Community Server - GPL.\n2027-01-01T05:50:38.637940Z 0 [System] [MY-015016] [Server] MySQL Server - end.\n2027-01-01T05:50:39.344102Z 0 [System] [MY-015015] [Server] MySQL Server - start.\n2027-01-01T05:50:39.549574Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 26.10.0) starting as process 1\n2027-01-01T05:50:39.549576Z 0 [System] [MY-015150] [Server] Server version with update: '26.10.0.1'\n2027-01-01T05:50:39.549583Z 0 [System] [MY-015603] [Server] MySQL Server has access to 6 logical CPUs.\n2027-01-01T05:50:39.549603Z 0 [System] [MY-015603] [Server] MySQL Server has access to 10379436032 bytes of physical memory.\n2027-01-01T05:50:39.554024Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.\n2027-01-01T05:50:39.662425Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.\n2027-01-01T05:50:39.804116Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.\n2027-01-01T05:50:39.804139Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.\n2027-01-01T05:50:39.804144Z 0 [Warning] [MY-015696] [Server] TLS channel 'mysql_main' is not configured to require post-quantum key exchange algorithms; future TLS sessions may use a non-post-quantum key exchange algorithm because force_pqc is disabled\n2027-01-01T05:50:39.805854Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.\n2027-01-01T05:50:39.815160Z 0 [Warning] [MY-015696] [Server] Plugin mysqlx reported: 'TLS channel 'mysqlx' is not configured to require post-quantum key exchange algorithms; future TLS sessions may use a non-post-quantum key exchange algorithm because force_pqc is disabled'\n2027-01-01T05:50:39.815272Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock\n2027-01-01T05:50:39.815441Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '26.10.0'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.",
+  "changed_paths": [
+    "/run",
+    "/run/mysqld",
+    "/run/mysqld/mysqld.pid",
+    "/run/mysqld/mysqld.sock",
+    "/run/mysqld/mysqld.sock.lock",
+    "/run/mysqld/mysqlx.sock",
+    "/run/mysqld/mysqlx.sock.lock"
+  ],
+  "certificates": [],
+  "certificate_generated": false,
+  "certificate_origin": "harness",
+  "leaf_key": "",
+  "chain_keys": [],
+  "note": "no harness certificate was mounted; default product entrypoint run"
+}
