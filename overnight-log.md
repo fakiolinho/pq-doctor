@@ -67,3 +67,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:04:11Z **Q2** product `java`: 5/5 rows measured (55/126 rows in queue).
 - 2027-01-01T04:04:15Z **Q2** product `libressl`: 1/1 rows measured (56/126 rows in queue).
 - 2027-01-01T04:05:52Z **Q2** product `node`: 12/12 rows measured (68/126 rows in queue).
+- 2027-01-01T04:08:36Z **Q2** product `openssl`: 9/9 rows measured (77/126 rows in queue).
