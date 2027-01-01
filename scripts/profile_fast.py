@@ -758,6 +758,7 @@ def commit_batch(paths: list[str], message: str) -> None:
 
 
 def main() -> int:
+    process_start = time.time()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--force", action="store_true")
@@ -943,7 +944,9 @@ def main() -> int:
         "rows_ok": len(completed) - len(failed),
         "rows_failed": len(failed),
         "wall_seconds": round(wall, 2),
+        "total_process_seconds": round(time.time() - process_start, 2),
         "rows_per_minute": round(len(completed) / max(wall / 60.0, 0.001), 3),
+        "total_rows_per_minute": round(len(completed) / max((time.time() - process_start) / 60.0, 0.001), 3),
         "prep_timing": dict(prep.timing),
         "start_limits": prep.start_limits,
         "gates": gate_result,
