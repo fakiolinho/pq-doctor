@@ -16,7 +16,7 @@ if [ ! -f "$CRED" ]; then
 fi
 chmod 600 "$CRED"
 certbot certonly --non-interactive --agree-tos --dns-cloudflare \
-  --key-type ecdsa --elliptic-curve secp384r1 \
+  --force-renewal --key-type ecdsa --elliptic-curve secp384r1 \
   --dns-cloudflare-credentials "$CRED" \
   --dns-cloudflare-propagation-seconds 30 \
   --cert-name pq-lab-public \
