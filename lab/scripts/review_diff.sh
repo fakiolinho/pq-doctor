@@ -52,6 +52,10 @@ HOSTS=(
   "mixed mixed.lab.postquantumindex.org classical.pem X25519MLKEM768"
 )
 
+ensure_git_safe() {
+  git config --global --add safe.directory "$1" >/dev/null 2>&1 || true
+}
+
 run_timeout() {
   if command -v timeout >/dev/null 2>&1; then
     timeout 35 "$@"
@@ -83,6 +87,7 @@ build_side() { # <src-root> <out-bin-dir>
 }
 
 build_local() {
+  ensure_git_safe "$ROOT"
   echo "building branch..." >&2
   build_side "$ROOT" "$TMP/branch-bin"
   MAIN_REF="${REVIEW_MAIN_REF:-origin/main}"
@@ -92,6 +97,7 @@ build_local() {
   echo "building main ($MAIN_REF)..." >&2
   MAIN_SRC="$TMP/main-src"
   git -C "$ROOT" worktree add --detach "$MAIN_SRC" "$MAIN_REF" >&2
+  ensure_git_safe "$MAIN_SRC"
   build_side "$MAIN_SRC" "$TMP/main-bin"
   git -C "$ROOT" worktree remove --force "$MAIN_SRC" >/dev/null 2>&1 || true
   MAIN_SRC=""
