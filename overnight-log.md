@@ -5,3 +5,5 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T01:54:14Z **Q2** started: 20 products, 126 client-tls rows, workers=6.
 - 2027-01-01T01:54:15Z **Q2** product `aws-lc`: 0/1 rows measured; failures: `aws-lc/5.14/client/default/alpine` (pq-doctor/scripts/measure_profile_checks.py", line 892, in <module>     raise SystemExit(main())   File "/Users/marios/Development/pq-doctor/scripts/measure_pro) (1/126 rows in queue).
 - 2027-01-01T01:54:19Z **Q2** product `boringssl`: 0/1 rows measured; failures: `boringssl/f24cd3c/client/default/source` (r/scripts/measure_profile_checks.py", line 892, in <module>     raise SystemExit(main())   File "/Users/marios/Development/pq-doctor/scripts/measure_profile_che) (2/126 rows in queue).
+- 2027-01-01T01:56:17Z **Q2** started: 20 products, 126 client-tls rows, workers=6.
+- 2027-01-01T01:56:17Z **Q2** product `aws-lc`: 1/1 rows measured (1/126 rows in queue).
