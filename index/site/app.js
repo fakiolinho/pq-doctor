@@ -744,3 +744,207 @@
     window.setTimeout(handleCitationHash, 0);
   }
 })();
+
+/* ---------------------------------------------------------------------------
+   Motion and microinteractions (progressive enhancement)
+   All effects respect prefers-reduced-motion and never hide content without
+   JavaScript. The reveal observer only adds classes; static HTML remains
+   readable and printable.
+   --------------------------------------------------------------------------- */
+(function () {
+  "use strict";
+
+  var root = document.documentElement;
+  var reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var supportsObserver = "IntersectionObserver" in window;
+
+  function ready(fn) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
+    else fn();
+  }
+
+  function initScrollProgress() {
+    if (reducedMotion || !document.body) return;
+    var bar = document.createElement("div");
+    bar.className = "scroll-progress";
+    bar.setAttribute("aria-hidden", "true");
+    document.body.appendChild(bar);
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var doc = document.documentElement;
+      var max = Math.max(1, (doc.scrollHeight || 0) - window.innerHeight);
+      var value = Math.min(1, Math.max(0, (window.scrollY || doc.scrollTop || 0) / max));
+      bar.style.setProperty("--scroll-progress", value.toFixed(4));
+    }
+    function schedule() {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(update);
+    }
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    update();
+  }
+
+  function initRevealAnimations() {
+    if (reducedMotion || !supportsObserver) return;
+    var selectors = [
+      ".content h1",
+      ".content .lede",
+      ".content .meta-row",
+      ".content .answer-card",
+      ".content .card",
+      ".content .stat-card",
+      ".content .product-row",
+      ".content .report-card",
+      ".content .recent-col",
+      ".content .remediation-card",
+      ".content .callout",
+      ".content .usage-share",
+      ".content .search-box.search-hero-box",
+      ".content .button-row",
+      ".content .check-grid",
+      ".content .watch-card",
+      ".content .request-item",
+      ".content .glance-section",
+      ".content .table-wrap",
+      ".content .page-title-row",
+      ".content .cite-this",
+      ".content .timeline",
+      ".content .version-grid",
+      ".content .fact-grid",
+      ".content .cnsa-strip",
+      ".content .site-footer"
+    ];
+    var seen = [];
+    selectors.forEach(function (selector) {
+      Array.prototype.forEach.call(document.querySelectorAll(selector), function (node) {
+        if (node.closest(".cite-dialog, .sidebar, .topbar, details:not([open])")) return;
+        if (node.getAttribute("data-reveal-ready") === "1") return;
+        if (seen.indexOf(node) !== -1) return;
+        seen.push(node);
+        node.setAttribute("data-reveal-ready", "1");
+      });
+    });
+    if (!seen.length) return;
+    root.classList.add("motion-enabled");
+    seen.forEach(function (node, index) {
+      node.classList.add("reveal");
+      node.style.setProperty("--reveal-index", String(index % 8));
+      if (node.classList.contains("usage-share")) {
+        Array.prototype.forEach.call(node.querySelectorAll(".usage-seg"), function (seg, segIndex) {
+          seg.style.setProperty("--usage-index", String(segIndex));
+        });
+      }
+    });
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.06 });
+    seen.forEach(function (node) { observer.observe(node); });
+    // Reveal anything already on screen even if the observer callback is delayed.
+    window.setTimeout(function () {
+      seen.forEach(function (node) {
+        if (node.getBoundingClientRect().top < window.innerHeight * 0.95) node.classList.add("is-visible");
+      });
+    }, 80);
+  }
+
+  function initCountUps() {
+    if (reducedMotion || !supportsObserver) return;
+    var nodes = Array.prototype.slice.call(document.querySelectorAll(".stat-value")).filter(function (node) {
+      return /^\d+$/.test((node.textContent || "").trim());
+    });
+    if (!nodes.length) return;
+    nodes.forEach(function (node) {
+      var target = parseInt((node.textContent || "0").trim(), 10);
+      node.setAttribute("data-count-target", String(target));
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          var started = null;
+          var duration = 820;
+          function frame(ts) {
+            if (started === null) started = ts;
+            var progress = Math.min(1, (ts - started) / duration);
+            var eased = 1 - Math.pow(1 - progress, 3);
+            node.textContent = String(Math.round(target * eased));
+            if (progress < 1) window.requestAnimationFrame(frame);
+            else node.textContent = String(target);
+          }
+          window.requestAnimationFrame(frame);
+        });
+      }, { threshold: 0.35 });
+      observer.observe(node);
+    });
+  }
+
+  function initRipples() {
+    if (reducedMotion) return;
+    var selector = ".button, .copy-btn, .cite-h1-button, .icon-action, .theme-option, .cite-tab, .search-suggestion, .nav-item";
+    document.addEventListener("pointerdown", function (event) {
+      if (event.button !== undefined && event.button !== 0) return;
+      var target = event.target && event.target.closest ? event.target.closest(selector) : null;
+      if (!target) return;
+      var rect = target.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var size = Math.max(rect.width, rect.height) * 1.15;
+      var ink = document.createElement("span");
+      ink.className = "ripple-ink";
+      ink.setAttribute("aria-hidden", "true");
+      ink.style.width = size + "px";
+      ink.style.height = size + "px";
+      ink.style.left = (event.clientX - rect.left - size / 2) + "px";
+      ink.style.top = (event.clientY - rect.top - size / 2) + "px";
+      var computed = window.getComputedStyle ? window.getComputedStyle(target) : null;
+      if (computed && computed.position === "static") target.style.position = "relative";
+      if (computed && computed.overflow === "visible") target.style.overflow = "hidden";
+      target.appendChild(ink);
+      window.setTimeout(function () {
+        if (ink.parentNode) ink.parentNode.removeChild(ink);
+      }, 620);
+    }, { passive: true });
+  }
+
+  function initThemeCrossFade() {
+    if (reducedMotion) return;
+    function flash() {
+      root.classList.add("theme-switching");
+      window.clearTimeout(root._pqThemeTimer);
+      root._pqThemeTimer = window.setTimeout(function () {
+        root.classList.remove("theme-switching");
+      }, 320);
+    }
+    document.addEventListener("click", function (event) {
+      var target = event.target && event.target.closest ? event.target.closest(".theme-option[data-theme-choice]") : null;
+      if (target) flash();
+    }, true);
+  }
+
+  function initDetailsReveal() {
+    if (reducedMotion) return;
+    document.addEventListener("toggle", function (event) {
+      var details = event.target;
+      if (!details || details.tagName !== "DETAILS" || !details.open) return;
+      var body = details.querySelector(".evidence-body, .raw-json-body, .notice-plain > div, .endpoint-history-body");
+      if (body) body.style.animation = "none";
+      window.requestAnimationFrame(function () {
+        if (body) body.style.animation = "";
+      });
+    }, true);
+  }
+
+  ready(function () {
+    initScrollProgress();
+    initRevealAnimations();
+    initCountUps();
+    initRipples();
+    initThemeCrossFade();
+    initDetailsReveal();
+  });
+})();

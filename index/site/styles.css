@@ -841,3 +841,281 @@ html[data-theme="dark"] .cite-dialog-close:hover, html[data-theme="dark"] .cite-
 .level-pass { color: var(--ok, #15803d); border-color: currentColor; }
 .level-fail { color: var(--bad, #b91c1c); border-color: currentColor; }
 .level-incomplete { color: var(--fg-muted); }
+
+/* ---------------------------------------------------------------------------
+   Motion and microinteractions
+   Progressive enhancement: the base styles are static and readable; the
+   `.motion-enabled` class is added by app.js only when the visitor has not
+   requested reduced motion and IntersectionObserver is available.
+   --------------------------------------------------------------------------- */
+
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: pqViewOut 150ms ease both; }
+::view-transition-new(root) { animation: pqViewIn 260ms var(--motion-ease) both; }
+@keyframes pqViewOut { to { opacity: 0; transform: translateY(-4px) scale(0.995); } }
+@keyframes pqViewIn { from { opacity: 0; transform: translateY(8px) scale(0.995); } }
+
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 70;
+  height: 2px;
+  pointer-events: none;
+  background: var(--brand-gradient);
+  transform: scaleX(var(--scroll-progress, 0));
+  transform-origin: 0 50%;
+  opacity: 0.9;
+  will-change: transform;
+}
+
+.reveal { opacity: 1; transform: none; }
+.motion-enabled .reveal {
+  opacity: 0;
+  transform: translateY(14px) scale(0.995);
+  transition:
+    opacity 560ms var(--motion-ease),
+    transform 560ms var(--motion-ease);
+  transition-delay: calc(var(--reveal-index, 0) * 38ms);
+}
+.motion-enabled .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* Buttons, links and small controls */
+.button,
+.button.secondary,
+.copy-btn,
+.icon-action,
+.cite-h1-button,
+.cite-dialog-close,
+.theme-option,
+.cite-tab,
+.nav-item,
+.recent-link,
+.request-item,
+.table-action,
+.search-suggestion,
+.meta-chip,
+.status,
+.lts-badge,
+.glance-symbol,
+.eol-badge,
+.check-chip,
+.level-chip {
+  transition:
+    transform 180ms var(--motion-ease),
+    box-shadow 220ms var(--motion-ease),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    opacity 180ms ease;
+}
+
+.button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.button:hover { transform: translateY(-1px); box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 24%, transparent); }
+.button:active { transform: translateY(0) scale(0.985); box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 18%, transparent); }
+.button.secondary:hover { box-shadow: 0 6px 16px rgba(3, 7, 18, 0.08); }
+.button:focus-visible, .copy-btn:focus-visible, .icon-action:focus-visible, .cite-h1-button:focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.copy-btn:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(3, 7, 18, 0.12); }
+.copy-btn:active { transform: translateY(0) scale(0.94); }
+.copy-btn.copied { animation: pqCopyPop 420ms var(--motion-ease-spring); }
+@keyframes pqCopyPop {
+  0% { transform: scale(0.9); }
+  55% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.theme-option:hover { transform: scale(1.08); }
+.theme-option:active { transform: scale(0.92); }
+.theme-option[aria-pressed="true"] { animation: pqThemeSelect 360ms var(--motion-ease-spring); }
+@keyframes pqThemeSelect {
+  0% { transform: scale(0.82) rotate(-12deg); }
+  60% { transform: scale(1.1) rotate(4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+.nav-item { position: relative; overflow: hidden; }
+.nav-item::before {
+  content: "";
+  position: absolute;
+  left: 0.18rem;
+  top: 50%;
+  width: 3px;
+  height: 1.05rem;
+  border-radius: 9999px;
+  background: var(--brand-gradient);
+  transform: translateY(-50%) scaleY(0.2);
+  opacity: 0;
+  transition: transform 220ms var(--motion-ease), opacity 180ms ease;
+}
+.nav-item:hover { transform: translateX(2px); }
+.nav-item:hover::before, .nav-item[aria-current="page"]::before { transform: translateY(-50%) scaleY(1); opacity: 1; }
+.nav-item[aria-current="page"] { box-shadow: inset 0 0 0 1px var(--border-soft); }
+
+.icon-action:hover { transform: translateY(-1px); }
+.icon-action:active { transform: scale(0.92); }
+
+.search-box.search-hero-box input {
+  transition:
+    box-shadow 240ms var(--motion-ease),
+    transform 240ms var(--motion-ease),
+    border-color 200ms ease;
+}
+.search-box.search-hero-box:focus-within input { transform: translateY(-1px); }
+.search-hero-icon {
+  transition: color 220ms ease, transform 260ms var(--motion-ease);
+}
+.search-box.search-hero-box:focus-within .search-hero-icon {
+  color: var(--accent-strong);
+  transform: translateY(-50%) scale(1.08) rotate(-5deg);
+}
+.search-hint { transition: transform 180ms var(--motion-ease), background-color 180ms ease, color 180ms ease; }
+.search-box.search-hero-box:focus-within .search-hint { transform: translateY(-50%) scale(1.04); color: var(--accent-strong); }
+.search-suggestions:not([hidden]) { animation: pqSuggestIn 180ms var(--motion-ease) both; transform-origin: 50% 0; }
+@keyframes pqSuggestIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.search-suggestion { animation: pqSuggestionIn 260ms var(--motion-ease) both; }
+.search-suggestion:nth-child(1) { animation-delay: 10ms; }
+.search-suggestion:nth-child(2) { animation-delay: 24ms; }
+.search-suggestion:nth-child(3) { animation-delay: 38ms; }
+.search-suggestion:nth-child(4) { animation-delay: 52ms; }
+.search-suggestion:nth-child(5) { animation-delay: 66ms; }
+.search-suggestion:nth-child(6) { animation-delay: 80ms; }
+.search-suggestion:nth-child(7) { animation-delay: 94ms; }
+.search-suggestion:nth-child(8) { animation-delay: 108ms; }
+.search-suggestion:nth-child(n+9) { animation-delay: 120ms; }
+@keyframes pqSuggestionIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.search-suggestion:hover, .search-suggestion.is-active { transform: translateX(3px); }
+
+/* Cards, product rows and status pills */
+.product-row {
+  transition: background-color 180ms ease, transform 220ms var(--motion-ease), box-shadow 220ms var(--motion-ease);
+}
+.product-row:hover {
+  transform: translateX(3px);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.product-row:hover .product-name { color: var(--accent-strong); }
+.product-row:hover .status::before { transform: scale(1.35); }
+.product-name { transition: color 180ms ease; }
+.status::before { transition: transform 200ms var(--motion-ease-spring), opacity 180ms ease; }
+
+.stat-card, .card, .report-card, .answer-card, .recent-col, .remediation-card, .watch-card, .request-item {
+  transition: transform 220ms var(--motion-ease), box-shadow 220ms var(--motion-ease), border-color 180ms ease, background-color 180ms ease;
+}
+.stat-card:hover, .report-card:hover, .recent-col:hover, .remediation-card:hover, .watch-card:hover, .request-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(3, 7, 18, 0.08);
+}
+html[data-theme="dark"] .stat-card:hover,
+html[data-theme="dark"] .report-card:hover,
+html[data-theme="dark"] .recent-col:hover,
+html[data-theme="dark"] .remediation-card:hover,
+html[data-theme="dark"] .watch-card:hover,
+html[data-theme="dark"] .request-item:hover {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.36);
+}
+.stat-card:hover .stat-value { color: var(--accent-strong); }
+.stat-value { display: inline-block; transition: color 180ms ease; transform-origin: left center; }
+
+.glance-link:hover .glance-symbol { transform: translateY(-1px) scale(1.06); }
+.glance-symbol { display: inline-grid; transition: transform 180ms var(--motion-ease-spring), box-shadow 180ms ease; }
+.glance-link:hover .glance-symbol { box-shadow: 0 3px 8px rgba(3, 7, 18, 0.12); }
+.table-wrap tbody tr { transition: background-color 160ms ease, box-shadow 180ms ease; }
+.table-wrap tbody tr:hover { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+
+/* Expand / collapse motion */
+details > summary { transition: color 180ms ease; }
+details[open] > summary {
+  color: var(--fg);
+}
+details[open] > :not(summary) {
+  animation: pqDetailsIn 260ms var(--motion-ease) both;
+}
+@keyframes pqDetailsIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Dialog and navigation transitions */
+.cite-dialog[open] { animation: pqDialogIn 260ms var(--motion-ease) both; }
+.cite-dialog[open]::backdrop { animation: pqBackdropIn 220ms ease both; }
+@keyframes pqDialogIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pqBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+.sidebar-backdrop { animation: pqBackdropIn 180ms ease both; }
+
+/* Usage bars grow in on first reveal */
+.motion-enabled .usage-share .usage-seg {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 760ms var(--motion-ease);
+  transition-delay: calc(var(--usage-index, 0) * 90ms);
+}
+.motion-enabled .usage-share.is-visible .usage-seg { transform: scaleX(1); }
+
+/* Theme switch colour cross-fade */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition:
+    background-color 240ms ease,
+    border-color 240ms ease,
+    color 220ms ease,
+    fill 220ms ease,
+    stroke 220ms ease !important;
+}
+
+/* Pointer ripple */
+.ripple-ink {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: currentColor;
+  opacity: 0.18;
+  transform: scale(0);
+  animation: pqRipple 560ms var(--motion-ease) forwards;
+  z-index: 0;
+}
+@keyframes pqRipple {
+  to { transform: scale(2.8); opacity: 0; }
+}
+.button > *, .copy-btn > *, .cite-h1-button > * { position: relative; z-index: 1; }
+
+/* Focus and reduced motion refinements */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .scroll-progress { display: none; }
+  .motion-enabled .reveal { opacity: 1 !important; transform: none !important; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  .scroll-progress { display: none !important; }
+  .motion-enabled .reveal { opacity: 1 !important; transform: none !important; }
+}
