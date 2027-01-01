@@ -74,3 +74,5 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:28:06Z **Q2** product `ruby`: 10/10 rows measured (122/126 rows in queue).
 - 2027-01-01T04:30:40Z **Q2** product `rust`: 2/2 rows measured (124/126 rows in queue).
 - 2027-01-01T04:33:15Z **Q2** product `wolfssl`: 2/2 rows measured (126/126 rows in queue).
+- 2027-01-01T04:33:38Z **Q3** started: 20 products, 126 client-tls rows, workers=6.
+- 2027-01-01T04:34:10Z **Q3** product `aws-lc`: 1/1 rows measured (1/126 rows in queue).
