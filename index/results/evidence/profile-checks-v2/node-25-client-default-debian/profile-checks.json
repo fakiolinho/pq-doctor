@@ -1,0 +1,3846 @@
+{
+  "profile_checks_version": "v2",
+  "case_key": "node/25/client/default/debian",
+  "measured_at": "2027-01-01T04:05:32Z",
+  "pq_only_offer": false,
+  "pq_only_handshake": {
+    "result": "fail",
+    "peers": [
+      {
+        "stack": "OpenSSL 3.5.10",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.server.log"
+        ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.server.log"
+        ]
+      }
+    ],
+    "repeats": 3,
+    "controls_passed": true,
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.server.log"
+    ],
+    "runs": {
+      "openssl": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        }
+      ]
+    },
+    "pq_only_offer": false
+  },
+  "retry_handshake": {
+    "result": "fail",
+    "peers": [
+      {
+        "stack": "OpenSSL 3.5.10",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.server.log"
+        ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.server.log"
+        ]
+      }
+    ],
+    "repeats": 3,
+    "controls_passed": true,
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.server.log"
+    ],
+    "runs": {
+      "openssl": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "retry_evidence": {
+            "supported_groups": [
+              "X25519MLKEM768",
+              "X25519",
+              "SecP256r1",
+              "X448",
+              "SecP384r1",
+              "SecP521r1",
+              "0x0100",
+              "0x0101"
+            ],
+            "key_share_groups": [
+              "X25519MLKEM768",
+              "X25519"
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768"
+          }
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "retry_evidence": {
+            "supported_groups": [
+              "X25519MLKEM768",
+              "X25519",
+              "SecP256r1",
+              "X448",
+              "SecP384r1",
+              "SecP521r1",
+              "0x0100",
+              "0x0101"
+            ],
+            "key_share_groups": [
+              "X25519MLKEM768",
+              "X25519"
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768"
+          }
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -groups X25519MLKEM768",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "retry_evidence": {
+            "supported_groups": [
+              "X25519MLKEM768",
+              "X25519",
+              "SecP256r1",
+              "X448",
+              "SecP384r1",
+              "SecP521r1",
+              "0x0100",
+              "0x0101"
+            ],
+            "key_share_groups": [
+              "X25519MLKEM768",
+              "X25519"
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768"
+          }
+        }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+        }
+      ]
+    },
+    "retry_evidence": {
+      "openssl": {
+        "supported_groups": [
+          "X25519MLKEM768",
+          "X25519",
+          "SecP256r1",
+          "X448",
+          "SecP384r1",
+          "SecP521r1",
+          "0x0100",
+          "0x0101"
+        ],
+        "key_share_groups": [
+          "X25519MLKEM768",
+          "X25519"
+        ],
+        "hello_retry_request": false,
+        "selected_group": "X25519MLKEM768"
+      },
+      "go": {
+        "final_groups": [
+          "",
+          "",
+          ""
+        ],
+        "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace"
+      }
+    }
+  },
+  "mtls_handshake": {
+    "result": "fail",
+    "peers": [
+      {
+        "stack": "OpenSSL 3.5.10",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.server.log"
+        ]
+      },
+      {
+        "stack": "Go 1.27.5 crypto/tls",
+        "result": "fail",
+        "evidence": [
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.server.log",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stdout.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stderr.txt",
+          "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.server.log"
+        ]
+      }
+    ],
+    "repeats": 3,
+    "controls_passed": true,
+    "evidence": [
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.server.log",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stdout.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stderr.txt",
+      "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.server.log"
+    ],
+    "runs": {
+      "openssl": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.server.log"
+          },
+          "group": "X25519MLKEM768",
+          "response_ok": false,
+          "handshake_capture": {
+            "client_hellos": [
+              {
+                "legacy_version": "TLS 1.2",
+                "supported_versions": [
+                  "TLS 1.3",
+                  "TLS 1.2"
+                ],
+                "cipher_suites": [
+                  "TLS_AES_256_GCM_SHA384",
+                  "TLS_CHACHA20_POLY1305_SHA256",
+                  "TLS_AES_128_GCM_SHA256",
+                  "0xc02f",
+                  "0xc02b",
+                  "0xc030",
+                  "0xc02c",
+                  "0x009e",
+                  "0xc027",
+                  "0x0067",
+                  "0xc028",
+                  "0x006b",
+                  "0x00a3",
+                  "0x009f",
+                  "0xcca9",
+                  "0xcca8",
+                  "0xccaa",
+                  "0xc0ad",
+                  "0xc09f",
+                  "0xc05d",
+                  "0xc061",
+                  "0xc057",
+                  "0xc053",
+                  "0x00a2",
+                  "0xc0ac",
+                  "0xc09e",
+                  "0xc05c",
+                  "0xc060",
+                  "0xc056",
+                  "0xc052",
+                  "0xc024",
+                  "0x006a",
+                  "0xc023",
+                  "0x0040",
+                  "0xc00a",
+                  "0xc014",
+                  "0x0039",
+                  "0x0038",
+                  "0xc009",
+                  "0xc013",
+                  "0x0033",
+                  "0x0032",
+                  "0x009d",
+                  "0xc09d",
+                  "0xc051",
+                  "0x009c",
+                  "0xc09c",
+                  "0xc050",
+                  "0x003d",
+                  "0x003c",
+                  "0x0035",
+                  "0x002f"
+                ],
+                "supported_groups": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "SecP256r1",
+                  "X448",
+                  "SecP384r1",
+                  "SecP521r1",
+                  "0x0100",
+                  "0x0101"
+                ],
+                "key_share_groups": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ],
+                "alpn": [],
+                "direction": "received_by_server"
+              }
+            ],
+            "server_hellos": [
+              {
+                "hello_retry_request": false,
+                "selected_group": "X25519MLKEM768",
+                "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                "supported_version": "TLS 1.3",
+                "alpn": [],
+                "direction": "sent_by_server"
+              }
+            ],
+            "hello_retry_request": false,
+            "selected_group": "X25519MLKEM768",
+            "cipher_suite": "TLS_AES_256_GCM_SHA384",
+            "supported_version": "TLS 1.3"
+          },
+          "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        }
+      ],
+      "go": [
+        {
+          "attempt": 1,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        },
+        {
+          "attempt": 2,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        },
+        {
+          "attempt": 3,
+          "passed": false,
+          "client_exit_code": 1,
+          "probe_output": {
+            "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stdout.txt",
+            "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stderr.txt",
+            "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.server.log"
+          },
+          "group": "",
+          "response_ok": false,
+          "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+          "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+          "client_certificate": false
+        }
+      ]
+    },
+    "certificate": {
+      "param_set": "ML-DSA-65 client certificate",
+      "leaf_path": "index/harness/tls/mtls/client.crt",
+      "ca_path": "index/harness/tls/mtls/ca.crt",
+      "leaf_sha256": "58d2d82a74690f0812841fe87fabd10ebab190b175db26a585ea165df42209d0",
+      "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
+      "leaf_pem_sha256": "0970ff2d6c50b34a47aa4007c2c55911509d529016e51e331f8dfe137c6f3dc5",
+      "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
+      "chain_pem_sha256": "595c6bcfe87c5e6295caab4c7f1941511201457d30a92d971d6542532feb4138",
+      "server_certificate": {
+        "param_set": "RSA server certificate",
+        "leaf_path": "index/harness/tls/mtls/server.crt",
+        "ca_path": "index/harness/tls/mtls/ca.crt",
+        "leaf_sha256": "d9e0b853248f5572901111796bfeb2e29514f98772306e46f5bef1bc8b267a2f",
+        "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
+        "leaf_pem_sha256": "70d3739c1072c95ce47429c47aebc465a66c181cc20a4b4e3d29d0b1d64036cd",
+        "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
+        "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
+      }
+    }
+  },
+  "signature_cases": {
+    "all_mldsa_44": {
+      "result": "fail",
+      "peers": [
+        {
+          "stack": "OpenSSL 3.5.10",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.server.log"
+          ]
+        },
+        {
+          "stack": "Go 1.27.5 crypto/tls",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.server.log"
+          ]
+        }
+      ],
+      "repeats": 3,
+      "controls_passed": true,
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.server.log"
+      ],
+      "runs": {
+        "openssl": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          }
+        ],
+        "go": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          }
+        ]
+      },
+      "certificate": {
+        "param_set": "ML-DSA-44",
+        "leaf_path": "index/harness/tls/mldsa44/leaf.crt",
+        "ca_path": "index/harness/tls/mldsa44/ca.crt",
+        "leaf_sha256": "d0433744595b0e4d3e80e4807f87f8cfa2433c4128621aed556c5a74f9ecc21f",
+        "ca_sha256": "aaeab858f4ab9b2102fdfd27341671c1f15993e078469c36f62923eadeefb57f",
+        "leaf_pem_sha256": "e57e21d25212f60821ce15c09070c6857f1fb56e51d42afa62bd77157d0cea71",
+        "ca_pem_sha256": "63448f3a3c7b586677acb5168731875c5d219c4def111e278cb83ff43c93933a",
+        "chain_pem_sha256": "c3e679253c51471d07417dcb7b8a1ffb9897f3d669ef1d18510cf9c33e544033"
+      }
+    },
+    "all_mldsa_65": {
+      "result": "fail",
+      "peers": [
+        {
+          "stack": "OpenSSL 3.5.10",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.server.log"
+          ]
+        },
+        {
+          "stack": "Go 1.27.5 crypto/tls",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.server.log"
+          ]
+        }
+      ],
+      "repeats": 3,
+      "controls_passed": true,
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.server.log"
+      ],
+      "runs": {
+        "openssl": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          }
+        ],
+        "go": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          }
+        ]
+      },
+      "certificate": {
+        "param_set": "ML-DSA-65",
+        "leaf_path": "index/harness/tls/mldsa/leaf.crt",
+        "ca_path": "index/harness/tls/mldsa/ca.crt",
+        "leaf_sha256": "d169b6c06c713aa9942422fa5bb1c16684a5c96661d7c2c017552030d9351ae8",
+        "ca_sha256": "9d203190f7844c889b31dccec8d69174ba218a3ed6cc6102b50af807e3052f3b",
+        "leaf_pem_sha256": "ec5265829d2fc7e27a773ba0f52bc6c047caf53dd1d2e77f274261994d84ef76",
+        "ca_pem_sha256": "167a6937b42c209caddcf1011783f86cea1ef92cea44ce24f6f12df6ef2960d9",
+        "chain_pem_sha256": "66c7103d29af412a00a06eb5216271ab96d03e0fa980e2caf7f079c971131769"
+      }
+    },
+    "all_mldsa_87": {
+      "result": "fail",
+      "peers": [
+        {
+          "stack": "OpenSSL 3.5.10",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.server.log"
+          ]
+        },
+        {
+          "stack": "Go 1.27.5 crypto/tls",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
+          ]
+        }
+      ],
+      "repeats": 3,
+      "controls_passed": true,
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
+      ],
+      "runs": {
+        "openssl": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          }
+        ],
+        "go": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace"
+          }
+        ]
+      },
+      "certificate": {
+        "param_set": "ML-DSA-87",
+        "leaf_path": "index/harness/tls/mldsa87/leaf.crt",
+        "ca_path": "index/harness/tls/mldsa87/ca.crt",
+        "leaf_sha256": "3fdcd607e8d1c299204319437f1fceebb9e4481951a607573123e041c47ddb7b",
+        "ca_sha256": "85234b16e8b02c8566841f85eb1ed3cae7d2e951ee438da4572513546df34744",
+        "leaf_pem_sha256": "76e61b8ac8aac839e94a8c5f16180d93fa50bebb5569b71542880ef505d4a46f",
+        "ca_pem_sha256": "276abdc5e0a26ee21d815cdc3f86731a66a11d05fe9505d5743307f56f63f9fc",
+        "chain_pem_sha256": "aa05b4a75c2cbbc8377c7851c8eb91de107477fed37d8a1b7816dda1cf8a74a0"
+      }
+    },
+    "mtls_peer_mldsa": {
+      "result": "fail",
+      "peers": [
+        {
+          "stack": "OpenSSL 3.5.10",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.server.log"
+          ]
+        },
+        {
+          "stack": "Go 1.27.5 crypto/tls",
+          "result": "fail",
+          "evidence": [
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.server.log",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stdout.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stderr.txt",
+            "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.server.log"
+          ]
+        }
+      ],
+      "repeats": 3,
+      "controls_passed": true,
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.server.log"
+      ],
+      "runs": {
+        "openssl": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.server.log"
+            },
+            "group": "X25519MLKEM768",
+            "response_ok": false,
+            "handshake_capture": {
+              "client_hellos": [
+                {
+                  "legacy_version": "TLS 1.2",
+                  "supported_versions": [
+                    "TLS 1.3",
+                    "TLS 1.2"
+                  ],
+                  "cipher_suites": [
+                    "TLS_AES_256_GCM_SHA384",
+                    "TLS_CHACHA20_POLY1305_SHA256",
+                    "TLS_AES_128_GCM_SHA256",
+                    "0xc02f",
+                    "0xc02b",
+                    "0xc030",
+                    "0xc02c",
+                    "0x009e",
+                    "0xc027",
+                    "0x0067",
+                    "0xc028",
+                    "0x006b",
+                    "0x00a3",
+                    "0x009f",
+                    "0xcca9",
+                    "0xcca8",
+                    "0xccaa",
+                    "0xc0ad",
+                    "0xc09f",
+                    "0xc05d",
+                    "0xc061",
+                    "0xc057",
+                    "0xc053",
+                    "0x00a2",
+                    "0xc0ac",
+                    "0xc09e",
+                    "0xc05c",
+                    "0xc060",
+                    "0xc056",
+                    "0xc052",
+                    "0xc024",
+                    "0x006a",
+                    "0xc023",
+                    "0x0040",
+                    "0xc00a",
+                    "0xc014",
+                    "0x0039",
+                    "0x0038",
+                    "0xc009",
+                    "0xc013",
+                    "0x0033",
+                    "0x0032",
+                    "0x009d",
+                    "0xc09d",
+                    "0xc051",
+                    "0x009c",
+                    "0xc09c",
+                    "0xc050",
+                    "0x003d",
+                    "0x003c",
+                    "0x0035",
+                    "0x002f"
+                  ],
+                  "supported_groups": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "SecP256r1",
+                    "X448",
+                    "SecP384r1",
+                    "SecP521r1",
+                    "0x0100",
+                    "0x0101"
+                  ],
+                  "key_share_groups": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ],
+                  "alpn": [],
+                  "direction": "received_by_server"
+                }
+              ],
+              "server_hellos": [
+                {
+                  "hello_retry_request": false,
+                  "selected_group": "X25519MLKEM768",
+                  "cipher_suite": "TLS_AES_256_GCM_SHA384",
+                  "supported_version": "TLS 1.3",
+                  "alpn": [],
+                  "direction": "sent_by_server"
+                }
+              ],
+              "hello_retry_request": false,
+              "selected_group": "X25519MLKEM768",
+              "cipher_suite": "TLS_AES_256_GCM_SHA384",
+              "supported_version": "TLS 1.3"
+            },
+            "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          }
+        ],
+        "go": [
+          {
+            "attempt": 1,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          },
+          {
+            "attempt": 2,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          },
+          {
+            "attempt": 3,
+            "passed": false,
+            "client_exit_code": 1,
+            "probe_output": {
+              "stdout": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stdout.txt",
+              "stderr": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stderr.txt",
+              "server_log": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.server.log"
+            },
+            "group": "",
+            "response_ok": false,
+            "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+            "client_command": "node /harness/clients/node/request.js https://subject:8443/cdn-cgi/trace",
+            "client_certificate": false
+          }
+        ]
+      },
+      "certificate": {
+        "param_set": "ML-DSA-65 client certificate",
+        "leaf_path": "index/harness/tls/mtls/client.crt",
+        "ca_path": "index/harness/tls/mtls/ca.crt",
+        "leaf_sha256": "58d2d82a74690f0812841fe87fabd10ebab190b175db26a585ea165df42209d0",
+        "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
+        "leaf_pem_sha256": "0970ff2d6c50b34a47aa4007c2c55911509d529016e51e331f8dfe137c6f3dc5",
+        "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
+        "chain_pem_sha256": "595c6bcfe87c5e6295caab4c7f1941511201457d30a92d971d6542532feb4138",
+        "server_certificate": {
+          "param_set": "RSA server certificate",
+          "leaf_path": "index/harness/tls/mtls/server.crt",
+          "ca_path": "index/harness/tls/mtls/ca.crt",
+          "leaf_sha256": "d9e0b853248f5572901111796bfeb2e29514f98772306e46f5bef1bc8b267a2f",
+          "ca_sha256": "2e5d81988daeb0ccbf68fcb8319e994b9a97e2023b916900ddd957b6a2d2e96c",
+          "leaf_pem_sha256": "70d3739c1072c95ce47429c47aebc465a66c181cc20a4b4e3d29d0b1d64036cd",
+          "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
+          "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
+        }
+      }
+    }
+  },
+  "controls": {
+    "positive_pq": {
+      "passed": true,
+      "evidence": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/controls/controls.json"
+    },
+    "negative_classical": {
+      "passed": true,
+      "evidence": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/controls/controls.json"
+    },
+    "mldsa": {
+      "passed": true,
+      "evidence": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/controls/controls.json"
+    },
+    "passed": true
+  },
+  "reference_peers": {
+    "primary": {
+      "stack": "OpenSSL 3.5.10",
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.server.log"
+      ]
+    },
+    "secondary": {
+      "stack": "Go 1.27.5 crypto/tls",
+      "evidence": [
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.server.log",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stdout.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stderr.txt",
+        "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.server.log"
+      ]
+    }
+  },
+  "repetitions": [
+    {
+      "attempt": 1,
+      "verdict": "fail",
+      "cases": {
+        "K2:openssl": false,
+        "K2:go": false,
+        "K3:openssl": false,
+        "K3:go": false,
+        "A5:openssl": false,
+        "A5:go": false,
+        "A6-all_mldsa_44:openssl": false,
+        "A6-all_mldsa_44:go": false,
+        "A6-all_mldsa_65:openssl": false,
+        "A6-all_mldsa_65:go": false,
+        "A6-all_mldsa_87:openssl": false,
+        "A6-all_mldsa_87:go": false
+      }
+    },
+    {
+      "attempt": 2,
+      "verdict": "fail",
+      "cases": {
+        "K2:openssl": false,
+        "K2:go": false,
+        "K3:openssl": false,
+        "K3:go": false,
+        "A5:openssl": false,
+        "A5:go": false,
+        "A6-all_mldsa_44:openssl": false,
+        "A6-all_mldsa_44:go": false,
+        "A6-all_mldsa_65:openssl": false,
+        "A6-all_mldsa_65:go": false,
+        "A6-all_mldsa_87:openssl": false,
+        "A6-all_mldsa_87:go": false
+      }
+    },
+    {
+      "attempt": 3,
+      "verdict": "fail",
+      "cases": {
+        "K2:openssl": false,
+        "K2:go": false,
+        "K3:openssl": false,
+        "K3:go": false,
+        "A5:openssl": false,
+        "A5:go": false,
+        "A6-all_mldsa_44:openssl": false,
+        "A6-all_mldsa_44:go": false,
+        "A6-all_mldsa_65:openssl": false,
+        "A6-all_mldsa_65:go": false,
+        "A6-all_mldsa_87:openssl": false,
+        "A6-all_mldsa_87:go": false
+      }
+    }
+  ],
+  "repetitions_stable": true,
+  "evidence_files": [
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.server.log",
+      "sha256": "117512bf0a2f4ff7f7baa11b17cc4abd49d9eff36671ce60de688d460d40ee78",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.server.log",
+      "sha256": "9007fcdd1da0dd3ff5234032b4ed56379449a048c295ac3f86de3b1866a15f71",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.server.log",
+      "sha256": "71a7a0b6f66ed63e2a6e402d82e659173784ba5cb059749359c97b74c534fba2",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.server.log",
+      "sha256": "3c4879a63333a07d4637799ab1ceb11f04c028f19ef22a8192a5c59afeef398e",
+      "bytes": 17320
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stderr.txt",
+      "sha256": "c077ac24bfda074ec21fe9b0897c86b7cb303f27eec6563794992a0929325139",
+      "bytes": 45
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.server.log",
+      "sha256": "f94c3eafa16a4ad968849cdae84ad5f28c520e0f05b9f764d3e634c74006d0b2",
+      "bytes": 17320
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stderr.txt",
+      "sha256": "c077ac24bfda074ec21fe9b0897c86b7cb303f27eec6563794992a0929325139",
+      "bytes": 45
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.server.log",
+      "sha256": "20ccb5b367f1761dce9266e8727319fa94d5fa70bc345f6ca98b2cddae75d4b1",
+      "bytes": 17320
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stderr.txt",
+      "sha256": "c077ac24bfda074ec21fe9b0897c86b7cb303f27eec6563794992a0929325139",
+      "bytes": 45
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A5/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.server.log",
+      "sha256": "ba5da16df648071c6ff42baafcd19def8459b50baaf20fc9fce186e3a33b6d74",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.server.log",
+      "sha256": "6551f9d415ce6a1b85819f033dbb30489fe2b4b07d4ebec016a8b2a5fd11f6e2",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.server.log",
+      "sha256": "ad79465d583f2eedcb6e2c3f0b43933d251b9a44a361aca3c6224e0b0e9caa32",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
+      "sha256": "bc2ae9c6a5b3b187d2fbceb6b10e6bedf6a21a9a43f1fe585c04c4372526c32b",
+      "bytes": 31622
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.server.log",
+      "sha256": "2c4657150a5c3c454dd095d70acc7b5e3645090e0e46b08ce95ab538b0dfd9ab",
+      "bytes": 31622
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.server.log",
+      "sha256": "8e037af4280d95e59962dd7aaf3a53432a37f8cb00db64a0bb181cd65b822496",
+      "bytes": 31622
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_44/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.server.log",
+      "sha256": "9d4cf2bba4abc85a55862ea3453549eb9a6a40813f4b31dd5ed7f17097a7d826",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.server.log",
+      "sha256": "149e7770ffac0d29cea59ceab4d3ea1de0616e233c23b59015286c82eb417f8e",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.server.log",
+      "sha256": "c606e77551682954d5398bd7f905319b390c038fd230950a98dbafd69c057f85",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.server.log",
+      "sha256": "4051b4fa0aab0c7fb9b5b1f52e17d4410fb6d3bfdf154f8479ed9f28d6fc5e09",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.server.log",
+      "sha256": "cf305e3a78f4e9b688fb01e94d80cced9f67171c5b8d736c62a6a0dfd95f551b",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.server.log",
+      "sha256": "d279d5599ddd74edacb79f1c3fb901418e3a53a3c895b78efe04dad0e49a2d1f",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_65/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.server.log",
+      "sha256": "0adc35dc5d5a20fc39bf88cd22e34e703c5ef1712412aaf277fe9d8a4c42e4c6",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.server.log",
+      "sha256": "90e9cbaea394c74e3203962dfb30ea470eadf45777eee7e70583634162496793",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.server.log",
+      "sha256": "f67ca4dffb6cfd08eb14948ae7796c83e4266854a38c844b9ccf5846e997e5eb",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.server.log",
+      "sha256": "e739efabc393f93e0e6e65c966eb45f185a32d0b4ac032e828a4001ba8523848",
+      "bytes": 50128
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.server.log",
+      "sha256": "04b0b81d768f87f3e3b4549ff099ab300203ef9e4993759a127461168038ff97",
+      "bytes": 50128
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.server.log",
+      "sha256": "1176afab4d374abb16cad0a89a2be475f1396aec5fd49514009cbbdee041d41c",
+      "bytes": 50128
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/A6-all_mldsa_87/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.server.log",
+      "sha256": "d2801b6cccd944f2f5aacd4db23d837bfe0430f200073977fd54260d8a73de62",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.server.log",
+      "sha256": "36514d8e7190b0ba6372d59e8cffb71446de9631a755ff127fa47230015a8fd8",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.server.log",
+      "sha256": "e17d7f0575575af3ff67d29476a821e6e2be373df0c03029bd1bf938e8e6314d",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.server.log",
+      "sha256": "41171d8beaebb460509cb5e3628071d7431d166e1dd4242f822c3c95b953b028",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.server.log",
+      "sha256": "42f697e5eb0a7bbcfe10763410db22feee91bba9d99bac64f58d32b6066ce89c",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.server.log",
+      "sha256": "dbd427a06ca42b5551ba7e8fc20d82ba5b71fc61880288889b2d8f08511c3921",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K2/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.server.log",
+      "sha256": "5c7e694d9ad515054b5d149252e93364686518a40c1105c8f08e54179594d579",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.server.log",
+      "sha256": "a9b26e98b5ef7c8c883cb52205f20d5d9e0552ba016ae946f2330e5da81a36ee",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.server.log",
+      "sha256": "0503bb2560e0ffb42263d6820fa7a26ba9e08f7501eea721a502eb918c26b533",
+      "bytes": 86
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/go-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.server.log",
+      "sha256": "af8505245cabe696c80eb94db721185866525726a508a02caecb96e82b985292",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run1.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.server.log",
+      "sha256": "fedd6dad72f56d98cc351b0d8245027f6029f4f1836515677a6a0cd5192308a7",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run2.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.server.log",
+      "sha256": "700b5521dd3af7b264574f4eca2d4820e34a37514bd9db4d429ad8f31156c162",
+      "bytes": 39533
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.stderr.txt",
+      "sha256": "cf9d06508fc2f4861a98df163a7ca633c0f8add5e3630598fa8f61ffb6cf661b",
+      "bytes": 118
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/K3/openssl-run3.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "index/results/evidence/profile-checks-v2/node-25-client-default-debian/controls/controls.json",
+      "sha256": "e1f1a3ab677723b8a09c2b5c3bfd785d851c1137931c863ee5f04e018b1314f9",
+      "bytes": 1034
+    }
+  ]
+}

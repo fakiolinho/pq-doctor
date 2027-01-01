@@ -66,3 +66,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:04:05Z **Q2** product `go`: 4/10 rows measured; failures: `go/1.23/client/default/debian` (timeout after 600s); `go/1.25/client/default/debian` (timeout after 600s); `go/1.24/client/default/debian` (timeout after 600s); `go/1.24/client/default/alpine` (timeout after 600s); `go/1.25/client/default/alpine` (timeout after 600s); `go/1.23/client/default/alpine` (timeout after 600s) (50/126 rows in queue).
 - 2027-01-01T04:04:11Z **Q2** product `java`: 5/5 rows measured (55/126 rows in queue).
 - 2027-01-01T04:04:15Z **Q2** product `libressl`: 1/1 rows measured (56/126 rows in queue).
+- 2027-01-01T04:05:52Z **Q2** product `node`: 12/12 rows measured (68/126 rows in queue).
