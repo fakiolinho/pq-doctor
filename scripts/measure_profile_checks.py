@@ -21,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -41,36 +42,112 @@ GO_STACK = "Go 1.27.5 crypto/tls"
 HRR_RANDOM = bytes.fromhex("cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c")
 REPEATS = 3
 
-# Step-0 timing instrumentation (no behaviour changes).
-_TIMING_LOCK = threading.Lock()
-_TIMING: dict[str, Any] = {"categories": {}, "by_check": {}, "events": []}
+# Timing instrumentation (thread-local so worker threads do not mix counters).
+_TIMING_LOCAL = threading.local()
+
+
+def _timing_state() -> dict[str, Any]:
+    state = getattr(_TIMING_LOCAL, "state", None)
+    if state is None:
+        state = {"categories": {}, "by_check": {}, "events": []}
+        _TIMING_LOCAL.state = state
+    return state
+
+
+def reset_timing() -> None:
+    _TIMING_LOCAL.state = {"categories": {}, "by_check": {}, "events": []}
 
 
 def add_timing(category: str, seconds: float, check_id: str = "") -> None:
     seconds = max(0.0, float(seconds))
-    with _TIMING_LOCK:
-        cats = _TIMING["categories"]
-        cats[category] = cats.get(category, 0.0) + seconds
-        if check_id:
-            item = _TIMING["by_check"].setdefault(check_id, {"categories": {}, "total": 0.0})
-            item["categories"][category] = item["categories"].get(category, 0.0) + seconds
-            item["total"] += seconds
-        _TIMING["events"].append({"category": category, "check_id": check_id, "seconds": round(seconds, 4)})
+    state = _timing_state()
+    cats = state["categories"]
+    cats[category] = cats.get(category, 0.0) + seconds
+    if check_id:
+        item = state["by_check"].setdefault(check_id, {"categories": {}, "total": 0.0})
+        item["categories"][category] = item["categories"].get(category, 0.0) + seconds
+        item["total"] += seconds
+    state["events"].append({"category": category, "check_id": check_id, "seconds": round(seconds, 4)})
 
 
 def timing_snapshot() -> dict[str, Any]:
-    with _TIMING_LOCK:
-        return {
-            "categories": {k: round(v, 4) for k, v in sorted(_TIMING["categories"].items())},
-            "by_check": {
-                cid: {
-                    "categories": {k: round(v, 4) for k, v in sorted(item["categories"].items())},
-                    "total": round(item["total"], 4),
-                }
-                for cid, item in sorted(_TIMING["by_check"].items())
-            },
-            "event_count": len(_TIMING["events"]),
-        }
+    state = _timing_state()
+    return {
+        "categories": {k: round(v, 4) for k, v in sorted(state["categories"].items())},
+        "by_check": {
+            cid: {
+                "categories": {k: round(v, 4) for k, v in sorted(item["categories"].items())},
+                "total": round(item["total"], 4),
+            }
+            for cid, item in sorted(state["by_check"].items())
+        },
+        "event_count": len(state["events"]),
+    }
+
+
+class _ClientMountState(threading.local):
+    mounts: list[tuple[Path, str]] | None = None
+
+    def get(self) -> list[tuple[Path, str]] | None:
+        return self.mounts
+
+    def set(self, mounts: list[tuple[Path, str]] | None) -> None:
+        self.mounts = mounts
+
+
+CLIENT_EXTRA_MOUNTS = _ClientMountState()
+
+
+class _ClientCommandState(threading.local):
+    commands: dict[str, str] = {}
+
+    def get(self, key: str) -> str:
+        return (getattr(self, "commands", {}) or {}).get(key, "")
+
+    def set(self, commands: dict[str, str]) -> None:
+        self.commands = dict(commands or {})
+
+
+CLIENT_COMMAND_OVERRIDES = _ClientCommandState()
+
+
+def client_command_for(product: dict[str, Any], case: dict[str, Any], key: str = "") -> str:
+    override = CLIENT_COMMAND_OVERRIDES.get(key)
+    return override or str(case.get("client_command") or "")
+
+
+class _PhaseState(threading.local):
+    limits: dict[str, float] | None = None
+    last: dict[str, Any] | None = None
+
+    def set_limits(self, limits: dict[str, float] | None) -> None:
+        self.limits = limits
+        self.last = None
+
+    def get_limits(self) -> dict[str, float] | None:
+        return getattr(self, "limits", None)
+
+    def set_last(self, value: dict[str, Any] | None) -> None:
+        self.last = value
+
+    def get_last(self) -> dict[str, Any]:
+        return getattr(self, "last", None) or {}
+
+
+CLIENT_PHASE = _PhaseState()
+
+
+class _PersistentState(threading.local):
+    enabled: bool = False
+
+    def set(self, enabled: bool) -> None:
+        self.enabled = bool(enabled)
+
+    def get(self) -> bool:
+        return bool(getattr(self, "enabled", False))
+
+
+CLIENT_PERSISTENT = _PersistentState()
 
 
 def dump_timing(path: Path, extra: dict[str, Any] | None = None) -> None:
@@ -157,24 +234,6 @@ TRUST_ERROR_PATTERNS = (
     "self_signed_cert_in_chain",
     "tls: failed to verify certificate",
     "x509: certificate signed by unknown authority",
-    "failedtoopensocket",
-    "failed to open socket",
-    "econnrefused",
-    "econnreset",
-    "connection refused",
-    "connection reset",
-    "enotfound",
-    "eai_again",
-    "getaddrinfo",
-    "nodename nor servname",
-    "name or service not known",
-    "no such host",
-    "dns lookup",
-    "dns error",
-    "socket error",
-    "timed out",
-    "timeout",
-    "connect timeout",
 )
 
 CERTIFICATE_REQUIRED_PATTERNS = (
@@ -319,6 +378,12 @@ def evidence_commit() -> str:
 
 def ensure_image(image: str) -> str:
     """Return a local Docker image ref, building dockerfile:<path> refs once."""
+    key = image
+    with _READY_IMAGES_LOCK:
+        if key in _READY_IMAGES:
+            return image if not image.startswith("dockerfile:") else (
+                "pq-profile-build-" + sha256_file(ROOT / image.split(":", 1)[1])[:12]
+            )
     started = time.time()
     try:
         if image.startswith("dockerfile:"):
@@ -328,12 +393,18 @@ def ensure_image(image: str) -> str:
             tag = "pq-profile-build-" + sha256_file(dockerfile)[:12]
             inspect = run(["docker", "image", "inspect", tag], check=False)
             if inspect.returncode == 0:
+                with _READY_IMAGES_LOCK:
+                    _READY_IMAGES.add(key)
                 return tag
             run(["docker", "build", "-f", str(dockerfile), "-t", tag, str(ROOT)], timeout=900)
+            with _READY_IMAGES_LOCK:
+                _READY_IMAGES.add(key)
             return tag
         inspect = run(["docker", "image", "inspect", image], check=False)
         if inspect.returncode != 0:
             run(["docker", "pull", image], timeout=600)
+        with _READY_IMAGES_LOCK:
+            _READY_IMAGES.add(key)
         return image
     finally:
         add_timing("build_pull", time.time() - started)
@@ -564,6 +635,38 @@ def parse_openssl_trace(log_text: str) -> dict[str, Any]:
 
 CACHE_DIR = Path(os.environ.get("PQ_PROFILE_CACHE_DIR", str(Path(tempfile.gettempdir()) / "pq-profile-cache")))
 _CONTROLS_CACHE: dict[str, Any] | None = None
+_CONTROLS_LOCK = threading.Lock()
+_READY_IMAGES: set[str] = set()
+_READY_IMAGES_LOCK = threading.Lock()
+_FILE_HASH_CACHE: dict[str, str] = {}
+_FILE_HASH_LOCK = threading.Lock()
+
+
+def set_controls_cache(controls: dict[str, Any]) -> None:
+    global _CONTROLS_CACHE
+    with _CONTROLS_LOCK:
+        _CONTROLS_CACHE = controls
+
+
+def file_sha256(path: Path) -> str:
+    key = str(path)
+    with _FILE_HASH_LOCK:
+        cached = _FILE_HASH_CACHE.get(key)
+    if cached is not None:
+        return cached
+    digest = sha256_file(path)
+    with _FILE_HASH_LOCK:
+        _FILE_HASH_CACHE[key] = digest
+    return digest
+
+
+def tree_sha256(paths: list[Path]) -> str:
+    h = hashlib.sha256()
+    for path in sorted(paths, key=lambda p: str(p)):
+        if path.is_file():
+            h.update(str(path.name).encode())
+            h.update(file_sha256(path).encode())
+    return h.hexdigest()
 
 
 def _cached_go_server() -> Path:
@@ -593,25 +696,48 @@ def _cached_go_server() -> Path:
 
 def _cached_controls(out_dir: Path) -> dict[str, Any]:
     global _CONTROLS_CACHE
-    if _CONTROLS_CACHE is None:
-        started = time.time()
-        _CONTROLS_CACHE = v2.run_controls(None)
-        add_timing("controls", time.time() - started)
+    with _CONTROLS_LOCK:
+        if _CONTROLS_CACHE is None:
+            started = time.time()
+            _CONTROLS_CACHE = v2.run_controls(None)
+            add_timing("controls", time.time() - started)
+        controls = _CONTROLS_CACHE
     controls_dir = out_dir / "controls"
     controls_dir.mkdir(parents=True, exist_ok=True)
     (controls_dir / "controls.json").write_text(
-        json.dumps(_CONTROLS_CACHE, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(controls, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    return _CONTROLS_CACHE
+    return controls
 
 
 class DockerLab:
-    def __init__(self, out_dir: Path) -> None:
+    def __init__(
+        self,
+        out_dir: Path,
+        *,
+        worker_id: str | int | None = None,
+        registry_path: Path | None = None,
+    ) -> None:
         self.out_dir = out_dir
         self.counter = 0
-        self.network = f"pq-v2-{os.getpid()}"
+        self.worker_id = str(worker_id) if worker_id is not None else None
+        self.registry_path = registry_path
+        self.current_cell = ""
+        if self.worker_id is not None:
+            self.network = f"pq-worker-{self.worker_id}"
+            run(["docker", "network", "rm", "-f", self.network], check=False)
+            # Remove any containers left by an interrupted run for this worker.
+            stale = run(["docker", "ps", "-aq", "--filter", f"name=pq-worker{self.worker_id}-"], check=False)
+            if stale.stdout.strip():
+                run(["docker", "rm", "-f", *stale.stdout.split()], check=False)
+        else:
+            self.network = f"pq-v2-{os.getpid()}"
         self.tmp = tempfile.TemporaryDirectory(prefix="pq-profile-v2-")
         self.tmp_path = Path(self.tmp.name)
+        self.log_dir = self.tmp_path / "server-logs"
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        self.servers: dict[str, dict[str, Any]] = {}
+        self.client_container: dict[str, Any] | None = None
         started = time.time()
         run(["docker", "network", "create", self.network], check=False)
         self.go_server = _cached_go_server()
@@ -619,10 +745,89 @@ class DockerLab:
 
     def next_name(self, prefix: str) -> str:
         self.counter += 1
+        if self.worker_id is not None:
+            return f"pq-worker{self.worker_id}-{prefix}-{self.counter}"
         return f"pq-v2-{os.getpid()}-{prefix}-{self.counter}"
+
+    def ensure_persistent_client(
+        self,
+        image: str,
+        tls_mount: Path,
+        extra_mounts: list[tuple[Path, str]] | None,
+    ) -> dict[str, Any]:
+        key = (image, str(tls_mount.resolve()), tuple((str(Path(p).resolve()), c) for p, c in (extra_mounts or [])))
+        current = self.client_container
+        if current is not None and current.get("key") == key:
+            inspect = run(["docker", "inspect", "-f", "{{.State.Running}}", current["name"]], check=False, timeout=20)
+            if inspect.returncode == 0 and inspect.stdout.strip() == "true":
+                return current
+            self.stop_persistent_client()
+        elif current is not None:
+            self.stop_persistent_client()
+        run_dir = self.tmp_path / "client-run"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        name = self.next_name("client")
+        started = time.time()
+        args = [
+            "docker", "run", "-d", "--rm", "--name", name,
+            "--network", self.network,
+            "-v", f"{tls_mount.resolve()}:/harness/tls:ro",
+            "-v", f"{(ROOT / 'index' / 'harness' / 'clients').resolve()}:/harness/clients:ro",
+            "-v", f"{run_dir.resolve()}:/harness/run",
+        ]
+        for host_path, container_path in (extra_mounts or []):
+            args += ["-v", f"{Path(host_path).resolve()}:{container_path}:ro"]
+        args += ["--entrypoint", "sh", image, "-c", "while true; do sleep 3600; done"]
+        run(args, timeout=120)
+        add_timing("client_container_start", time.time() - started)
+        # Wait until the container is running and has a writable /etc/hosts.
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            inspect = run(["docker", "inspect", "-f", "{{.State.Running}}", name], check=False, timeout=20)
+            if inspect.returncode == 0 and inspect.stdout.strip() == "true":
+                break
+            time.sleep(0.05)
+        current = {"key": key, "name": name, "run_dir": run_dir, "tls_mount": tls_mount}
+        self.client_container = current
+        return current
+
+    def stop_persistent_client(self) -> None:
+        current = self.client_container
+        if current is None:
+            return
+        started = time.time()
+        run(["docker", "rm", "-f", current["name"]], check=False, timeout=30)
+        shutil.rmtree(Path(current.get("run_dir") or ""), ignore_errors=True)
+        add_timing("client_container_stop", time.time() - started)
+        self.client_container = None
 
     def close(self) -> None:
         started = time.time()
+        self.stop_persistent_client()
+        for handle in list(self.servers.values()):
+            run(["docker", "rm", "-f", handle["name"]], check=False)
+        if self.registry_path is not None:
+            try:
+                self.registry_path.parent.mkdir(parents=True, exist_ok=True)
+                payload = {
+                    "worker": self.worker_id,
+                    "network": self.network,
+                    "servers": [
+                        {
+                            "config_hash": key,
+                            "name": h.get("name"),
+                            "peer": h.get("peer"),
+                            "command": h.get("command"),
+                            "config": h.get("config"),
+                            "served": h.get("served") or [],
+                            "started_at": h.get("started_at"),
+                        }
+                        for key, h in sorted(self.servers.items())
+                    ],
+                }
+                self.registry_path.write_text(json.dumps(payload, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+            except OSError:
+                pass
         run(["docker", "network", "rm", "-f", self.network], check=False)
         self.tmp.cleanup()
         add_timing("cleanup", time.time() - started)
@@ -649,13 +854,46 @@ def server_www(base: Path) -> Path:
 def wait_server_log(name: str, marker: str, timeout: float = 30.0) -> str:
     deadline = time.time() + timeout
     while time.time() < deadline:
-        proc = run(["docker", "logs", name], check=False, timeout=20)
-        text = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        text = docker_logs_text(name)
         if marker in text:
             return text
-        time.sleep(0.2)
+        time.sleep(0.1)
+    text = docker_logs_text(name)
+    raise RuntimeError(f"server {name} did not show {marker!r}: {text[-1000:]}")
+
+
+def wait_server_log_file(path: Path, marker: str, timeout: float = 30.0) -> str:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        if marker in text:
+            return text
+        time.sleep(0.05)
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        text = ""
+    raise RuntimeError(f"server log {path.name} did not show {marker!r}: {text[-1000:]}")
+
+
+def docker_logs_text(name: str) -> str:
     proc = run(["docker", "logs", name], check=False, timeout=20)
-    raise RuntimeError(f"server {name} did not show {marker!r}: {(proc.stdout + proc.stderr)[-1000:]}")
+    return (proc.stdout or "") + "\n" + (proc.stderr or "")
+
+
+def container_ip(name: str) -> str:
+    proc = run([
+        "docker", "inspect", "-f",
+        "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", name,
+    ], check=False, timeout=20)
+    return (proc.stdout or "").strip().split()[0] if (proc.stdout or "").strip() else ""
+
+
+def _server_config_hash(config: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(config, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:24]
 
 
 def start_openssl_server(
@@ -668,7 +906,21 @@ def start_openssl_server(
     mtls: bool = False,
     sigalgs: str = "",
     check_id: str = "",
-) -> str:
+) -> dict[str, Any]:
+    cert_hash = tree_sha256([p for p in cert_dir.rglob("*") if p.is_file()])
+    www_hash = tree_sha256([p for p in www.rglob("*") if p.is_file()])
+    config = {
+        "peer": "openssl",
+        "cert_dir_hash": cert_hash,
+        "www_hash": www_hash,
+        "groups": groups,
+        "mtls": mtls,
+        "sigalgs": sigalgs,
+    }
+    config_hash = _server_config_hash(config)
+    handle = lab.servers.get(config_hash)
+    if handle is not None:
+        return handle
     if mtls:
         args = [
             "s_server", "-accept", "8443", "-cert", "/tls/server.crt", "-key", "/tls/server.key",
@@ -684,20 +936,38 @@ def start_openssl_server(
             args += ["-groups", groups]
         if sigalgs:
             args += ["-sigalgs", sigalgs]
+    command_text = "openssl " + " ".join(args)
+    name = lab.next_name("srv-openssl")
+    log_path = lab.log_dir / f"{name}.log"
     command = ["docker", "run", "-d", "--rm", "--name", name,
-               "--network", lab.network, "--network-alias", "subject",
+               "--network", lab.network,
                "-v", f"{cert_dir.resolve()}:/tls:ro",
                "-v", f"{www.resolve()}:/www:ro",
+               "-v", f"{lab.log_dir.resolve()}:/logs",
                "--entrypoint", "sh", OPENSSL_IMAGE, "-c",
-               "cd /www && exec openssl " + " ".join(args)]
+               f"cd /www && exec openssl {' '.join(args)} > /logs/{log_path.name} 2>&1"]
     started = time.time()
     run(command)
     add_timing("server_start", time.time() - started, check_id)
     started = time.time()
-    wait_server_log(name, "ACCEPT")
+    wait_server_log_file(log_path, "ACCEPT")
     add_timing("wait", time.time() - started, check_id)
-    return "openssl " + " ".join(args)
-
+    ip = container_ip(name)
+    handle = {
+        "config_hash": config_hash,
+        "peer": "openssl",
+        "name": name,
+        "ip": ip,
+        "command": command_text,
+        "config": config,
+        "log_path": str(log_path),
+        "log_offset": log_path.stat().st_size if log_path.exists() else 0,
+        "served": [],
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "reused_count": 0,
+    }
+    lab.servers[config_hash] = handle
+    return handle
 
 def start_go_server(
     lab: DockerLab,
@@ -709,25 +979,57 @@ def start_go_server(
     mode: str,
     *,
     check_id: str = "",
-) -> str:
+) -> dict[str, Any]:
+    cert_hash = tree_sha256([p for p in cert_dir.rglob("*") if p.is_file()])
+    config = {
+        "peer": "go",
+        "cert_dir_hash": cert_hash,
+        "cert_name": cert_name,
+        "key_name": key_name,
+        "ca_name": ca_name,
+        "mode": mode,
+        "server_binary": sha256_file(Path(lab.go_server)),
+    }
+    config_hash = _server_config_hash(config)
+    handle = lab.servers.get(config_hash)
+    if handle is not None:
+        return handle
     args = [
         f"/tls/{cert_name}", f"/tls/{key_name}", f"/tls/{ca_name}", mode,
     ]
+    command_text = "/reference_server " + " ".join(args)
+    name = lab.next_name("srv-go")
+    log_path = lab.log_dir / f"{name}.log"
     started = time.time()
     run([
         "docker", "run", "-d", "--rm", "--name", name,
-        "--network", lab.network, "--network-alias", "subject",
+        "--network", lab.network,
         "-v", f"{lab.go_server}:/reference_server:ro",
         "-v", f"{cert_dir.resolve()}:/tls:ro",
-        "--entrypoint", "/reference_server", GO_RUNTIME,
-        *args,
+        "-v", f"{lab.log_dir.resolve()}:/logs",
+        "--entrypoint", "sh", GO_RUNTIME, "-c",
+        f"exec /reference_server {' '.join(args)} > /logs/{log_path.name} 2>&1",
     ])
     add_timing("server_start", time.time() - started, check_id)
     started = time.time()
-    wait_server_log(name, "listening")
+    wait_server_log_file(log_path, "listening")
     add_timing("wait", time.time() - started, check_id)
-    return "/reference_server " + " ".join(args)
-
+    ip = container_ip(name)
+    handle = {
+        "config_hash": config_hash,
+        "peer": "go",
+        "name": name,
+        "ip": ip,
+        "command": command_text,
+        "config": config,
+        "log_path": str(log_path),
+        "log_offset": log_path.stat().st_size if log_path.exists() else 0,
+        "served": [],
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "reused_count": 0,
+    }
+    lab.servers[config_hash] = handle
+    return handle
 
 def run_client(
     lab: DockerLab,
@@ -738,22 +1040,172 @@ def run_client(
     *,
     trust: bool = True,
     timeout: int = 90,
+    server_ip: str = "",
+    extra_mounts: list[tuple[Path, str]] | None = None,
+    server_log_path: Path | None = None,
+    server_log_offset: int = 0,
+    server_peer: str = "",
 ) -> tuple[int, str, str]:
     env_args: list[str] = []
     environment = client_trust_env(extra_env) if trust else dict(extra_env or {})
     for key, value in environment.items():
         env_args += ["-e", f"{key}={value}"]
-    try:
-        proc = run([
-            "docker", "run", "--rm", "--network", lab.network,
+    mount_args: list[str] = []
+    for host_path, container_path in (extra_mounts or []):
+        mount_args += ["-v", f"{Path(host_path).resolve()}:{container_path}:ro"]
+    host_args = ["--add-host", f"subject:{server_ip}"] if server_ip else []
+    limits = CLIENT_PHASE.get_limits()
+    if not limits:
+        CLIENT_PHASE.set_last({})
+        try:
+            proc = run([
+                "docker", "run", "--rm", "--network", lab.network, *host_args,
+                "-v", f"{tls_mount.resolve()}:/harness/tls:ro",
+                "-v", f"{(ROOT / 'index' / 'harness' / 'clients').resolve()}:/harness/clients:ro",
+                *mount_args, *env_args, "--entrypoint", "sh", image, "-c", client_command,
+            ], timeout=timeout, check=False)
+            return proc.returncode, proc.stdout, proc.stderr
+        except subprocess.TimeoutExpired:
+            return 124, "", f"reference handshake timed out after {timeout}s"
+
+    # Phase-aware execution: container start/compile marker, TCP connect and TLS limits.
+    persistent = CLIENT_PERSISTENT.get()
+    if persistent:
+        client_handle = lab.ensure_persistent_client(image, tls_mount, extra_mounts)
+        run_dir = Path(client_handle["run_dir"])
+        if server_ip:
+            hosts_cmd = (
+                "grep -v '[[:space:]]subject$' /etc/hosts > /tmp/pq-hosts 2>/dev/null || true; "
+                f"echo '{server_ip} subject' >> /tmp/pq-hosts; cat /tmp/pq-hosts > /etc/hosts"
+            )
+            run(["docker", "exec", str(client_handle["name"]), "sh", "-c", hosts_cmd], check=False, timeout=20)
+        attempt_dir = run_dir
+        marker_name = f"start-{uuid.uuid4().hex}"
+        start_marker = attempt_dir / marker_name
+        cmd_script = attempt_dir / "cmd.sh"
+        wrapper = attempt_dir / "run.sh"
+        cmd_script.write_text("#!/bin/sh\n" + client_command + "\n", encoding="utf-8")
+        wrapper.write_text("#!/bin/sh\n: > /harness/run/" + marker_name + "\nexec sh /harness/run/cmd.sh\n", encoding="utf-8")
+        stdout_path = attempt_dir / "stdout.txt"
+        stderr_path = attempt_dir / "stderr.txt"
+        docker_cmd = [
+            "docker", "exec", *env_args, str(client_handle["name"]),
+            "sh", "/harness/run/run.sh",
+        ]
+    else:
+        import shlex
+        attempt_dir = Path(tempfile.mkdtemp(prefix="pq-client-phase-", dir=str(lab.tmp_path)))
+        start_marker = attempt_dir / "start"
+        cmd_script = attempt_dir / "cmd.sh"
+        wrapper = attempt_dir / "run.sh"
+        cmd_script.write_text("#!/bin/sh\n" + client_command + "\n", encoding="utf-8")
+        wrapper.write_text("#!/bin/sh\n: > /harness/run/start\nexec sh /harness/run/cmd.sh\n", encoding="utf-8")
+        stdout_path = attempt_dir / "stdout.txt"
+        stderr_path = attempt_dir / "stderr.txt"
+        docker_cmd = [
+            "docker", "run", "--rm", "--network", lab.network, *host_args,
             "-v", f"{tls_mount.resolve()}:/harness/tls:ro",
             "-v", f"{(ROOT / 'index' / 'harness' / 'clients').resolve()}:/harness/clients:ro",
-            *env_args, "--entrypoint", "sh", image, "-c", client_command,
-        ], timeout=timeout, check=False)
-        return proc.returncode, proc.stdout, proc.stderr
-    except subprocess.TimeoutExpired:
-        return 124, "", f"reference handshake timed out after {timeout}s"
-
+            "-v", f"{attempt_dir.resolve()}:/harness/run",
+            *mount_args, *env_args, "--entrypoint", "sh", image, "/harness/run/run.sh",
+        ]
+    start_limit = float(limits.get("start", 30.0))
+    connect_limit = float(limits.get("connect", 5.0))
+    handshake_limit = float(limits.get("handshake", 15.0))
+    phase: dict[str, Any] = {"limits": dict(limits)}
+    failure_phase = ""
+    reason = ""
+    hello_marker = "tcp_accept" if server_peer == "go" else "ClientHello"
+    log_pos = int(server_log_offset)
+    hello_seen = False
+    launch = time.time()
+    with stdout_path.open("wb") as out_f, stderr_path.open("wb") as err_f:
+        proc = subprocess.Popen(
+            docker_cmd, cwd=str(ROOT), stdout=out_f, stderr=err_f,
+        )
+    try:
+        start_time: float | None = None
+        hello_time: float | None = None
+        while True:
+            rc_now = proc.poll()
+            now = time.time()
+            if start_time is None and start_marker.exists() and start_marker.stat().st_size >= 0:
+                start_time = now
+                phase["client_start_seconds"] = round(start_time - launch, 4)
+                add_timing("client_start", start_time - launch)
+            if start_time is None and now - launch > start_limit:
+                failure_phase = "client_start"
+                reason = f"client start and compile timed out after {start_limit:.1f}s"
+                proc.kill()
+                break
+            if start_time is not None and not hello_seen and server_log_path and server_log_path.is_file():
+                try:
+                    with server_log_path.open("rb") as fh:
+                        fh.seek(log_pos)
+                        chunk = fh.read()
+                    if chunk:
+                        log_pos += len(chunk)
+                        if hello_marker.encode() in chunk:
+                            hello_seen = True
+                            hello_time = now
+                            phase["tcp_connect_seconds"] = round(hello_time - start_time, 4)
+                            add_timing("tcp_connect", hello_time - start_time)
+                except OSError:
+                    pass
+            if start_time is not None and not hello_seen and hello_marker == "ClientHello" and now - start_time > connect_limit:
+                failure_phase = "tcp_connect"
+                reason = f"TCP connect timed out after {connect_limit:.1f}s"
+                proc.kill()
+                break
+            if start_time is not None and hello_seen and hello_time is not None and now - hello_time > handshake_limit:
+                failure_phase = "tls_handshake"
+                reason = f"TLS handshake timed out after {handshake_limit:.1f}s from ClientHello"
+                proc.kill()
+                break
+            if start_time is not None and not hello_seen and hello_marker == "tcp_accept" and now - start_time > connect_limit:
+                failure_phase = "tcp_connect"
+                reason = f"TCP connect timed out after {connect_limit:.1f}s"
+                proc.kill()
+                break
+            if rc_now is not None:
+                break
+            time.sleep(0.01)
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait(timeout=15)
+        end_time = time.time()
+        if start_time is not None and phase.get("client_start_seconds") is not None and hello_time is None:
+            # Fast/completed handshake might have finished between polls; read remaining log.
+            if server_log_path and server_log_path.is_file():
+                try:
+                    with server_log_path.open("rb") as fh:
+                        fh.seek(log_pos)
+                        if hello_marker.encode() in fh.read():
+                            hello_seen = True
+                            hello_time = start_time
+                            phase["tcp_connect_seconds"] = 0.0
+                except OSError:
+                    pass
+        if hello_time is not None:
+            phase["tls_handshake_seconds"] = round(end_time - hello_time, 4)
+            add_timing("tls_handshake", end_time - hello_time)
+        phase["total_seconds"] = round(end_time - launch, 4)
+        if failure_phase:
+            phase["failure_phase"] = failure_phase
+        CLIENT_PHASE.set_last(phase)
+        stdout = stdout_path.read_text(encoding="utf-8", errors="replace") if stdout_path.exists() else ""
+        stderr = stderr_path.read_text(encoding="utf-8", errors="replace") if stderr_path.exists() else ""
+        if failure_phase:
+            return 124, stdout, (reason + "\n" + stderr).strip()
+        return int(proc.returncode or 0), stdout, stderr
+    finally:
+        try:
+            proc.wait(timeout=2)
+        except Exception:
+            pass
+        CLIENT_PHASE.set_last(phase if not CLIENT_PHASE.get_last() else CLIENT_PHASE.get_last())
+        if not persistent:
+            shutil.rmtree(attempt_dir, ignore_errors=True)
 
 def parse_go_group(log: str) -> str:
     match = re.search(r"request kex=([^\s]+)", log)
@@ -833,50 +1285,70 @@ def run_handshake(
     slug = f"{check_id}-{peer}"
     check_dir = lab.out_dir / check_id
     check_dir.mkdir(parents=True, exist_ok=True)
-    tls_mount = client_mount_dir(lab.tmp_path / f"client-{slug}", ca, client_cert, client_key)
+    if CLIENT_PERSISTENT.get():
+        tls_mount = client_mount_dir(lab.tmp_path / "client-tls", ca, client_cert, client_key)
+    else:
+        tls_mount = client_mount_dir(lab.tmp_path / f"client-{slug}", ca, client_cert, client_key)
     www = server_www(lab.tmp_path / f"www-{slug}")
     is_mtls = (check_id == "A5" or check_id.startswith("A5-")) if mtls is None else mtls
     runs: list[dict[str, Any]] = []
     evidence: list[str] = []
     first_reason = ""
+    if peer == "openssl":
+        server_handle = start_openssl_server(
+            lab, slug, cert_dir, www,
+            groups=groups,
+            mtls=is_mtls,
+            sigalgs=sigalgs,
+            check_id=check_id,
+        )
+    else:
+        server_handle = start_go_server(
+            lab, slug, cert_dir, server_cert, server_key, server_ca, mode,
+            check_id=check_id,
+        )
+    server_command = str(server_handle.get("command") or "")
+    server_name = str(server_handle["name"])
+    server_ip = str(server_handle.get("ip") or "")
     for attempt in range(1, repeats + 1):
-        name = lab.next_name(slug)
-        server_command = ""
-        try:
-            if peer == "openssl":
-                server_command = start_openssl_server(
-                    lab, name, cert_dir, www,
-                    groups=groups,
-                    mtls=is_mtls,
-                    sigalgs=sigalgs,
-                    check_id=check_id,
-                )
-            else:
-                server_command = start_go_server(
-                    lab, name, cert_dir, server_cert, server_key, server_ca, mode,
-                    check_id=check_id,
-                )
-            extra_env: dict[str, str] = {}
-            if client_cert is not None and client_key is not None:
-                extra_env["PQ_CLIENT_CERT"] = "/harness/tls/client.crt"
-                extra_env["PQ_CLIENT_KEY"] = "/harness/tls/client.key"
-            hs_started = time.time()
-            rc, stdout, stderr = run_client(
-                lab, client_image, client_command, tls_mount, extra_env,
-                trust=trust, timeout=timeout,
-            )
-            add_timing("handshake", time.time() - hs_started, check_id)
-            wait_started = time.time()
-            time.sleep(0.1)
-            add_timing("wait", time.time() - wait_started, check_id)
-            logs_started = time.time()
-            logs = run(["docker", "logs", name], check=False, timeout=20)
-            add_timing("server_logs", time.time() - logs_started, check_id)
-            server_log = (logs.stdout or "") + "\n" + (logs.stderr or "")
-        finally:
-            stop_started = time.time()
-            run(["docker", "rm", "-f", name], check=False)
-            add_timing("server_stop", time.time() - stop_started, check_id)
+        log_start_offset = int(server_handle.get("log_offset") or 0)
+        extra_env: dict[str, str] = {}
+        if client_cert is not None and client_key is not None:
+            extra_env["PQ_CLIENT_CERT"] = "/harness/tls/client.crt"
+            extra_env["PQ_CLIENT_KEY"] = "/harness/tls/client.key"
+        hs_started = time.time()
+        rc, stdout, stderr = run_client(
+            lab, client_image, client_command, tls_mount, extra_env,
+            trust=trust, timeout=timeout, server_ip=server_ip,
+            extra_mounts=CLIENT_EXTRA_MOUNTS.get(),
+            server_log_path=Path(str(server_handle.get("log_path") or "")),
+            server_log_offset=log_start_offset,
+            server_peer=peer,
+        )
+        phase_info = CLIENT_PHASE.get_last()
+        add_timing("handshake", time.time() - hs_started, check_id)
+        wait_started = time.time()
+        time.sleep(0.05)
+        add_timing("wait", time.time() - wait_started, check_id)
+        logs_started = time.time()
+        log_file = Path(str(server_handle.get("log_path") or ""))
+        if log_file.is_file():
+            with log_file.open("rb") as fh:
+                fh.seek(log_start_offset)
+                data = fh.read()
+            server_log = data.decode("utf-8", errors="replace")
+            server_handle["log_offset"] = log_start_offset + len(data)
+        else:
+            full_log = docker_logs_text(server_name)
+            server_log = full_log[log_start_offset:]
+            server_handle["log_offset"] = len(full_log)
+        add_timing("server_logs", time.time() - logs_started, check_id)
+        server_handle["reused_count"] = int(server_handle.get("reused_count") or 0) + 1
+        server_handle.setdefault("served", []).append({
+            "cell": str(getattr(lab, "current_cell", "") or ""),
+            "check_id": check_id,
+            "attempt": attempt,
+        })
         client_out = check_dir / f"{peer}-run{attempt}.stdout.txt"
         client_err = check_dir / f"{peer}-run{attempt}.stderr.txt"
         server_log_path = check_dir / f"{peer}-run{attempt}.server.log"
@@ -1012,6 +1484,8 @@ def run_handshake(
                 detail["failure_classification"] = "no_capture"
         outcome = "pass" if ok else ("not_tested" if capability_reason else ("could_not_test" if could_reason else "fail"))
         reason = capability_reason or could_reason
+        if phase_info:
+            detail["phase_timing"] = phase_info
         if reason and not first_reason:
             first_reason = reason
         runs.append({
@@ -1094,8 +1568,8 @@ def profile_control_file() -> Path:
     return Path(os.environ.get("PQ_PROFILE_CONTROL_FILE", str(PROFILE_CONTROLS_DEFAULT)))
 
 
-def profile_control_failure(check_id: str) -> str:
-    path = profile_control_file()
+def profile_control_failure(check_id: str, path: Path | None = None) -> str:
+    path = path or profile_control_file()
     if not path.is_file():
         return ""
     try:
@@ -1113,10 +1587,11 @@ def profile_control_failure(check_id: str) -> str:
     )
 
 
-def control_failure_payload(reason: str, row: dict[str, Any]) -> dict[str, Any]:
+def control_failure_payload(reason: str, row: dict[str, Any], path: Path | None = None) -> dict[str, Any]:
+    control_path = path or profile_control_file()
     return {
         "result": "could_not_test",
-        "evidence": [rel(profile_control_file())] if profile_control_file().is_file() else [],
+        "evidence": [rel(control_path)] if control_path.is_file() else [],
         "peers": [{"stack": "profile control", "result": "could_not_test", "reason": reason}],
         "repeats": 0,
         "controls_passed": False,
@@ -1152,6 +1627,7 @@ def measure_row(
     *,
     checks: list[str] | None = None,
     repeats: int = REPEATS,
+    lab: DockerLab | None = None,
 ) -> dict[str, Any]:
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("measure_profile_checks currently supports client-tls client rows")
@@ -1166,10 +1642,19 @@ def measure_row(
         raise SystemExit(f"B7 controls failed: {controls}")
     existing_path = out_dir / "profile-checks.json"
     existing = json.loads(existing_path.read_text(encoding="utf-8")) if existing_path.is_file() else {}
-    lab = DockerLab(out_dir)
+    owns_lab = lab is None
+    if lab is None:
+        lab = DockerLab(out_dir)
+    else:
+        lab.out_dir = out_dir
+        lab.current_cell = str(result.get("key") or "")
     try:
-        client_command = str(case["client_command"])
+        client_command = client_command_for(product, case, str(result.get("key") or ""))
         mtls_dir = MTLS_DIR
+        go_client_key: Path | None = None
+        if str(product.get("id") or "") == "go":
+            go_client_key = lab.tmp_path / "go-client.key"
+            convert_go_key(mtls_dir / "client.key", go_client_key)
         k2_peers: list[dict[str, Any]] = []
         k3_peers: list[dict[str, Any]] = []
         a5_peers: list[dict[str, Any]] = []
@@ -1293,14 +1778,14 @@ def measure_row(
                         client_command=client_command, cert_dir=mtls_dir,
                         ca=mtls_dir / "ca.crt", mode="mtls", server_cert="server.crt",
                         server_key="server.key", client_cert=mtls_dir / "client.crt",
-                        client_key=mtls_dir / "client.key", repeats=repeats,
+                        client_key=go_client_key or (mtls_dir / "client.key"), repeats=repeats,
                     ),
                     run_handshake(
                         lab, check_id="A5", peer="go", client_image=image,
                         client_command=client_command, cert_dir=mtls_dir,
                         ca=mtls_dir / "ca.crt", mode="mtls", server_cert="server.crt",
                         server_key="server.key", client_cert=mtls_dir / "client.crt",
-                        client_key=mtls_dir / "client.key", repeats=repeats,
+                        client_key=go_client_key or (mtls_dir / "client.key"), repeats=repeats,
                     ),
                 ]
                 a5_cert = certificate_record(mtls_dir / "client.crt", mtls_dir / "ca.crt", "ML-DSA-65 client certificate")
@@ -1353,7 +1838,8 @@ def measure_row(
                 if name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")
             }
     finally:
-        lab.close()
+        if owns_lab:
+            lab.close()
 
     commit = evidence_commit()
     for payload in (k2, k3, a5):

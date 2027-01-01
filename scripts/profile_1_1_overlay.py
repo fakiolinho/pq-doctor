@@ -397,6 +397,7 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "selected_groups", "peer_selected_groups", "supported_groups", "preference_only", "reference_server",
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
         "ssh_host_key_tiers", "chosen_group", "evidence_commit", "parameter_sets",
+        "cell_provenance", "controls_provenance",
     ):
         if extra in payload:
             out[extra] = payload[extra]
@@ -470,6 +471,14 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
         commits = {str((cases.get(name) or {}).get("evidence_commit") or "") for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")}
         if len(commits) == 1 and "" not in commits:
             payload["evidence_commit"] = next(iter(commits))
+        for entry in present:
+            if isinstance(entry.get("cell_provenance"), dict):
+                payload["cell_provenance"] = entry["cell_provenance"]
+                break
+        for entry in present:
+            if isinstance(entry.get("controls_provenance"), dict):
+                payload["controls_provenance"] = entry["controls_provenance"]
+                break
         if result == "could_not_test":
             reasons = [str((cases.get(name) or {}).get("reason") or "") for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")]
             reason = next((r for r in reasons if r), "")

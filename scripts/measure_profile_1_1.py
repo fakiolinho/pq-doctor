@@ -79,13 +79,13 @@ def _evidence_commit() -> str:
         return "unknown"
 
 
+def _control_path(check_id: str) -> Path:
+    queue = "q3" if check_id == "A3" else "q4"
+    return mpc.PROFILE_EVIDENCE_ROOT / "controls" / f"{queue}.json"
+
+
 def _control_failure(check_id: str) -> str:
-    if not os.environ.get("PQ_PROFILE_CONTROL_FILE"):
-        queue = "q3" if check_id == "A3" else "q4"
-        candidate = mpc.PROFILE_EVIDENCE_ROOT / "controls" / f"{queue}.json"
-        if candidate.is_file():
-            os.environ["PQ_PROFILE_CONTROL_FILE"] = str(candidate)
-    return mpc.profile_control_failure(check_id)
+    return mpc.profile_control_failure(check_id, _control_path(check_id))
 
 
 def _with_controls(payload: dict[str, Any], out_dir: Path) -> dict[str, Any]:
@@ -96,13 +96,13 @@ def _with_controls(payload: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     return payload
 
 
-def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
+def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.DockerLab | None = None) -> dict[str, Any]:
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("A3 measurement currently supports client-tls client rows")
     override = _control_failure("A3")
     if override:
-        payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        payload = mpc.control_failure_payload(override, {"raw_report": ""}, path=_control_path("A3"))
         payload["evidence_commit"] = _evidence_commit()
         update_measurement(case_key, {
             "a3_p384_chain": payload,
@@ -115,8 +115,13 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, 
     out_dir = out_root / slug / "a3"
     out_dir.mkdir(parents=True, exist_ok=True)
     _controls(out_dir)
-    client_command = str(case["client_command"])
-    lab = mpc.DockerLab(out_dir)
+    client_command = mpc.client_command_for(product, case, case_key)
+    owns_lab = lab is None
+    if lab is None:
+        lab = mpc.DockerLab(out_dir)
+    else:
+        lab.out_dir = out_dir
+        lab.current_cell = case_key
     try:
         go_dir = lab.tmp_path / "a3-go"
         mpc.convert_go_key(P384_MIXED_DIR / "leaf.key", go_dir / "leaf.key")
@@ -135,7 +140,8 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, 
             ),
         ]
     finally:
-        lab.close()
+        if owns_lab:
+            lab.close()
     test_chain = {
         "ca_key": "P-384",
         "ca_curve": "secp384r1",
@@ -153,13 +159,13 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, 
     return payload
 
 
-def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
+def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.DockerLab | None = None) -> dict[str, Any]:
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("C4 measurement currently supports client-tls client rows")
     override = _control_failure("C4")
     if override:
-        payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        payload = mpc.control_failure_payload(override, {"raw_report": ""}, path=_control_path("C4"))
         payload["evidence_commit"] = _evidence_commit()
         update_measurement(case_key, {
             "c4_classical_fallback": payload,
@@ -171,8 +177,13 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     out_dir = out_root / slug / "c4"
     out_dir.mkdir(parents=True, exist_ok=True)
     _controls(out_dir)
-    client_command = str(case["client_command"])
-    lab = mpc.DockerLab(out_dir)
+    client_command = mpc.client_command_for(product, case, case_key)
+    owns_lab = lab is None
+    if lab is None:
+        lab = mpc.DockerLab(out_dir)
+    else:
+        lab.out_dir = out_dir
+        lab.current_cell = case_key
     try:
         peers = [
             mpc.run_handshake(
@@ -189,7 +200,8 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
             ),
         ]
     finally:
-        lab.close()
+        if owns_lab:
+            lab.close()
 
     selected_groups: list[str] = []
     supported: list[str] = []
@@ -241,13 +253,13 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     return payload
 
 
-def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
+def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT, *, lab: mpc.DockerLab | None = None) -> dict[str, Any]:
     product, case = lib.find_case(lib.load_products(), case_key)
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("C6 measurement currently supports client-tls client rows")
     override = _control_failure("C6")
     if override:
-        payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        payload = mpc.control_failure_payload(override, {"raw_report": ""}, path=_control_path("C6"))
         payload["evidence_commit"] = _evidence_commit()
         update_measurement(case_key, {
             "c6_interim_path": payload,
@@ -259,8 +271,13 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     out_dir = out_root / slug / "c6"
     out_dir.mkdir(parents=True, exist_ok=True)
     _controls(out_dir)
-    client_command = str(case["client_command"])
-    lab = mpc.DockerLab(out_dir)
+    client_command = mpc.client_command_for(product, case, case_key)
+    owns_lab = lab is None
+    if lab is None:
+        lab = mpc.DockerLab(out_dir)
+    else:
+        lab.out_dir = out_dir
+        lab.current_cell = case_key
     try:
         peers = [
             mpc.run_handshake(
@@ -276,7 +293,8 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
             ),
         ]
     finally:
-        lab.close()
+        if owns_lab:
+            lab.close()
 
     allowed = {
         "x25519mlkem768", "secp256r1mlkem768", "secp384r1mlkem1024",
@@ -354,14 +372,20 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     return payload
 
 
-def measure_case(case_key: str, checks: list[str], out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
+def measure_case(
+    case_key: str,
+    checks: list[str],
+    out_root: Path = EVIDENCE_ROOT,
+    *,
+    lab: mpc.DockerLab | None = None,
+) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if "a3" in checks:
-        out["a3"] = measure_a3_p384(case_key, out_root)["result"]
+        out["a3"] = measure_a3_p384(case_key, out_root, lab=lab)["result"]
     if "c4" in checks:
-        out["c4"] = measure_c4(case_key, out_root)["result"]
+        out["c4"] = measure_c4(case_key, out_root, lab=lab)["result"]
     if "c6" in checks:
-        out["c6"] = measure_c6(case_key, out_root)["result"]
+        out["c6"] = measure_c6(case_key, out_root, lab=lab)["result"]
     return out
 
 

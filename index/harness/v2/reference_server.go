@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -77,7 +78,16 @@ func main() {
 		}
 		fmt.Fprintf(w, "kex=%s\n", group)
 	})
-	server := &http.Server{Addr: ":8443", TLSConfig: cfg, Handler: handler}
+	server := &http.Server{
+		Addr:      ":8443",
+		TLSConfig: cfg,
+		Handler:   handler,
+		ConnState: func(_ net.Conn, state http.ConnState) {
+			if state == http.StateNew {
+				fmt.Println("tcp_accept")
+			}
+		},
+	}
 	fmt.Println("listening")
 	if err := server.ListenAndServeTLS("", ""); err != nil {
 		panic(err)

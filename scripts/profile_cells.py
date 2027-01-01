@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""Cell provenance, reuse keys and fixture hashes for the fast profile pass."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+import index_profile  # noqa: E402
+import measure_profile_checks as mpc  # noqa: E402
+import measure_profile_1_1 as mp11  # noqa: E402
+
+CHECKS = ("K2", "K3", "A5", "A6", "A3", "C4", "C6")
+_CHECKS_CACHE: list[dict[str, Any]] | None = None
+_FIXTURE_CACHE: dict[str, str] = {}
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+HARNESS_PATHS = [
+    "scripts/measure_profile_checks.py",
+    "scripts/measure_profile_1_1.py",
+    "scripts/profile_cells.py",
+    "scripts/profile_fast.py",
+    "scripts/profile_1_1_overlay.py",
+    "scripts/profile_controls.py",
+    "index/harness",
+    "index/profile/checks.yaml",
+]
+
+
+def harness_commit() -> str:
+    override = os.environ.get("PQ_HARNESS_COMMIT", "").strip()
+    if override:
+        return override
+    proc = subprocess.run(
+        ["git", "log", "-1", "--format=%h", "--", *HARNESS_PATHS],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=30,
+    )
+    value = proc.stdout.strip()
+    if value:
+        return value
+    proc = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT), text=True, capture_output=True, timeout=30)
+    return proc.stdout.strip() or "unknown"
+
+
+def check_definition_hash(check_id: str) -> str:
+    global _CHECKS_CACHE
+    if _CHECKS_CACHE is None:
+        _CHECKS_CACHE = index_profile.load_checks()
+    definition = next((item for item in _CHECKS_CACHE if str(item.get("id")) == check_id), None)
+    if definition is None:
+        return _sha(f"missing:{check_id}")
+    return _sha(json.dumps(definition, sort_keys=True, separators=(",", ":")))
+
+
+def catalog_version() -> str:
+    data = yaml.safe_load((ROOT / "data" / "nist" / "mapping.yaml").read_text(encoding="utf-8")) or {}
+    return str(data.get("catalog_version") or "0.1.0")
+
+
+def judging_date() -> str:
+    return os.environ.get("PQ_PROFILE_AS_OF") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def image_digest(image_ref: str) -> str:
+    resolved = mpc.ensure_image(image_ref)
+    proc = subprocess.run(
+        ["docker", "image", "inspect", resolved, "--format", "{{.Id}}"],
+        text=True, capture_output=True, timeout=60,
+    )
+    value = proc.stdout.strip()
+    return value or resolved
+
+
+def reference_peer_versions(peer_digests: dict[str, str] | None = None) -> dict[str, str]:
+    peer_digests = peer_digests or {}
+    return {
+        "openssl": f"{mpc.OPENSSL_STACK} [{mpc.OPENSSL_IMAGE} {peer_digests.get('openssl', 'unresolved')}]",
+        "go": f"{mpc.GO_STACK} [{mpc.GO_RUNTIME} {peer_digests.get('go', 'unresolved')}]",
+    }
+
+
+def client_command_script_hash(product: dict[str, Any], case: dict[str, Any]) -> str:
+    files: dict[str, str] = {}
+    candidates: list[Path] = []
+    client_file = str(case.get("client_file") or "")
+    if client_file:
+        for base in (ROOT / "index", ROOT):
+            p = base / client_file
+            if p.exists():
+                candidates.append(p)
+                break
+    product_dir = ROOT / "index" / "harness" / "clients" / str(product.get("id") or "")
+    if product_dir.is_dir():
+        candidates.extend(sorted(p for p in product_dir.rglob("*") if p.is_file()))
+    seen: set[Path] = set()
+    for path in candidates:
+        resolved = path.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        try:
+            rel = str(resolved.relative_to(ROOT))
+        except ValueError:
+            rel = str(resolved)
+        files[rel] = mpc.sha256_file(resolved)
+    payload = {
+        "product": str(product.get("id") or ""),
+        "client_command": str(case.get("client_command") or ""),
+        "client_file": client_file,
+        "client_env": case.get("client_env") or {},
+        "files": files,
+    }
+    return _sha(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+
+
+def _tree_hash(directories: list[Path]) -> str:
+    entries: list[tuple[str, str]] = []
+    for directory in directories:
+        if not directory.exists():
+            continue
+        for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+            try:
+                rel = str(path.resolve().relative_to(ROOT))
+            except ValueError:
+                rel = str(path)
+            entries.append((rel, mpc.sha256_file(path)))
+    return _sha(json.dumps(entries, sort_keys=True, separators=(",", ":")))
+
+
+def certificate_fixture_hash(check_id: str) -> str:
+    cached = _FIXTURE_CACHE.get(check_id)
+    if cached:
+        return cached
+    tls = ROOT / "index" / "harness" / "tls"
+    if check_id in ("K2", "K3", "C4", "C6"):
+        dirs = [tls / "reference-classical-p384"]
+    elif check_id == "A5":
+        dirs = [tls / "mtls"]
+    elif check_id == "A3":
+        dirs = [tls / "mldsa-mixed-p384"]
+    elif check_id == "A6":
+        dirs = [tls / "mldsa44", tls / "mldsa", tls / "mldsa87"]
+    else:
+        dirs = []
+    value = _tree_hash(dirs)
+    _FIXTURE_CACHE[check_id] = value
+    return value
+
+
+def reference_server_config_hash(check_id: str) -> str:
+    if check_id == "K2":
+        config = {
+            "peers": ["openssl", "go"],
+            "openssl": {"mode": "pqonly", "groups": "X25519MLKEM768"},
+            "go": {"mode": "pqonly"},
+            "cert": "reference-classical-p384",
+        }
+    elif check_id == "K3":
+        config = {
+            "preflight": {"peer": "openssl", "mode": "plain", "groups": ""},
+            "candidate_openssl": {"mode": "plain", "groups": list(mpc.HYBRID_GROUPS)},
+            "candidate_go": {"modes": dict(mpc.GO_HYBRID_MODES)},
+            "cert": "reference-classical-p384",
+        }
+    elif check_id == "A5":
+        config = {
+            "peers": ["openssl", "go"],
+            "mode": "mtls",
+            "cert": "mtls",
+            "server_cert": "server.crt",
+            "server_key": "server.key",
+            "ca": "ca.crt",
+            "verify": 2,
+        }
+    elif check_id == "A6":
+        config = {
+            "peers": ["openssl", "go"],
+            "mode": "plain",
+            "cases": {
+                "all_mldsa_44": "mldsa44",
+                "all_mldsa_65": "mldsa",
+                "all_mldsa_87": "mldsa87",
+            },
+        }
+    elif check_id == "A3":
+        config = {
+            "peers": ["openssl", "go"],
+            "mode": "plain",
+            "cert": "mldsa-mixed-p384",
+        }
+    elif check_id == "C4":
+        config = {
+            "peers": ["openssl", "go"],
+            "openssl": {"mode": "plain", "groups": mp11.C4_GROUPS},
+            "go": {"mode": "classical-only"},
+            "cert": "reference-classical-p384",
+        }
+    elif check_id == "C6":
+        config = {
+            "peers": ["openssl", "go"],
+            "openssl": {"mode": "plain", "groups": mp11.C6_GROUPS, "sigalgs": mp11.C6_SIGALGS},
+            "go": {"mode": "interim"},
+            "cert": "reference-classical-p384",
+        }
+    else:
+        config = {"check": check_id}
+    return _sha(json.dumps(config, sort_keys=True, separators=(",", ":")))
+
+
+def cell_provenance(
+    *,
+    product: dict[str, Any],
+    case: dict[str, Any],
+    check_id: str,
+    subject_image_digest: str,
+    peer_versions: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    fields = {
+        "harness_commit": harness_commit(),
+        "check_definition_hash": check_definition_hash(check_id),
+        "subject_image_digest": subject_image_digest,
+        "client_command_script_hash": client_command_script_hash(product, case),
+        "reference_peer_versions": reference_peer_versions(peer_versions),
+        "reference_server_config_hash": reference_server_config_hash(check_id),
+        "certificate_fixture_hash": certificate_fixture_hash(check_id),
+        "nist_catalog_version": catalog_version(),
+        "judging_date": judging_date(),
+    }
+    fields["cell_cache_key"] = _sha(json.dumps(fields, sort_keys=True, separators=(",", ":")))
+    return fields
+
+
+def is_reusable(payload: Any, expected: dict[str, Any]) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    provenance = payload.get("cell_provenance")
+    if not isinstance(provenance, dict):
+        return False
+    if provenance.get("cell_cache_key") != expected.get("cell_cache_key"):
+        return False
+    for key, value in expected.items():
+        if provenance.get(key) != value:
+            return False
+    for path in payload.get("evidence") or []:
+        if str(path) and not (ROOT / str(path)).exists():
+            return False
+    return True
+
+
+def attach_v2_provenance(
+    stored: dict[str, Any],
+    *,
+    product: dict[str, Any],
+    case: dict[str, Any],
+    subject_image_digest: str,
+    peer_versions: dict[str, str] | None = None,
+    controls_ref: dict[str, Any] | None = None,
+) -> dict[str, dict[str, Any]]:
+    provs = {
+        check_id: cell_provenance(
+            product=product, case=case, check_id=check_id,
+            subject_image_digest=subject_image_digest, peer_versions=peer_versions,
+        )
+        for check_id in ("K2", "K3", "A5", "A6")
+    }
+    commit = provs["K2"]["harness_commit"]
+    for check_id, field in (("K2", "pq_only_handshake"), ("K3", "retry_handshake"), ("A5", "mtls_handshake")):
+        payload = stored.get(field)
+        if isinstance(payload, dict):
+            payload["cell_provenance"] = provs[check_id]
+            payload["evidence_commit"] = commit
+            if controls_ref:
+                payload["controls_provenance"] = controls_ref
+            if controls_ref:
+                payload["controls_provenance"] = controls_ref
+    cases = stored.get("signature_cases")
+    if isinstance(cases, dict):
+        for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
+            payload = cases.get(name)
+            if isinstance(payload, dict):
+                payload["cell_provenance"] = provs["A6"]
+                payload["evidence_commit"] = commit
+                if controls_ref:
+                    payload["controls_provenance"] = controls_ref
+    return provs
+
+
+def attach_p11_provenance(
+    case_key: str,
+    *,
+    product: dict[str, Any],
+    case: dict[str, Any],
+    subject_image_digest: str,
+    peer_versions: dict[str, str] | None = None,
+    controls_ref: dict[str, Any] | None = None,
+) -> dict[str, dict[str, Any]]:
+    path = mp11.EVIDENCE_ROOT / case_key.replace("/", "-") / "measurements.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    provs = {
+        check_id: cell_provenance(
+            product=product, case=case, check_id=check_id,
+            subject_image_digest=subject_image_digest, peer_versions=peer_versions,
+        )
+        for check_id in ("A3", "C4", "C6")
+    }
+    commit = provs["A3"]["harness_commit"]
+    for check_id, field in (("A3", "a3_p384_chain"), ("C4", "c4_classical_fallback"), ("C6", "c6_interim_path")):
+        payload = data.get(field)
+        if isinstance(payload, dict):
+            payload["cell_provenance"] = provs[check_id]
+            payload["evidence_commit"] = commit
+    if data:
+        path.write_text(json.dumps(data, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    return provs
