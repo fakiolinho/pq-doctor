@@ -188,3 +188,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T09:24:32Z **RERUN** controls q4: passed {"C4": true, "C6": true}
 - 2027-01-01T09:24:35Z **RERUN** started: 20 products, 126 client rows, workers=4.
 - 2027-01-01T09:26:00Z **RERUN** product `bun`: 3/3 rows rerun (3/126 rows in rerun queue).
+- 2027-01-01T09:27:41Z **RERUN** product `curl`: 4/4 rows rerun (8 already current) (15/126 rows in rerun queue).

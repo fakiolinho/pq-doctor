@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "curl/8.13/client/default/alpine",
-  "measured_at": "2027-01-01T06:51:17Z",
+  "measured_at": "2027-01-01T09:19:42Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "fail",
@@ -409,11 +409,11 @@
     "evidence_commit": "21a45ad1"
   },
   "mtls_handshake": {
-    "result": "fail",
+    "result": "not_tested",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run1.stderr.txt",
@@ -428,7 +428,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run1.stderr.txt",
@@ -469,8 +469,8 @@
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run1.stdout.txt",
@@ -489,13 +489,15 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run2.stdout.txt",
@@ -514,13 +516,15 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run3.stdout.txt",
@@ -539,15 +543,17 @@
           },
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run1.stdout.txt",
@@ -558,13 +564,15 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run2.stdout.txt",
@@ -575,13 +583,15 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run3.stdout.txt",
@@ -592,10 +602,13 @@
           "response_ok": false,
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-          "client_certificate": false
+          "client_certificate": false,
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
         }
       ]
     },
+    "reason": "harness cannot present a client certificate for this client",
     "certificate": {
       "param_set": "ML-DSA-65 client certificate",
       "leaf_path": "index/harness/tls/mtls/client.crt",
@@ -616,7 +629,7 @@
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
     },
-    "evidence_commit": "21a45ad1"
+    "evidence_commit": "636868a6"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1712,11 +1725,11 @@
       }
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
+      "result": "not_tested",
       "peers": [
         {
           "stack": "OpenSSL 3.5.10",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run1.stderr.txt",
@@ -1731,7 +1744,7 @@
         },
         {
           "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run1.stderr.txt",
@@ -1772,8 +1785,8 @@
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run1.stdout.txt",
@@ -1792,13 +1805,15 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run2.stdout.txt",
@@ -1817,13 +1832,15 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run3.stdout.txt",
@@ -1842,15 +1859,17 @@
             },
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
           }
         ],
         "go": [
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run1.stdout.txt",
@@ -1861,13 +1880,15 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run2.stdout.txt",
@@ -1878,13 +1899,15 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run3.stdout.txt",
@@ -1895,7 +1918,9 @@
             "response_ok": false,
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "sh /harness/clients/curl/request.sh https://subject:8443/cdn-cgi/trace",
-            "client_certificate": false
+            "client_certificate": false,
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "curl: (58) could not load PEM client certificate from /harness/tls/client.crt, OpenSSL error error:03000072:digital envelope routines::decode error, (no key found, wrong pass phrase, or wrong file format?)"
           }
         ]
       },
@@ -1918,7 +1943,8 @@
           "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
           "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
         }
-      }
+      },
+      "reason": "harness cannot present a client certificate for this client"
     }
   },
   "controls": {
@@ -1971,8 +1997,6 @@
       "attempt": 1,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -1987,8 +2011,6 @@
       "attempt": 2,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2003,8 +2025,6 @@
       "attempt": 3,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2024,8 +2044,8 @@
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run1.server.log",
-      "sha256": "ef3bac359766fbc411aa1346a9e399e0c7be7cc7ca98f399151b29a5a6aaa3c9",
-      "bytes": 86
+      "sha256": "d6e752d0b1911662f384d7d7ae6b298d131b2a7f0a70965345e0e7dd302e7451",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run1.stderr.txt",
@@ -2039,8 +2059,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run2.server.log",
-      "sha256": "8d33c9defc13b2ce216df0cc1231503425e96a1fc0679e2ceabffa8308fa3e13",
-      "bytes": 86
+      "sha256": "de69869ef33a40276ef3c5acae6fab99f90854312fb88723f082a82b311ff4a9",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run2.stderr.txt",
@@ -2054,8 +2074,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run3.server.log",
-      "sha256": "324b7775eb0be435bfedd71d1ff6c2fd9b2e2214c6facc7fc0a997da641a75ce",
-      "bytes": 86
+      "sha256": "d19f5b3f49860aef8181b1ddbeb08c9307f21d2c16aadf1f902a8d7be648eff5",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/go-run3.stderr.txt",
@@ -2069,7 +2089,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run1.server.log",
-      "sha256": "64584c07d6591b283cb1359c9524adab6bfe08c4e562aaa05349fca6312288af",
+      "sha256": "35e3132a18d0fd7fa7f65d4cd42d1d4b47c639a0f867b03150414eecc9e11593",
       "bytes": 314
     },
     {
@@ -2084,7 +2104,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run2.server.log",
-      "sha256": "5c0008ea48fd31de716b2a0424ecf55fcaac22f76a755f55021199fc7ad2559c",
+      "sha256": "78e1380d3e4cf47f024b44dfb67b6b6e7e8a3aa9e6b8af55b0bc9d25b231284d",
       "bytes": 314
     },
     {
@@ -2099,7 +2119,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A5/openssl-run3.server.log",
-      "sha256": "2a255ac36037422c8cd5d77401a5113b4454e6acd673c753857ca9a379057887",
+      "sha256": "e21fa243c9ae10b61d399e89ebb92e6f712348270e1cc2b0d41035b20f1fec6e",
       "bytes": 314
     },
     {
@@ -2579,7 +2599,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/curl-8.13-client-default-alpine/controls/controls.json",
-      "sha256": "51d2135d2b680e9f1c3a7db1750355bb609f9517dd1a3de53e6a63105230e859",
+      "sha256": "54a084ce434c1fc92148d4f50873fd4df6d7da079656b87ee0e313f70832b426",
       "bytes": 1676
     }
   ]
