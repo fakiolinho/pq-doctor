@@ -7,6 +7,21 @@ STAGE="$(mktemp -d /tmp/pq-lab-stage.XXXXXX)"
 BACKUP="${DEPLOY_BACKUP:-/var/lib/pq-lab/deploy-backup}"
 BUNDLE="${DEPLOY_BUNDLE:-/tmp/pq-lab-bundle.tgz}"
 SCRIPT_DIR="${DEPLOY_SCRIPT_DIR:-}"
+if [ -n "$SCRIPT_DIR" ]; then
+  case "$SCRIPT_DIR" in
+    /tmp/pq-lab-deploy.*) ;;
+    *)
+      echo "error: DEPLOY_SCRIPT_DIR must match /tmp/pq-lab-deploy.* (got '$SCRIPT_DIR')" >&2
+      exit 1
+      ;;
+  esac
+  case "${SCRIPT_DIR#/tmp/pq-lab-deploy.}" in
+    ""|*/*|*..*)
+      echo "error: DEPLOY_SCRIPT_DIR must be a single /tmp/pq-lab-deploy.* directory (got '$SCRIPT_DIR')" >&2
+      exit 1
+      ;;
+  esac
+fi
 cleanup() {
   rm -rf "$STAGE"
   if [ -n "$SCRIPT_DIR" ]; then rm -rf "$SCRIPT_DIR"; fi
