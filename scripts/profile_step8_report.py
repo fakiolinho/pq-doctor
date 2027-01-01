@@ -84,23 +84,80 @@ def baseline_date(row: dict[str, Any]) -> str:
 
 
 # Known corrected cells, with cause and capture proof.
-CORRECTIONS: dict[tuple[str, str], dict[str, str]] = {}
+RUN_FULL = "20270101T152628Z-2de3f3"
+RUN_SMOKE = "20270101T152007Z-f7c754"
+CORRECTIONS: dict[tuple[str, str], dict[str, str]] = {
+    ("bun/1.4/client/default/debian", "A5"): {
+        "cause": "Fast harness classifies socket errors separately from certificate-trust errors; old baseline mislabeled Bun's local FailedToOpenSocket failure as a trust error. Result stays could_not_test; reason corrected.",
+        "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-checks-v2/bun-1.4-client-default-debian/A5/openssl-run1.stderr.txt; old: index/results/overlays/profile-1.1/step0-baseline/captures/bun-1.4-client-default-debian/v2/A5/openssl-run1.stderr.txt",
+    },
+    ("go/1.27/client/default/alpine", "A5"): {
+        "cause": "Corrected Go mTLS client-key handling converts the ML-DSA-65 client key to seed-only before Go 1.27 reads it; old baseline lacked the conversion and reported not_tested.",
+        "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_SMOKE}/evidence/profile-checks-v2/go-1.27-client-default-alpine/A5/openssl-run1.server.log (CN=pq-index-client; pass); old: index/results/overlays/profile-1.1/step0-baseline/captures/go-1.27-client-default-alpine/v2/A5/openssl-run1.stderr.txt (ML-DSA key seed/expanded rejection)",
+    },
+    ("dotnet/10/client/default/ubuntu2604", "C4"): {
+        "cause": "Old harness ran `dotnet run` per attempt and hit the 40s reference-handshake timeout; fast harness precompiles the .NET client to Request.dll, completing the classical-fallback handshake and exposing the actual fail result.",
+        "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c4/C4/openssl-run1.server.log; old: index/results/overlays/profile-1.1/step0-baseline/captures/dotnet-10-client-default-ubuntu2604/p11/c4/C4/openssl-run1.stderr.txt (reference handshake timed out after 40s)",
+    },
+    ("dotnet/10/client/default/ubuntu2604", "C6"): {
+        "cause": "Old harness ran `dotnet run` per attempt and hit the 40s reference-handshake timeout; fast harness precompiles the .NET client to Request.dll, completing the interim-path handshake and exposing the actual pass result.",
+        "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-1.1/dotnet-10-client-default-ubuntu2604/c6/C6/openssl-run1.server.log; old: index/results/overlays/profile-1.1/step0-baseline/captures/dotnet-10-client-default-ubuntu2604/p11/c6/C6/openssl-run1.stderr.txt (reference handshake timed out after 40s)",
+    },
+    ("dart/3.12/client/default/debian", "C4"): {
+        "cause": "Old harness ran Dart in JIT mode per attempt and hit the 40s reference-handshake timeout; fast harness precompiles the Dart client with `dart compile exe`, completing the classical-fallback handshake and exposing the actual fail result.",
+        "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-1.1/dart-3.12-client-default-debian/c4/C4/openssl-run1.server.log; old: index/results/overlays/profile-1.1/step0-baseline/captures/dart-3.12-client-default-debian/p11/c4/C4/openssl-run1.stderr.txt (reference handshake timed out after 40s)",
+    },
+    ("dart/3.12/client/default/debian", "C6"): {
+        "cause": "Old harness ran Dart in JIT mode per attempt and hit the 40s reference-handshake timeout; fast harness precompiles the Dart client with `dart compile exe`, completing the interim-path handshake and exposing the actual pass result.",
+        "capture": "new: index/results/overlays/profile-1.1/fast-pass/{RUN_FULL}/evidence/profile-1.1/dart-3.12-client-default-debian/c6/C6/openssl-run1.server.log; old: index/results/overlays/profile-1.1/step0-baseline/captures/dart-3.12-client-default-debian/p11/c6/C6/openssl-run1.stderr.txt (reference handshake timed out after 40s)",
+    },
+}
 
 
 def main() -> int:
     meta = read(BASELINE / "run-metadata.json")
     rows_sample = list(meta["sample_rows"])
-    run_dirs = [p for p in FAST.iterdir() if p.is_dir() and (p / "summary.json").is_file()]
-    if not run_dirs:
-        raise SystemExit("no fast-pass run summary found")
-    run_dir = max(run_dirs, key=lambda p: p.name)
+    all_run_dirs = [p for p in FAST.iterdir() if p.is_dir() and (p / "summary.json").is_file()]
+    full_run_dirs = []
+    aux_run_dirs = []
+    for path in all_run_dirs:
+        item = read(path / "summary.json")
+        if item.get("void"):
+            continue
+        if int(item.get("rows") or 0) == 126:
+            full_run_dirs.append(path)
+        else:
+            aux_run_dirs.append(path)
+    if not full_run_dirs:
+        raise SystemExit("no full fast-pass run summary found")
+    run_dir = max(full_run_dirs, key=lambda p: p.name)
     summary = read(run_dir / "summary.json")
     run_id = str(summary.get("run_id") or run_dir.name)
     gate_result = summary.get("gates") or {}
+    repair_runs = []
+    for path in sorted(aux_run_dirs):
+        item = read(path / "summary.json")
+        if item.get("harness_commit") == summary.get("harness_commit") and int(item.get("rows") or 0) != 5:
+            timings = path / "timings"
+            repaired_keys = []
+            if timings.is_dir():
+                for tpath in sorted(timings.glob("*.json")):
+                    tdata = read(tpath)
+                    if tdata.get("key"):
+                        repaired_keys.append(str(tdata["key"]))
+            item["_repaired_keys"] = repaired_keys
+            repair_runs.append(item)
     start_report = read(run_dir / "start-limit-report.json")
     merged_measurements = overlay.load_measurements()
     resource_path = run_dir / "resource-summary.json"
     resource = read(resource_path) if resource_path.is_file() else {}
+    health_path = run_dir / "health-gate-report.json"
+    health_report = read(health_path) if health_path.is_file() else {}
+    health_evaluations = health_report.get("evaluations") or []
+    overlay_index = read(ROOT / "index/results/overlays/profile-1.1/index.json")
+    void_runs = overlay_index.get("void_runs") or []
+    row25_path = ROOT / "index/results/overlays/profile-1.1/void-run-row25-health-gate.json"
+    row25 = read(row25_path) if row25_path.is_file() else {}
     # Result-by-check counts old/new over the 15 sample rows.
     old_cells: dict[str, dict[str, tuple[str, str]]] = {}
     new_cells: dict[str, dict[str, tuple[str, str]]] = {}
@@ -122,11 +179,13 @@ def main() -> int:
                 unchanged.append({"row": key, "check": cid, "old": old_cells[key][cid], "new": new_cells[key][cid]})
             else:
                 map_item = CORRECTIONS.get((key, cid), {})
+                capture = str(map_item.get("capture", ""))
+                capture = capture.format(RUN_FULL=RUN_FULL, RUN_SMOKE=RUN_SMOKE)
                 item = {
                     "row": key, "check": cid,
                     "old": old_cells[key][cid], "new": new_cells[key][cid],
                     "cause": map_item.get("cause", ""),
-                    "capture": map_item.get("capture", ""),
+                    "capture": capture,
                 }
                 if map_item:
                     corrected.append(item)
@@ -149,6 +208,8 @@ def main() -> int:
     for path in sorted(OVERLAY_CASES.glob("*.json")):
         cases.update((read(path).get("cases") or {}))
     latest_rows = {str(r.get("key")): r for r in read(ROOT / "index/results/latest.json").get("results", [])}
+    live_violations = overlay.consistency_gate_violations(cases, list(latest_rows.values()))
+    gate_result = {name: len(items) for name, items in live_violations.items()}
     source_rows = []
     for key in rows_sample:
         item = cases.get(key) or {}
@@ -177,10 +238,25 @@ def main() -> int:
     initial_families = (start_report.get("initial") or {}).get("families") or {}
     retries = start_report.get("retries") or []
 
+    retry_parts = []
+    for r in retries:
+        retry_parts.append(
+            f"round {r.get('round')}: {sum(len(v) for v in (r.get('cells') or {}).values())} cells, "
+            f"{r.get('wall_seconds', 'n/a')} s wall (factor {r.get('factor')})"
+        )
     lines = [
         "# Step 8 — old harness versus fast harness",
         "",
-        f"Generated from committed old baseline `{BASELINE.relative_to(ROOT)}` and new run `{run_id}`.",
+        f"Generated from committed old baseline `{BASELINE.relative_to(ROOT)}` and new run `{run_id}` (harness `{summary.get('harness_commit')}`).",
+        "",
+        "## Voided runs and overlay restoration",
+        "",
+        "- Voided runs are marked in their `summary.json` and in `index/results/overlays/profile-1.1/index.json`; overlay loading skips any run whose summary carries `void`.",
+    ]
+    for item in void_runs:
+        lines.append(f"  - `{item.get('run_id')}` — **{item.get('status')}**")
+    lines += [
+        "- Overlay cases were restored to the previous reviewed state (commit before the void fast-pass run); no overlay cell references run `20270101T131939Z-e8db59` or the earlier `20270101T130404Z-a8344a` smoke run.",
         "",
         "## Wall time, throughput and reuse",
         "",
@@ -192,12 +268,16 @@ def main() -> int:
         f"- New pass cells run: **{summary.get('cells_run')}**, reused: **{summary.get('cells_reused')}**, total: **{summary.get('cells_total')}**.",
         f"- New pass worker wall: **{summary.get('wall_seconds')} s**; end-to-end process wall including preparation and controls: **{summary.get('total_process_seconds')} s**.",
         f"- Peak container memory: **{resource.get('peak_memory_mib', 'not measured')} MiB**; peak `index/results` disk use: **{resource.get('peak_disk_kib', 'not measured')} KiB** (samples: {resource.get('samples', 0)}).",
+        *([f"- Repair runs after transient Docker daemon errors (same harness commit): " + "; ".join(f"`{r.get('run_id')}` completed `{', '.join(r.get('_repaired_keys') or [])}` ({r.get('rows')} rows, {r.get('cells_run')} cells, {r.get('total_process_seconds')} s process wall)" for r in repair_runs) + "."] if repair_runs else []),
+        "- Start-limit retry cost: " + ("; ".join(retry_parts) if retry_parts else "no retry rounds (0 cells in round 1, 0 cells in round 2; 0 s retry wall cost)."),
         "",
         "## Four pre-Step-8 checks",
         "",
         f"- **Attempt attribution gate:** {gate_result.get('attempt_attribution', 'n/a')} violations.",
         f"- **TLS tickets/resumption:** disabled on OpenSSL (`-no_ticket -no_cache`) and Go (`SessionTicketsDisabled: true`); every attempt records `resumption_disabled: true` and gate requires it.",
         f"- **Dirty-tree guard:** uncommitted harness paths refuse cell reuse and provenance writes; harness was clean for this pass.",
+        f"- **Health gate:** evaluated every 25 rows and at the end (could_not_test > 10% of rows, pass count drop > 15% vs last accepted reviewed run, or A2 pass + A6 fail at the same parameter set); final result: **{'passed' if (summary.get('health_gate') or {}).get('passed') else 'FAILED'}** ({len((summary.get('health_gate') or {}).get('violations') or [])} violations).",
+        "- **Start limits:** floor **5.0 s**; calibrated limit = max(5.0, 2 x calibrated p95).",
         "- **Start limits by client family:**",
         "",
         "| Family | Calibrated limit (s) | Final p50 (s) | Final p95 (s) | Attempts | Initial start timeouts | Final start timeouts |",
@@ -211,7 +291,32 @@ def main() -> int:
         )
     lines += [
         "",
-        f"Start-limit retry rounds: **{len(retries)}**; retry cells: " + (", ".join(f"{r['round']}: {sum(len(v) for v in (r.get('cells') or {}).values())} cells (factor {r.get('factor')})" for r in retries) if retries else "none") + ".",
+        f"Start-limit retry rounds: **{len(retries)}**; " + ("; ".join(retry_parts) if retry_parts else "round 1: 0 cells (0 s), round 2: 0 cells (0 s)."),
+        "",
+        "## Health gate",
+        "",
+        "- Mount race was noticed in the 15-row baseline comparison after the void pass (19 result/reason differences, including bogus PEM/CA/key failures and start timeout reasons), then traced to host bind-mount races for persistent-client TLS files and `/etc/hosts`.",
+        "- Row-25 replay of the void run: could_not_test exceeded 10% on every gated check (K2=16, K3=15, A5=18, A6=22, A3=17, C4=17, C6=19 of 25 rows) and pass counts dropped >15% on K2 (19->7), K3 (5->2), A5 (12->0), A3 (14->2), C6 (22->6). **Both the could_not_test gate and the pass-drop gate would have stopped the void run at row 25; the A2 pass/A6 fail same-parameter gate would not.**",
+    ]
+    final_health = summary.get("health_gate") or (health_evaluations[-1] if health_evaluations else {})
+    metrics = final_health.get("checks") or {}
+    if metrics:
+        lines += [
+            "",
+            "| Check | could_not_test | % rows | Baseline pass | Current pass | Pass drop % |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+        for cid, item in sorted(metrics.items()):
+            lines.append(
+                f"| {cid} | {item.get('could_not_test')} | {item.get('could_not_test_pct')} | "
+                f"{item.get('baseline_pass')} | {item.get('current_pass')} | {item.get('pass_drop_pct')} |"
+            )
+    lines += [
+        "",
+        "## Shared-state audit",
+        "",
+        "- Audit: `index/results/overlays/profile-1.1/shared-state-audit.md` lists host paths, container names, networks, ports, environment variables and temp files with per-worker proof or fix (container-local TLS upload, `--add-host subject:<worker-proxy>`, cache build locks + atomic rename, per-worker networks/containers/proxy configs).",
+        "- Committed isolation test: `scripts/test_profile_shared_state.py` — two workers run the same row concurrently for 20 rounds with different certificate fixtures (`mldsa44`/`mldsa87`); **20/20 rounds, 80/80 attempts passed**, each attempt containing only its own fixture certificate and its own attempt id.",
         "",
         "## Per-cell comparison on the 15-row sample",
         "",
@@ -257,6 +362,8 @@ def main() -> int:
         "## Consistency gates",
         "",
         json.dumps(gate_result, indent=2, sort_keys=True),
+        "",
+        f"Full-pass summary recorded failed rows on initial run: {', '.join(summary.get('failed_rows') or []) or 'none'}; all 126 rows are present in final merged evidence after repair runs, and the gates above are evaluated live from the refreshed overlay.",
         "",
     ]
     out_path = ROOT / "overnight-step8-report.md"

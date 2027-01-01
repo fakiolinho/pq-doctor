@@ -1,0 +1,604 @@
+{
+  "worker": "0",
+  "network": "pq-worker-0",
+  "servers": [
+    {
+      "config_hash": "46219c6c71005cacc7663327",
+      "name": "pq-worker0-srv-go-10",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "a599b43a696bc7adf70c9b5404698dc867ae8a9f9b38a1feeb4814980d0e9d56",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 1,
+          "attempt_id": "a-9eba06409e024efc"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 2,
+          "attempt_id": "a-0e1fda9cbba14dc8"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 3,
+          "attempt_id": "a-ddaba60932fb4328"
+        }
+      ],
+      "started_at": "2027-01-01T15:56:34Z"
+    },
+    {
+      "config_hash": "7cac7aa76b306c8918bec539",
+      "name": "pq-worker0-srv-openssl-17",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+        "mtls": false,
+        "sigalgs": "ecdsa_secp384r1_sha384",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C6",
+          "attempt": 1,
+          "attempt_id": "a-62bc389eb36c4da1"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C6",
+          "attempt": 2,
+          "attempt_id": "a-1f85e395d78e48d7"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C6",
+          "attempt": 3,
+          "attempt_id": "a-5abb31842a6843cd"
+        }
+      ],
+      "started_at": "2027-01-01T15:57:42Z"
+    },
+    {
+      "config_hash": "87a42f1b24edef632bfbc5d9",
+      "name": "pq-worker0-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "pqonly",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K2",
+          "attempt": 1,
+          "attempt_id": "a-b8bd17ae3b814c87"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K2",
+          "attempt": 2,
+          "attempt_id": "a-ebdbd83bc5084e61"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K2",
+          "attempt": 3,
+          "attempt_id": "a-ea7452480f1442ff"
+        }
+      ],
+      "started_at": "2027-01-01T15:55:35Z"
+    },
+    {
+      "config_hash": "8e2c2b08e7c91e5b346ecf64",
+      "name": "pq-worker0-srv-go-6",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt group:x25519mlkem768",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "group:x25519mlkem768",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K3",
+          "attempt": 1,
+          "attempt_id": "a-dcc5a6de8f0241f2"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K3",
+          "attempt": 2,
+          "attempt_id": "a-01799310ddc547c3"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K3",
+          "attempt": 3,
+          "attempt_id": "a-214dcf7de7034b8f"
+        }
+      ],
+      "started_at": "2027-01-01T15:55:53Z"
+    },
+    {
+      "config_hash": "901481b49a29f1c3afa3f985",
+      "name": "pq-worker0-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519MLKEM768",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519MLKEM768",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K2",
+          "attempt": 1,
+          "attempt_id": "a-ce77df7d73ba43d2"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K2",
+          "attempt": 2,
+          "attempt_id": "a-951b88e357f64bf5"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K2",
+          "attempt": 3,
+          "attempt_id": "a-dace21c22cee4085"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K3",
+          "attempt": 1,
+          "attempt_id": "a-4b6f5f2ac5b24f4a"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K3",
+          "attempt": 2,
+          "attempt_id": "a-334aeb8c77514231"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K3",
+          "attempt": 3,
+          "attempt_id": "a-46c407b3863a4bdb"
+        }
+      ],
+      "started_at": "2027-01-01T15:55:15Z"
+    },
+    {
+      "config_hash": "96766b84388d243e959d19a9",
+      "name": "pq-worker0-srv-openssl-11",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "7268d10b68eb58332de369dc7e02ebb3d44f874d3dc15fe5cc2acc03f8a6bf1d",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 1,
+          "attempt_id": "a-68026208f4694331"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 2,
+          "attempt_id": "a-57500c17c97240ff"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 3,
+          "attempt_id": "a-188943d0f48b4665"
+        }
+      ],
+      "started_at": "2027-01-01T15:56:42Z"
+    },
+    {
+      "config_hash": "9c7486fdb744f832c9f084de",
+      "name": "pq-worker0-srv-go-14",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "2e4767c3d235d4a675784d5db62f9815e8f3ff7d7d11c1915a9d085d5f1a2120",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A3",
+          "attempt": 1,
+          "attempt_id": "a-72e5c5d7e75444a2"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A3",
+          "attempt": 2,
+          "attempt_id": "a-a38554878b2c4b47"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A3",
+          "attempt": 3,
+          "attempt_id": "a-b16a9f951b2f48d7"
+        }
+      ],
+      "started_at": "2027-01-01T15:57:16Z"
+    },
+    {
+      "config_hash": "af75de0e373e865e3fbddf29",
+      "name": "pq-worker0-srv-go-18",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt interim",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "interim",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C6",
+          "attempt": 1,
+          "attempt_id": "a-2e03758c39b14f55"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C6",
+          "attempt": 2,
+          "attempt_id": "a-e2ee14fe73124960"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C6",
+          "attempt": 3,
+          "attempt_id": "a-8694d414024340d6"
+        }
+      ],
+      "started_at": "2027-01-01T15:57:49Z"
+    },
+    {
+      "config_hash": "b883dc77e6325d6bd21a8a45",
+      "name": "pq-worker0-srv-openssl-7",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "60ac1b91c7698465d2e8e2903325b7fd8e011c5b77588889d855cda973f8d07b",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 1,
+          "attempt_id": "a-d4cb549d79864f2d"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 2,
+          "attempt_id": "a-b5c239e4280b4284"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 3,
+          "attempt_id": "a-338b8ad311e44979"
+        }
+      ],
+      "started_at": "2027-01-01T15:56:05Z"
+    },
+    {
+      "config_hash": "ba8f03e3bc8b88347e05cc70",
+      "name": "pq-worker0-srv-go-12",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "f0d7a565ad5ba4ac550128b518925c43d9c4ccc7c6a6f832e0d40e8cd1ceaf5d",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 1,
+          "attempt_id": "a-29074204052d4cda"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 2,
+          "attempt_id": "a-c4da7f3f78c846f2"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 3,
+          "attempt_id": "a-2a22865915fa4000"
+        }
+      ],
+      "started_at": "2027-01-01T15:56:54Z"
+    },
+    {
+      "config_hash": "d3783ad3e09e44fcafbffcc5",
+      "name": "pq-worker0-srv-openssl-9",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "43efcf554856f4db517d22648febf89cf3c73d2c01307d58d5d1656457dd7a41",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 1,
+          "attempt_id": "a-d47913d7490d4351"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 2,
+          "attempt_id": "a-ef3c961a5a6f4014"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 3,
+          "attempt_id": "a-8a2dccdfd9574e76"
+        }
+      ],
+      "started_at": "2027-01-01T15:56:27Z"
+    },
+    {
+      "config_hash": "d4a4a42ecde2f50f9792e136",
+      "name": "pq-worker0-srv-openssl-5",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "K3-preflight",
+          "attempt": 1,
+          "attempt_id": "a-8a1fbf6a70734262"
+        }
+      ],
+      "started_at": "2027-01-01T15:55:43Z"
+    },
+    {
+      "config_hash": "d76fd98f1148cde964c96c4f",
+      "name": "pq-worker0-srv-go-8",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "a923ead0345e949beb762f2549e125c7545e8ad0ea0b3329b54c894a20324296",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 1,
+          "attempt_id": "a-a5340fad071242bd"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 2,
+          "attempt_id": "a-9a3b4727f2114831"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 3,
+          "attempt_id": "a-84fa94d953a948e2"
+        }
+      ],
+      "started_at": "2027-01-01T15:56:16Z"
+    },
+    {
+      "config_hash": "d8ad18b356cd21a9ac39f0cf",
+      "name": "pq-worker0-srv-openssl-13",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "ea8eedfae2daaa273f356a62c567701fa35bd3517db64ab4ee4d7f92d172023b",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A3",
+          "attempt": 1,
+          "attempt_id": "a-ac508b98db814a05"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A3",
+          "attempt": 2,
+          "attempt_id": "a-26cdd9ba3503452b"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "A3",
+          "attempt": 3,
+          "attempt_id": "a-c3c2fcb566f74230"
+        }
+      ],
+      "started_at": "2027-01-01T15:57:05Z"
+    },
+    {
+      "config_hash": "f60825f4306b2694306eb623",
+      "name": "pq-worker0-srv-openssl-15",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519:secp256r1:secp384r1",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519:secp256r1:secp384r1",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C4",
+          "attempt": 1,
+          "attempt_id": "a-06e89dccf42c4d05"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C4",
+          "attempt": 2,
+          "attempt_id": "a-6763377580b04d35"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C4",
+          "attempt": 3,
+          "attempt_id": "a-9c7122ace6b24a0b"
+        }
+      ],
+      "started_at": "2027-01-01T15:57:23Z"
+    },
+    {
+      "config_hash": "f7bf8019739b19526859c9f7",
+      "name": "pq-worker0-srv-go-16",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "classical-only",
+        "server_binary": "8f866031ed56182882b4498e4bf2cea8dff7946f55b9c6bf35b8892f86b2c49d",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C4",
+          "attempt": 1,
+          "attempt_id": "a-17d5f11fa2894b96"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C4",
+          "attempt": 2,
+          "attempt_id": "a-756eeb8c2d1d4439"
+        },
+        {
+          "cell": "deno/2.8/client/default/debian",
+          "check_id": "C4",
+          "attempt": 3,
+          "attempt_id": "a-8b461301cd674932"
+        }
+      ],
+      "started_at": "2027-01-01T15:57:30Z"
+    }
+  ]
+}
