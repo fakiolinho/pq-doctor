@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.1"
@@ -103,7 +104,11 @@ jobs:
             | sh -s -- -y --profile minimal --component clippy --component rustfmt
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          lookup-only: true
       - name: OpenSSL version
         run: openssl version && openssl version | grep -Eq 'OpenSSL (3\.[5-9]|[4-9]\.)'
       - run: cargo fmt --all --check
@@ -150,6 +155,8 @@ jobs:
         run: OPENSSL_BIN=/usr/bin/openssl bash lab/scripts/nameconstraints_test.sh
       - name: Deployment and review-cycle hygiene
         run: python3 lab/scripts/check_deploy_hygiene.py
+      - name: PR-only gate unit tests
+        run: python3 lab/scripts/test_check_lab_pr_gate.py
 
   review-diff:
     name: Lab behaviour diff (review artifact)
@@ -171,6 +178,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          lookup-only: true
       - name: Run behaviour diff against main
         env:
           OPENSSL_BIN: /usr/bin/openssl
@@ -203,7 +212,11 @@ jobs:
             | sh -s -- -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          lookup-only: true
       - name: Build release binary
         env:
           PQ_LAB_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
@@ -370,6 +383,7 @@ jobs:
           COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
+          ssh "root@${PQ_LAB_HOST}" 'if [ -e /var/lib/pq-lab/deploy-backup ]; then echo "error: /var/lib/pq-lab/deploy-backup exists: a previous deploy was never verified; recover manually (see lab/RUNBOOK.md) before deploying" >&2; exit 1; fi'
           test "$(cat dist/COMMIT)" = "$COMMIT"
           (cd dist && sha256sum -c SHA256SUMS)
           STAGE="$(mktemp -d)"
@@ -384,6 +398,10 @@ jobs:
           cp lab/scripts/self-probe.py lab/scripts/self-probe.sh \
              lab/scripts/renew-leaves.sh "$STAGE/"
           cp lab/deploy/*.service lab/deploy/*.timer "$STAGE/"
+          if [ -e "$STAGE/pq-doctor" ] || [ -e "$STAGE/pq-doctor-linux-x86_64" ]; then
+            echo "error: pq-doctor must not be in the deploy bundle" >&2
+            exit 1
+          fi
           COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/pq-lab-bundle.tgz" -C "$STAGE" .
           ssh "root@${PQ_LAB_HOST}" 'cat > /tmp/pq-lab-bundle.tgz' < "$RUNNER_TEMP/pq-lab-bundle.tgz"
           ssh "root@${PQ_LAB_HOST}" "COMMIT='${COMMIT}' bash -s" <<'REMOTE'
@@ -391,10 +409,13 @@ jobs:
           COMMIT="${COMMIT:?missing commit}"
           STAGE="$(mktemp -d /tmp/pq-lab-stage.XXXXXX)"
           BACKUP="/var/lib/pq-lab/deploy-backup"
-          rm -rf "$BACKUP"
-          mkdir -p "$BACKUP"
           cleanup() { rm -rf "$STAGE" /tmp/pq-lab-bundle.tgz; }
           trap cleanup EXIT
+          if [ -e "$BACKUP" ]; then
+            echo "error: $BACKUP exists: a previous deploy was never verified; recover manually (see lab/RUNBOOK.md) before deploying" >&2
+            exit 1
+          fi
+          mkdir -p "$BACKUP"
           tar -xzf /tmp/pq-lab-bundle.tgz -C "$STAGE" --no-same-owner --no-same-permissions
           (cd "$STAGE" && sha256sum -c SHA256SUMS)
           cp -a /usr/local/bin/pq-lab "$BACKUP/pq-lab"

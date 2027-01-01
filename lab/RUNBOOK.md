@@ -103,6 +103,7 @@ All of these must pass before merge:
 - `lab/scripts/hygiene_test.py`, `lab/scripts/check_no_leaks.py`,
   `lab/scripts/check_deploy_hygiene.py`, `lab/scripts/check_generated.sh` and
   `lab/scripts/check_tag_guards.py`
+- `lab/scripts/test_check_lab_pr_gate.py` (PR-only gate unit tests)
 - `lab/scripts/nameconstraints_test.sh`
 - OpenAPI and Postman regenerated and unchanged
 - the `Lab behaviour diff (review artifact)` job: `lab/scripts/review_diff.sh`
@@ -114,9 +115,10 @@ All of these must pass before merge:
   note, or the pull request is not ready.
 
 The `pr-policy` job checks that the pull request branch starts with `lab/`.
-On `push` to `main`, the `Lab PR-only gate` job refuses any pushed `lab/`
-change that is not the merge of a pull request; the `deploy` job does not run
-when that gate fails.
+On `push` to `main`, the `Lab PR-only gate` job checks every commit in the
+pushed range that touches `lab/` and refuses any commit that is not
+associated with a merged pull request. It fails closed if the GitHub API
+cannot answer. The `deploy` job does not run when that gate fails.
 
 ### Owner branch protection settings
 
@@ -132,11 +134,14 @@ Set these in GitHub for `main`:
   - `Lab PR policy`
   - `Lab tests (Debian 13, OpenSSL 3.5)`
   - `Lab behaviour diff (review artifact)`
-- Do not allow bypassing the above settings; do not allow direct pushes or
-  force pushes to `main`.
-- Optional: restrict allowed merge methods to merge commits, so the PR-only
-  gate can also verify a merge commit; the gate uses the GitHub API to accept
-  a merged pull request commit as well.
+- Do not allow bypassing the above settings; disallow force pushes to `main`.
+- Leave direct pushes to `main` allowed: measurement runs push data to `main`.
+  The `Lab PR-only gate` enforces the `lab/` rule on those pushes.
+- Recommended production protection: in the GitHub environment
+  `lab-production`, enable a required reviewer (the owner) so the deploy job
+  waits for approval. This is an environment setting, not branch protection.
+- Optional: restrict allowed merge methods to merge commits; the PR-only gate
+  uses the GitHub API to accept any merged pull request commit as well.
 
 The behavior table is an artifact, not a posted result; nothing is posted.
 
@@ -152,11 +157,66 @@ smaller than 384 bits, installs the staged bundle with
 `lab/deploy/provision.sh`, verifies `/readyz` and the `/version` commit, and
 keeps the previous binary, hostnames and roots as a backup.
 
+At the start of the deploy step, if `/var/lib/pq-lab/deploy-backup` already
+exists, the deploy stops and reports that a previous deploy was never verified.
+It does not overwrite that backup. Recover manually as described below before
+deploying again.
+
+The release artifact also contains `pq-doctor-linux-x86_64` for the
+post-deploy verification client, but the server bundle stages only `pq-lab`.
+`lab/deploy/provision.sh` does not install `pq-doctor` on the server; the
+verification step mounts the release artifact at `/dist` and runs
+`pq-doctor` from there.
+
 After install, the deploy job runs the same one-worker client set against the
 live hostnames at most two requests per second (`lab/scripts/review_diff.sh
 --live`), compares it with the reviewed branch column from the pull request's
 `lab-review-diff` artifact, and rolls back to the previous release and fails
 if any row differs. It restores the firewall even on failure.
+
+#### What rollback restores and what it does not
+
+Rollback restores exactly these three items from
+`/var/lib/pq-lab/deploy-backup` and restarts `pq-lab.service`:
+
+- `/usr/local/bin/pq-lab`
+- `/etc/pq-lab/hostnames.json`
+- `/etc/pq-lab/roots/`
+
+Rollback does not restore:
+
+- certificates: the public certificate under `/etc/pq-lab/public/` (including
+  a P-384 reissue done earlier in the same deploy) and the test CA
+  intermediates/leaves under `/etc/pq-lab/testca/` and `/etc/pq-lab/leaves/`
+- systemd units under `/etc/systemd/system/` or any `daemon-reload`
+- deploy scripts under `/usr/local/sbin/` and `/usr/local/lib/pq-lab/`
+- `/etc/pq-lab/config.toml` (provisioning only installs it when absent)
+- packages installed by `provision.sh`
+- `/var/lib/pq-lab/status.json` and `/var/lib/pq-lab/counters.json`
+
+If a deploy changed units, deploy scripts, certificates or packages and must
+be fully reverted, restore those files from the previous release bundle or
+the owner's backup in addition to running the rollback above.
+
+#### Manual recovery from a leftover deploy backup
+
+A leftover `/var/lib/pq-lab/deploy-backup` means a deploy was interrupted or
+both verification and rollback failed. Inspect the service and live hosts
+first. To roll back manually to the backup:
+
+```sh
+B=/var/lib/pq-lab/deploy-backup
+install -m 0755 -o root -g root "$B/pq-lab" /usr/local/bin/pq-lab
+install -m 0644 -o root -g root "$B/hostnames.json" /etc/pq-lab/hostnames.json
+rm -rf /etc/pq-lab/roots
+cp -a "$B/roots" /etc/pq-lab/roots
+systemctl restart pq-lab.service
+```
+
+Verify `/readyz` and `/version`, and check the live hosts. If the current
+release is actually good, verify it the same way instead. Only after the
+service is in a known-good state, remove the backup with
+`rm -rf /var/lib/pq-lab/deploy-backup` so the next deploy can proceed.
 
 The deploy job uses the release artifact built in the same workflow run, so
 the live `/version` commit always matches the merged `main` commit. The

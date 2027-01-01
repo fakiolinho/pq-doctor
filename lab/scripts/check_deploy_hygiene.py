@@ -36,6 +36,7 @@ MUST_EXIST = [
     "lab/deploy/pq-lab-updater.timer",
     "lab/deploy/setup-updater.sh",
     "lab/scripts/check_lab_pr_gate.py",
+    "lab/scripts/test_check_lab_pr_gate.py",
     "lab/scripts/review_diff.sh",
     "lab/scripts/review_diff_table.py",
 ]
@@ -79,13 +80,36 @@ def main() -> int:
         ("/version", "deploy must verify the deployed commit"),
         ("rollback", "deploy must roll back on failure"),
         ("actions/download-artifact@", "deploy must use the release artifact"),
+        ("test_check_lab_pr_gate.py", "tests must run the PR-only gate unit tests"),
+        ("persist-credentials: false", "checkouts must not persist credentials"),
+        ("lookup-only: true", "rust-cache must not restore caches in the release workflow"),
+        ("deploy-backup exists: a previous deploy was never verified", "deploy must stop on a leftover backup"),
+        ("pq-doctor must not be in the deploy bundle", "deploy must keep pq-doctor out of the server bundle"),
+        ("pq-doctor-linux-x86_64", "deploy verification must use the release pq-doctor binary"),
     ]:
         if needle not in workflow:
             errors.append(f"lab.yml: missing {why} ({needle})")
     if "if: always()" not in workflow:
         errors.append("lab.yml: firewall restore must run even on failure")
-    if "lab/<topic>" not in (ROOT / "lab/RUNBOOK.md").read_text(encoding="utf-8"):
-        errors.append("lab/RUNBOOK.md must document the lab/<topic> branch pattern")
+    runbook = (ROOT / "lab/RUNBOOK.md").read_text(encoding="utf-8")
+    for needle, why in [
+        ("lab/<topic>", "document the lab/<topic> branch pattern"),
+        ("previous deploy was never verified", "document manual recovery from a leftover deploy backup"),
+        ("required reviewer", "recommend a required reviewer on the lab-production environment"),
+        ("does not restore", "state exactly what rollback does not restore"),
+    ]:
+        if needle not in runbook:
+            errors.append(f"lab/RUNBOOK.md must {why} ({needle})")
+    if "disallow direct pushes" in runbook.lower() or "do not allow direct pushes" in runbook.lower():
+        errors.append("lab/RUNBOOK.md must not suggest disallowing direct pushes to main (measurement runs push data)")
+
+    provision = (ROOT / "lab/deploy/provision.sh").read_text(encoding="utf-8")
+    if "pq-doctor" in provision:
+        errors.append("provision.sh must not install pq-doctor on the server")
+
+    gate_script = (ROOT / "lab/scripts/check_lab_pr_gate.py").read_text(encoding="utf-8")
+    if "Merge pull request" in gate_script:
+        errors.append("check_lab_pr_gate.py must not trust the merge commit subject")
 
     cert = (ROOT / "lab/deploy/issue-public-cert.sh").read_text(encoding="utf-8")
     if "--key-type ecdsa" not in cert or "--elliptic-curve secp384r1" not in cert:
