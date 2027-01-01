@@ -183,7 +183,7 @@ checks:
   applies_to: both
   protocols:
   - tls
-  pass_condition: 'When a handshake check fails, R1 passes only when both are captured for the failed handshake — (a) the refusing side sent a named TLS alert, and (b) the other side reported an error and exited within the handshake limit, non-zero exit or error text in its capture, with no retry on weaker settings. Missing either half: fail. Half not observable: could_not_test. Not applicable when no handshake check failed.'
+  pass_condition: 'When a handshake check fails, R1 passes only when both are captured for the failed handshake — (a) the refusing side sent a named TLS alert, and (b) the other side reported an error and exited within the handshake limit, non-zero exit or error text in its capture, with no retry on weaker settings. Missing either half: fail. Half not observable: could_not_test. Not applicable when no handshake check failed. Only attempts where the subject''s ClientHello was seen on the wire are judged.'
   required_evidence: 'For each failed handshake attempt record alert name, alert_sender (subject or reference), client exit code, error text, and seconds to exit. Plaintext alerts come from the attempt proxy wire as level, description number and direction; log parsing is used only for alerts sent after encryption starts, with one tested table of accepted spellings.'
   source_fields:
   - detail

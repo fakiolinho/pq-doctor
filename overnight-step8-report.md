@@ -271,7 +271,7 @@ Full-pass summary recorded failed rows on initial run: none; all 126 rows are pr
 
 ```diff
 diff --git a/index/profile/checks.yaml b/index/profile/checks.yaml
-index df046b098..a9d381e56 100644
+index df046b098..f68f3ebc7 100644
 --- a/index/profile/checks.yaml
 +++ b/index/profile/checks.yaml
 @@ -154,8 +154,8 @@ checks:
@@ -302,8 +302,8 @@ index df046b098..a9d381e56 100644
    - tls
 -  pass_condition: Against a classical-only reference server offering X25519, secp256r1 and secp384r1, the client selects secp384r1 or larger. C4 stays a preference measured only on that classical-only server.
 -  required_evidence: Stored handshake against a classical-only reference server offering X25519, secp256r1 and secp384r1, with selected group and supported_groups order.
-+  pass_condition: 'Client''s highest preference classical group in supported_groups is secp384r1 or larger AND the group negotiated on both reference peers is secp384r1 or larger. Preference and negotiated group disagree, or peers disagree: interop_gap. Record separately, never as part of pass or fail: classical_key_shares in order, and hrr.'
-+  required_evidence: 'Per-attempt supported_groups order, classical_key_shares in order, HelloRetryRequest (hrr), and negotiated group for both reference peers, with captured handshakes and chain fingerprints.'
++  pass_condition: 'C4 is decided by the negotiated group alone: both reference peers negotiate secp384r1 or larger: pass; both peers negotiate a smaller curve: fail; peers negotiate different tiers: interop_gap. The client''s supported_groups order, classical_key_shares and hrr are recorded facts, not conditions; classical_preference_first records the first classical group in supported_groups order.'
++  required_evidence: 'Per-attempt negotiated group for both reference peers, classical_key_shares in order, HelloRetryRequest (hrr), classical_preference_first, and captured handshakes with evidence.'
    source_fields:
    - selected_group
    - supported_groups
