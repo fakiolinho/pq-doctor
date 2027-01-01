@@ -1609,6 +1609,8 @@ def client_error_excerpt(stdout: str, stderr: str) -> str:
                 continue
             if line.startswith(("attempt_id=", "Bun v", "Node.js v")):
                 continue
+            if len(line) >= 3 and set(line) <= set("=-_*# "):
+                continue
             return line[:400]
     return ""
 
@@ -1892,7 +1894,7 @@ def run_handshake(
             elif rc == 124 or timeout_line:
                 could_reason = timeout_line or f"reference handshake timed out after {timeout}s"
                 detail["failure_classification"] = "timeout"
-            elif is_mtls and not response_ok and not alert_seen and not has_hello:
+            elif is_mtls and not response_ok and not has_hello:
                 fail_reason = f"client error before TLS handshake: {client_err_line}"
                 detail["failure_classification"] = "client_certificate_refused" if runtime_cert_line else "client_certificate_handshake_error"
                 detail["runtime_error"] = runtime_cert_line or client_err_line
@@ -2061,6 +2063,17 @@ def check_payload(rows: list[dict[str, Any]], extra: dict[str, Any] | None = Non
         "runs": {row["peer"]: row["runs"] for row in rows},
     }
     reasons = [str(row.get("reason")) for row in rows if row.get("reason")]
+    if not reasons:
+        for row in rows:
+            for peer_items in (row.get("runs") or {}).values():
+                for run_item in peer_items or []:
+                    if isinstance(run_item, dict) and run_item.get("reason"):
+                        reasons.append(str(run_item.get("reason")))
+                        break
+                if reasons:
+                    break
+            if reasons:
+                break
     if reasons and result in ("fail", "could_not_test", "not_tested"):
         payload["reason"] = reasons[0]
     if extra:
