@@ -1,0 +1,33 @@
+{
+  "format": "postquantumindex-no-cert-run/1",
+  "probe_raw_report": null,
+  "probe_key_exchange": "",
+  "probe_signature": "",
+  "probe_chain": null,
+  "product_id": "clickhouse",
+  "case_key": "clickhouse/26.12/server/default/alpine",
+  "image": "docker.io/clickhouse/clickhouse-server:26.12.9.19-alpine",
+  "started_at": "2027-01-01T05:46:17Z",
+  "container_state": "running 0",
+  "error": "",
+  "logs_tail": "/entrypoint.sh: neither CLICKHOUSE_USER nor CLICKHOUSE_PASSWORD is set, disabling network access for user 'default'\n/entrypoint.sh: user 'default' has no password: the server listens only on localhost. Set CLICKHOUSE_PASSWORD to accept connections from other hosts, or CLICKHOUSE_SKIP_USER_SETUP=1 if your configuration protects the users\n\nProcessing configuration file '/etc/clickhouse-server/config.xml'.\nMerging configuration file '/etc/clickhouse-server/config.d/docker_related_config.xml'.\nLogging trace to /var/log/clickhouse-server/clickhouse-server.log\nLogging errors to /var/log/clickhouse-server/clickhouse-server.err.log",
+  "changed_paths": [
+    "/var",
+    "/var/log",
+    "/var/log/clickhouse-server",
+    "/var/log/clickhouse-server/clickhouse-server.err.log",
+    "/var/log/clickhouse-server/clickhouse-server.log",
+    "/tmp",
+    "/tmp/users.xml",
+    "/etc",
+    "/etc/clickhouse-server",
+    "/etc/clickhouse-server/users.d",
+    "/etc/clickhouse-server/users.d/default-user.xml"
+  ],
+  "certificates": [],
+  "certificate_generated": false,
+  "certificate_origin": "harness",
+  "leaf_key": "",
+  "chain_keys": [],
+  "note": "no harness certificate was mounted; default product entrypoint run"
+}
