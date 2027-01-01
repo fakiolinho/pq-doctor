@@ -125,4 +125,4 @@ Git on old per-product flow measured separately: overlay refresh 1.544 s, git ad
 
 ## Capture recovery note
 
-Old-harness captures pending recovery for rows whose evidence directories were overwritten by smoke runs: `node/22/client/default/alpine`, `go/1.23/client/default/alpine`, `openssl/3.5/client/default/alpine`.
+All 15 rows have old-harness captures archived under `captures/`. Three rows (`node/22/client/default/alpine`, `go/1.23/client/default/alpine`, `openssl/3.5/client/default/alpine`) had their working evidence overwritten by the smoke run and were re-captured with the old harness at commit `6838097a` in an isolated worktree; their baseline cells remain the archived Step 0 cells.
