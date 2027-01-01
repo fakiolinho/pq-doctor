@@ -1479,11 +1479,12 @@ class IndexTests(unittest.TestCase):
             self.assertIn(phrase, r1_text)
         c4_text = " ".join(str(checks["C4"].get(k) or "") for k in ("pass_condition", "required_evidence"))
         for phrase in (
-            "highest preference classical group in supported_groups is secp384r1 or larger",
-            "group negotiated on both reference peers is secp384r1 or larger",
-            "peers disagree: interop_gap",
-            "classical_key_shares in order",
-            "hrr",
+            "decided by the negotiated group alone",
+            "both reference peers negotiate secp384r1 or larger: pass",
+            "both peers negotiate a smaller curve: fail",
+            "peers negotiate different tiers: interop_gap",
+            "classical_key_shares and hrr are recorded facts, not conditions",
+            "classical_preference_first",
         ):
             self.assertIn(phrase, c4_text)
 
@@ -1511,20 +1512,23 @@ class IndexTests(unittest.TestCase):
         pref = ["X25519MLKEM768", "SecP384r1", "SecP521r1", "X25519", "SecP256r1"]
         passing = overlay.c4_rule_a3(payload(pref, ["X25519MLKEM768", "SecP384r1"], "SecP384r1"))
         self.assertEqual(passing["result"], "pass")
+        self.assertEqual(passing["classical_preference_first"], "SecP384r1")
         self.assertEqual(passing["highest_preference_classical_group"], "SecP384r1")
         self.assertEqual(passing["classical_key_shares"], ["SecP384r1"])
         self.assertFalse(passing["hrr"])
-        # HRR is recorded separately and does not change the pass/fail result.
+        # HRR and preference are recorded facts, not conditions.
         hrr_pass = overlay.c4_rule_a3(payload(pref, ["X25519MLKEM768"], "SecP384r1", hrr=True))
         self.assertEqual(hrr_pass["result"], "pass")
         self.assertTrue(hrr_pass["hrr"])
         weak = overlay.c4_rule_a3(payload(["X25519MLKEM768", "X25519", "SecP384r1"], ["X25519"], "X25519"))
         self.assertEqual(weak["result"], "fail")
-        self.assertIn("below secp384r1", weak["reason"])
-        disagree = overlay.c4_rule_a3(payload(pref, ["X25519"], "X25519"))
-        self.assertEqual(disagree["result"], "interop_gap")
+        self.assertEqual(weak["classical_preference_first"], "X25519")
+        # Strong preference but both peers land on X25519 is fail (deno 2.9 case).
+        strong_pref_small_landing = overlay.c4_rule_a3(payload(pref, ["X25519"], "X25519"))
+        self.assertEqual(strong_pref_small_landing["result"], "fail")
+        # Peers negotiating different tiers stay interop_gap (elixir/erlang case).
         peers_disagree = overlay.c4_rule_a3(
-            payload(pref, ["X25519"], "SecP384r1", peers={"openssl": ["SecP384r1"], "go": ["SecP521r1"]})
+            payload(pref, ["X25519"], "SecP384r1", peers={"openssl": ["SecP384r1"], "go": ["X25519"]})
         )
         self.assertEqual(peers_disagree["result"], "interop_gap")
 

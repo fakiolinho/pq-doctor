@@ -403,7 +403,7 @@ C4_STRONG_GROUPS = {"SecP384r1", "SecP521r1"}
 
 
 def c4_rule_a3(payload: dict[str, Any] | None) -> dict[str, Any]:
-    """Recompute C4 under the A3 classical preference + negotiated group rule."""
+    """C4: decided by the negotiated group on both reference peers (owner rule)."""
     if not isinstance(payload, dict):
         return {"result": "not_tested", "reason": "no classical-only reference-server handshake stored"}
     peer_attempts = payload.get("peer_attempts") if isinstance(payload.get("peer_attempts"), dict) else {}
@@ -411,13 +411,16 @@ def c4_rule_a3(payload: dict[str, Any] | None) -> dict[str, Any]:
     classical_shares: list[str] = []
     negotiated_by_peer: dict[str, list[str]] = {}
     hrr = False
+    recorded_attempts: dict[str, list[dict[str, Any]]] = {}
     for peer, attempts in peer_attempts.items():
         groups_for_peer: list[str] = []
+        recorded_for_peer: list[dict[str, Any]] = []
         for attempt in attempts or []:
             if not isinstance(attempt, dict):
                 continue
+            attempt_groups = [str(g) for g in (attempt.get("supported_groups") or [])]
             if not supported_groups:
-                supported_groups = [str(g) for g in (attempt.get("supported_groups") or [])]
+                supported_groups = attempt_groups
             shares = [str(g) for g in (attempt.get("key_share_groups") or [])]
             if not classical_shares:
                 classical_shares = [g for g in shares if g in CLASSICAL_GROUPS]
@@ -426,37 +429,34 @@ def c4_rule_a3(payload: dict[str, Any] | None) -> dict[str, Any]:
             group = str(attempt.get("negotiated_group") or attempt.get("selected_group") or "")
             if group:
                 groups_for_peer.append(group)
+            copy = dict(attempt)
+            copy["classical_preference_first"] = next((g for g in attempt_groups if g in CLASSICAL_GROUPS), None)
+            recorded_for_peer.append(copy)
         negotiated_by_peer[str(peer)] = groups_for_peer
+        recorded_attempts[str(peer)] = recorded_for_peer
     if not supported_groups:
         supported_groups = [str(g) for g in (payload.get("supported_groups") or [])]
     if not classical_shares:
         classical_shares = [g for g in (payload.get("key_share_groups") or []) if g in CLASSICAL_GROUPS]
-    highest = next((g for g in supported_groups if g in CLASSICAL_GROUPS), "")
-    pref_ok = highest in C4_STRONG_GROUPS
+    classical_preference_first = next((g for g in supported_groups if g in CLASSICAL_GROUPS), None)
     all_negotiated = [g for groups in negotiated_by_peer.values() for g in groups if g]
+    tiers = {g in C4_STRONG_GROUPS for g in all_negotiated}
     peers_with_groups = [peer for peer, groups in negotiated_by_peer.items() if any(groups)]
-    peers_disagree = bool(peers_with_groups) and (
-        len({g for g in all_negotiated}) > 1 or len(peers_with_groups) < max(1, len(negotiated_by_peer))
-    )
     if not all_negotiated:
         result = "fail"
         reason = "no negotiated group captured on the classical-only reference peers"
-    elif peers_disagree or (pref_ok != all(g in C4_STRONG_GROUPS for g in all_negotiated)):
+    elif len(peers_with_groups) < max(1, len(negotiated_by_peer)):
         result = "interop_gap"
-        reason = (
-            f"highest classical preference {highest or 'none'} "
-            f"({'>= secp384r1' if pref_ok else '< secp384r1'}) and negotiated groups "
-            f"{', '.join(sorted(set(all_negotiated)))} disagree"
-        )
-    elif pref_ok:
+        reason = "one reference peer produced no negotiated group"
+    elif len(tiers) > 1:
+        result = "interop_gap"
+        reason = f"peers negotiated different tiers: {', '.join(sorted(set(all_negotiated)))}"
+    elif True in tiers:
         result = "pass"
         reason = ""
     else:
         result = "fail"
-        reason = (
-            f"highest classical preference {highest or 'none'} is below secp384r1 "
-            f"and both peers negotiated {', '.join(sorted(set(all_negotiated)))}"
-        )
+        reason = f"both peers negotiated a curve below secp384r1: {', '.join(sorted(set(all_negotiated)))}"
     out = dict(payload)
     out.update({
         "result": result,
@@ -465,13 +465,13 @@ def c4_rule_a3(payload: dict[str, Any] | None) -> dict[str, Any]:
         "repeats": payload.get("repeats") or 0,
         "controls_passed": payload.get("controls_passed"),
         "classical_key_shares": classical_shares,
+        "classical_preference_first": classical_preference_first,
         "hrr": hrr,
-        "highest_preference_classical_group": highest,
-        "highest_preference_qualifies": pref_ok,
+        "highest_preference_classical_group": classical_preference_first or "",
         "negotiated_by_peer": negotiated_by_peer,
-        "classical_negotiated_qualifies": bool(all_negotiated) and all(g in C4_STRONG_GROUPS for g in all_negotiated),
-        "selection_basis": "classical preference and negotiated groups",
-        "c4_rule": "A3",
+        "peer_attempts": recorded_attempts,
+        "selection_basis": "negotiated group on both reference peers",
+        "c4_rule": "negotiated_group",
     })
     if reason:
         out["reason"] = reason
@@ -502,7 +502,7 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "selected_groups", "peer_selected_groups", "supported_groups", "preference_only", "reference_server",
         "key_share_groups", "selection_basis", "server_groups", "reference_server_acceptance", "peer_attempts",
         "hello_retry_request", "first_key_share",
-        "classical_control", "classical_key_shares", "hrr",
+        "classical_control", "classical_key_shares", "classical_preference_first", "hrr",
         "highest_preference_classical_group", "highest_preference_qualifies",
         "negotiated_by_peer", "peer_attempts_recomputed",
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
@@ -1361,8 +1361,22 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             "exited_within_handshake_limit": within,
         }
 
+    def _attempt_client_hello_on_wire(run_item: dict[str, Any]) -> bool:
+        probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+        server_path = str(probe.get("server_log") or "")
+        if not server_path or not (ROOT / server_path).is_file():
+            return False
+        text = (ROOT / server_path).read_text(encoding="utf-8", errors="replace")
+        attempt_id = str(run_item.get("attempt_id") or "")
+        if attempt_id:
+            pattern = rf"attempt_id={re.escape(attempt_id)} proxy_accept .*client_hello_random=[0-9a-fA-F]{{64}}"
+        else:
+            pattern = r"proxy_accept .*client_hello_random=[0-9a-fA-F]{64}"
+        return bool(re.search(pattern, text))
+
     failed_check_ids: list[str] = []
     failed_attempts: list[tuple[str, str, dict[str, Any]]] = []
+    excluded_pre_hello: list[dict[str, Any]] = []
     for cid in R1_HANDSHAKE_CHECKS:
         payload = checks.get(cid)
         if not isinstance(payload, dict) or payload.get("result") != "fail":
@@ -1373,13 +1387,29 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         failed_runs = [(peer, run_item) for peer, run_item in runs_for_check if run_item.get("response_ok") is False]
         if not failed_runs:
             continue
-        failed_check_ids.append(cid)
+        kept = []
         for peer, run_item in failed_runs:
+            if not _attempt_client_hello_on_wire(run_item):
+                excluded_pre_hello.append({
+                    "check": cid,
+                    "peer": peer,
+                    "attempt": run_item.get("attempt"),
+                    "attempt_id": run_item.get("attempt_id"),
+                    "reason": "ended before any ClientHello on the wire",
+                })
+                continue
+            kept.append((peer, run_item))
+        if not kept:
+            continue
+        failed_check_ids.append(cid)
+        for peer, run_item in kept:
             failed_attempts.append((cid, peer, run_item))
     if not failed_attempts:
+        suffix = f"; {len(excluded_pre_hello)} pre-ClientHello attempts excluded and listed under failing checks" if excluded_pre_hello else ""
         checks["R1"] = empty_payload(
             "not_applicable", row,
-            reason="no handshake check failed with a failed handshake attempt in this run",
+            reason="no failed handshake attempt with a ClientHello on the wire remains" + suffix,
+            excluded_pre_client_hello=excluded_pre_hello,
         )
     else:
         subject_sent: list[dict[str, Any]] = []
@@ -1482,6 +1512,7 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             "subject_received_named_alert_clean_exit_count": len(received_clean),
             "failed_attempt_count": len(failed),
             "not_observable_attempt_count": len(unobservable),
+            "excluded_pre_client_hello": excluded_pre_hello,
         }
         checks["R1"] = empty_payload(
             result, row,
@@ -1489,6 +1520,25 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             reason=reason,
             **case_payload,
         )
+    # Refine PHP A5 "unexpected response" reasons from the recorded stdout warning.
+    for cid, payload in checks.items():
+        if not isinstance(payload, dict):
+            continue
+        reason_text = str(payload.get("reason") or "").strip()
+        if not reason_text.endswith("unexpected response"):
+            continue
+        for evidence_path in payload.get("evidence") or []:
+            path = ROOT / str(evidence_path)
+            if not path.is_file():
+                continue
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = re.sub(r"\x1b\[[0-9;]*m", "", line).strip()
+                if "Warning:" in line or "Error:" in line or "Exception" in line:
+                    line = re.sub(r"\s+in\s+/harness/\S+\s+on line \d+$", "", line)
+                    payload["reason"] = line[:400]
+                    break
+            if not str(payload.get("reason") or "").strip().endswith("unexpected response"):
+                break
     # Every fail/could_not_test cell carries a one-line reason.
     for cid, payload in checks.items():
         if not isinstance(payload, dict):

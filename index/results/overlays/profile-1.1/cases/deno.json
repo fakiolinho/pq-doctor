@@ -880,6 +880,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -909,7 +910,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -930,6 +930,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -947,6 +948,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -964,6 +966,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -983,6 +986,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1000,6 +1004,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1017,6 +1022,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1079,7 +1085,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -1105,7 +1111,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -1564,128 +1570,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-a7e1cbedd75048f2",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.393,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-d3f8de04dbfc431a",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5508,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-9ca0c2298e814d1d",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.6571,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-5be42f15ee7f4df7",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7965,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-aa66920faa8f4736",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5295,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-741ccfb7ee6f458d",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7762,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -2330,24 +2215,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.3-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.3-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.3-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.3-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.3-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.3-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.3-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -2403,17 +2270,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.3-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.3-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-a7e1cbedd75048f2",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-d3f8de04dbfc431a",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-9ca0c2298e814d1d",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-5be42f15ee7f4df7",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-aa66920faa8f4736",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-741ccfb7ee6f458d",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "K2/A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts); failed attempts: 6",
+          "reason": "K2/A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 30,
           "subject_sent_named_alert_count": 0
         },
@@ -3385,6 +3296,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -3414,7 +3326,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -3435,6 +3346,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3453,6 +3365,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3471,6 +3384,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3491,6 +3405,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3509,6 +3424,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3527,6 +3443,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3590,7 +3507,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -3616,7 +3533,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -4179,128 +4096,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-32481c7d31b64490",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5617,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-ed3f4ca0269a4936",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.3472,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-442358bbf19a45f4",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.2369,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-e20c0122f95940eb",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.308,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-9699708ceb6e4a50",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.2083,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-9b4a18a900af4425",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.2135,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -4807,24 +4603,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.4-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.4-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.4-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.4-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.4-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.4-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.4-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -4880,17 +4658,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.4-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.4-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-32481c7d31b64490",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-ed3f4ca0269a4936",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-442358bbf19a45f4",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-e20c0122f95940eb",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-9699708ceb6e4a50",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-9b4a18a900af4425",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -5862,6 +5684,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -5891,7 +5714,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -5912,6 +5734,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -5930,6 +5753,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -5948,6 +5772,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -5968,6 +5793,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -5986,6 +5812,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6004,6 +5831,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6067,7 +5895,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -6093,7 +5921,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -6656,128 +6484,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-224a4728c2fe4963",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.059,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-62fcdfafbc864b7e",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7214,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-2c49d6925b574e04",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.9211,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-d90caf3a3f8c40c1",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.1268,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-5b2e5069eb5844a4",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.3836,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-2c238ee58ef845c8",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5644,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -7284,24 +6991,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.5-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.5-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.5-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.5-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.5-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.5-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.5-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -7357,17 +7046,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.5-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.5-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-224a4728c2fe4963",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-62fcdfafbc864b7e",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-2c49d6925b574e04",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-d90caf3a3f8c40c1",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-5b2e5069eb5844a4",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-2c238ee58ef845c8",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -8339,6 +8072,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -8368,7 +8102,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -8389,6 +8122,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8407,6 +8141,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8425,6 +8160,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8445,6 +8181,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8463,6 +8200,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8481,6 +8219,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8544,7 +8283,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -8570,7 +8309,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -9133,128 +8872,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-e975ff79007d4b5e",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.7727,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-a0233dc1adc74a29",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5941,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-e98394602cb7413b",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.9735,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-f62ab7fca2824113",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.3729,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-a6686ae744234862",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.3269,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-d3e554df244447ca",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.4743,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -9761,24 +9379,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.6-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.6-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.6-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.6-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.6-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.6-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.6-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -9834,17 +9434,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.6-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.6-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-e975ff79007d4b5e",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-a0233dc1adc74a29",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-e98394602cb7413b",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-f62ab7fca2824113",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-a6686ae744234862",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-d3e554df244447ca",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -10816,6 +10460,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -10845,7 +10490,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -10866,6 +10510,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10884,6 +10529,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10902,6 +10548,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10922,6 +10569,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10940,6 +10588,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10958,6 +10607,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -11021,7 +10671,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -11047,7 +10697,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -11610,128 +11260,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-d8cb5aacacfb442e",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.9098,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-717b6b1c46b34b56",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.664,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-e105d2a08059408b",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.6668,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-6b9b9b95f5604b3d",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 2.5031,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-8635e31efc7841a0",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.3123,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-ba2346e946154177",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7591,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -12238,24 +11767,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.7-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.7-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.7-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.7-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.7-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.7-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.7-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -12311,17 +11822,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.7-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.7-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-d8cb5aacacfb442e",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-717b6b1c46b34b56",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-e105d2a08059408b",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-6b9b9b95f5604b3d",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-8635e31efc7841a0",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-ba2346e946154177",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -13293,6 +12848,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -13322,7 +12878,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -13343,6 +12898,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13361,6 +12917,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13379,6 +12936,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13399,6 +12957,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13417,6 +12976,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13435,6 +12995,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13498,7 +13059,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -13524,7 +13085,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -14087,128 +13648,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-db590cb4500242a3",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 3.168,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-05f2a30c8fbb47d5",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.8301,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-1f516d49ebb94bc9",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.3191,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-a919788e2c2346e0",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.03,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-08d6bfdedb254a63",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.0408,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-6217711260fa417b",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "============================================================",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.2215,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -14715,24 +14155,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.8-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.8-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/deno-2.8-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/deno-2.8-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.8-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.8-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.8-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -14788,17 +14210,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.8-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/deno-2.8-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-db590cb4500242a3",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-05f2a30c8fbb47d5",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-1f516d49ebb94bc9",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-a919788e2c2346e0",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-08d6bfdedb254a63",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-6217711260fa417b",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -15729,6 +15195,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "SecP384r1",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -15758,7 +15225,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "SecP384r1",
-          "highest_preference_qualifies": true,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -15780,6 +15246,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15799,6 +15266,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15818,6 +15286,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15839,6 +15308,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15858,6 +15328,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15877,6 +15348,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15941,7 +15413,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference SecP384r1 (>= secp384r1) and negotiated groups X25519 disagree",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -15957,7 +15429,7 @@
             "openssl": true
           },
           "repeats": 3,
-          "result": "interop_gap",
+          "result": "fail",
           "selected_group": "X25519",
           "selected_groups": [
             "X25519",
@@ -15967,7 +15439,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -16427,13 +15899,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },

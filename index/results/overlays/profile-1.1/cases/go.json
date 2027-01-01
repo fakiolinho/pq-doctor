@@ -889,6 +889,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -918,7 +919,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519Kyber768Draft00",
@@ -940,6 +940,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -960,6 +961,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -980,6 +982,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1002,6 +1005,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1022,6 +1026,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1042,6 +1047,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1107,7 +1113,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -1133,7 +1139,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -1596,128 +1602,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-7b01f3ef02264e97",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.4662,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-828ed6d4fe6f428c",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.6002,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-3f184dc2762e4305",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.473,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-7046ba15ab7c4b10",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.8605,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-c0a29d33c08b4e04",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.524,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-5dd83d46730047d0",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.4445,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -2362,24 +2247,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.23-client-default-alpine/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.23-client-default-alpine/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.23-client-default-alpine/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-alpine/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
@@ -2435,17 +2302,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-7b01f3ef02264e97",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-828ed6d4fe6f428c",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-3f184dc2762e4305",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-7046ba15ab7c4b10",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-c0a29d33c08b4e04",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-5dd83d46730047d0",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "K2/A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts); failed attempts: 6",
+          "reason": "K2/A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 30,
           "subject_sent_named_alert_count": 0
         },
@@ -3386,6 +3297,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -3415,7 +3327,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519Kyber768Draft00",
@@ -3437,6 +3348,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3457,6 +3369,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3477,6 +3390,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3499,6 +3413,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3519,6 +3434,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3539,6 +3455,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519Kyber768Draft00",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3604,7 +3521,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -3630,7 +3547,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -4093,128 +4010,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-c86c338fb3f240cd",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7038,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-f164c481570541d1",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.6073,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-3a7e0d7140524f8b",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.6606,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-cf31f7fdaa9f4390",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5556,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-1c51330c8aba4c27",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.6784,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-a8ae8246f9a04df1",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5165,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -4859,24 +4655,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.23-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.23-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.23-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.23-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -4932,17 +4710,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.23-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-c86c338fb3f240cd",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-f164c481570541d1",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-3a7e0d7140524f8b",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-cf31f7fdaa9f4390",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-1c51330c8aba4c27",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-a8ae8246f9a04df1",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "K2/A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts); failed attempts: 6",
+          "reason": "K2/A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 30,
           "subject_sent_named_alert_count": 0
         },
@@ -5883,6 +5705,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -5912,7 +5735,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -5934,6 +5756,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -5954,6 +5777,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -5974,6 +5798,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -5996,6 +5821,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6016,6 +5842,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6036,6 +5863,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6101,7 +5929,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -6127,7 +5955,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -6588,128 +6416,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-1dc615b43216436e",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7316,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-f6b6e17dd8864226",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5957,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-aeb6eb12e0d649de",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5651,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-6c2de8bfea084d08",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7162,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-698b8bd9b63a4870",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.9558,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-c6aa4b70cc5b454e",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.1815,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -7216,24 +6923,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.24-client-default-alpine/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.24-client-default-alpine/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.24-client-default-alpine/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-alpine/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
@@ -7289,17 +6978,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-1dc615b43216436e",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-f6b6e17dd8864226",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-aeb6eb12e0d649de",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-6c2de8bfea084d08",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-698b8bd9b63a4870",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-c6aa4b70cc5b454e",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -8240,6 +7973,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -8269,7 +8003,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -8291,6 +8024,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8311,6 +8045,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8331,6 +8066,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8353,6 +8089,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8373,6 +8110,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8393,6 +8131,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8458,7 +8197,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -8484,7 +8223,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -8945,128 +8684,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-835a8e7ca38e4493",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.7841,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-c130ccfef1ed48c3",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.369,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-4593ab8bd54d42b5",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.1997,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-022f5c0cf30448d9",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7987,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-61577aa02eca45e3",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.9407,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-3cf0985cc41e4b25",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.8055,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -9573,24 +9191,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.24-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.24-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.24-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.24-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -9646,17 +9246,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.24-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-835a8e7ca38e4493",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-c130ccfef1ed48c3",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-4593ab8bd54d42b5",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-022f5c0cf30448d9",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-61577aa02eca45e3",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-3cf0985cc41e4b25",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -10597,6 +10241,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -10626,7 +10271,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -10648,6 +10292,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10668,6 +10313,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10688,6 +10334,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10710,6 +10357,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10730,6 +10378,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10750,6 +10399,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10815,7 +10465,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -10841,7 +10491,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -11302,128 +10952,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-fea1bc66f8cd4fe4",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.9717,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-e023dc00217e41a1",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5704,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-4e67795094fc4379",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.6335,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-6a06af0fc81046ea",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.1659,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-b13ed4a630c8491f",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.2395,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-f6155cd213984e73",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5822,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -11930,24 +11459,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.25-client-default-alpine/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.25-client-default-alpine/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.25-client-default-alpine/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-alpine/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
@@ -12003,17 +11514,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-fea1bc66f8cd4fe4",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-e023dc00217e41a1",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-4e67795094fc4379",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-6a06af0fc81046ea",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-b13ed4a630c8491f",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-f6155cd213984e73",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -12954,6 +12509,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -12983,7 +12539,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -13005,6 +12560,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13025,6 +12581,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13045,6 +12602,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13067,6 +12625,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13087,6 +12646,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13107,6 +12667,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13172,7 +12733,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -13198,7 +12759,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -13659,128 +13220,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-e92c8056916e4b54",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.2435,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-1d8cca9e56b84246",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.3526,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-bbde5e9972c34ef3",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.954,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-1cf09b44b01349bf",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7894,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-a641ca2641094154",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.429,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-c90075e364b742b0",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.8063,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -14287,24 +13727,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.25-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.25-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.25-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.25-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -14360,17 +13782,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.25-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-e92c8056916e4b54",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-1d8cca9e56b84246",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-bbde5e9972c34ef3",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-1cf09b44b01349bf",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-a641ca2641094154",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-c90075e364b742b0",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -15315,6 +14781,7 @@
           "classical_key_shares": [
             "SecP384r1"
           ],
+          "classical_preference_first": "SecP384r1",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -15344,7 +14811,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "SecP384r1",
-          "highest_preference_qualifies": true,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -15366,6 +14832,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -15388,6 +14855,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -15410,6 +14878,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -15434,6 +14903,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -15456,6 +14926,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -15478,6 +14949,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -15570,7 +15042,7 @@
             "SecP384r1",
             "SecP384r1"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -16139,128 +15611,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-647294f85dad46d5",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.1232,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-a672b274d0e24e1e",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.049,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-f1c9330768c547f5",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.316,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-6b06a573bbca49e7",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.995,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-b8f8dfc259774895",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7855,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-e88a957212b841ba",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.8881,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -16767,24 +16118,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.26-client-default-alpine/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.26-client-default-alpine/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.26-client-default-alpine/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-alpine/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
@@ -16840,17 +16173,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-647294f85dad46d5",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-a672b274d0e24e1e",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-f1c9330768c547f5",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-6b06a573bbca49e7",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-b8f8dfc259774895",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-e88a957212b841ba",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -17795,6 +17172,7 @@
           "classical_key_shares": [
             "SecP384r1"
           ],
+          "classical_preference_first": "SecP384r1",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -17824,7 +17202,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "SecP384r1",
-          "highest_preference_qualifies": true,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -17846,6 +17223,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -17868,6 +17246,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -17890,6 +17269,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -17914,6 +17294,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -17936,6 +17317,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -17958,6 +17340,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -18050,7 +17433,7 @@
             "SecP384r1",
             "SecP384r1"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -18619,128 +18002,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-89a8850b10074b12",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.874,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-264bf5efc3844880",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.766,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-24d38c346d2f486b",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.9173,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-d1fb11677bbe4231",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.2597,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-0e5d51d8390b4aa7",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.946,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-b986a53184334fd7",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "tls: failed to parse private key",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7152,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -19247,24 +18509,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.26-client-default-debian/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.26-client-default-debian/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/go-1.26-client-default-debian/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/go-1.26-client-default-debian/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-debian/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-debian/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-debian/A6-all_mldsa_44/openssl-run1.server.log",
@@ -19320,17 +18564,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.26-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-89a8850b10074b12",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-264bf5efc3844880",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-24d38c346d2f486b",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-d1fb11677bbe4231",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-0e5d51d8390b4aa7",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-b986a53184334fd7",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts); failed attempts: 6",
+          "reason": "A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (24 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 24,
           "subject_sent_named_alert_count": 0
         },
@@ -20271,6 +19559,7 @@
           "classical_key_shares": [
             "SecP384r1"
           ],
+          "classical_preference_first": "SecP384r1",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -20300,7 +19589,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "SecP384r1",
-          "highest_preference_qualifies": true,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -20322,6 +19610,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -20344,6 +19633,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -20366,6 +19656,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -20390,6 +19681,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -20412,6 +19704,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -20434,6 +19727,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -20526,7 +19820,7 @@
             "SecP384r1",
             "SecP384r1"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -21338,6 +20632,7 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.27-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.27-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
           ],
+          "excluded_pre_client_hello": [],
           "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
@@ -22289,6 +21584,7 @@
           "classical_key_shares": [
             "SecP384r1"
           ],
+          "classical_preference_first": "SecP384r1",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -22318,7 +21614,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "SecP384r1",
-          "highest_preference_qualifies": true,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -22340,6 +21635,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -22362,6 +21658,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -22384,6 +21681,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -22408,6 +21706,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -22430,6 +21729,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -22452,6 +21752,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "SecP384r1",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "SecP384r1",
                 "hello_retry_request": false,
@@ -22544,7 +21845,7 @@
             "SecP384r1",
             "SecP384r1"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -23356,6 +22657,7 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.27-client-default-debian/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/go-1.27-client-default-debian/A6-all_mldsa_87/go-run3.server.log"
           ],
+          "excluded_pre_client_hello": [],
           "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [

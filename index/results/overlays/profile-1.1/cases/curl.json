@@ -833,6 +833,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -862,7 +863,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -883,6 +883,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -907,6 +908,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -931,6 +933,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -957,6 +960,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -981,6 +985,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1005,6 +1010,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1074,7 +1080,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -1100,7 +1106,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -2273,6 +2279,7 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/curl-8.13-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
           ],
+          "excluded_pre_client_hello": [],
           "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
@@ -3162,6 +3169,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -3191,7 +3199,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -3213,6 +3220,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3236,6 +3244,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3259,6 +3268,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3284,6 +3294,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3307,6 +3318,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3330,6 +3342,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3398,7 +3411,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -3424,7 +3437,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -3892,13 +3905,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -4777,6 +4791,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -4806,7 +4821,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -4828,6 +4842,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -4851,6 +4866,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -4874,6 +4890,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -4899,6 +4916,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -4922,6 +4940,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -4945,6 +4964,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -5013,7 +5033,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -5039,7 +5059,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -5507,13 +5527,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -6392,6 +6413,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -6421,7 +6443,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -6443,6 +6464,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6466,6 +6488,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6489,6 +6512,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6514,6 +6538,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6537,6 +6562,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6560,6 +6586,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6628,7 +6655,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -6654,7 +6681,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -7122,13 +7149,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -8007,6 +8035,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -8036,7 +8065,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -8058,6 +8086,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8081,6 +8110,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8104,6 +8134,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8129,6 +8160,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8152,6 +8184,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8175,6 +8208,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8243,7 +8277,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -8269,7 +8303,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -8737,13 +8771,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -9622,6 +9657,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -9651,7 +9687,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -9673,6 +9708,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -9696,6 +9732,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -9719,6 +9756,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -9744,6 +9782,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -9767,6 +9806,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -9790,6 +9830,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -9858,7 +9899,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -9884,7 +9925,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -10352,13 +10393,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -11237,6 +11279,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -11266,7 +11309,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -11288,6 +11330,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -11311,6 +11354,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -11334,6 +11378,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -11359,6 +11404,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -11382,6 +11428,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -11405,6 +11452,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -11473,7 +11521,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -11499,7 +11547,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -11967,13 +12015,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -12852,6 +12901,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -12881,7 +12931,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -12903,6 +12952,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12926,6 +12976,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12949,6 +13000,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12974,6 +13026,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12997,6 +13050,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13020,6 +13074,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13088,7 +13143,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -13114,7 +13169,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -13582,13 +13637,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -14467,6 +14523,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -14496,7 +14553,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -14518,6 +14574,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -14541,6 +14598,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -14564,6 +14622,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -14589,6 +14648,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -14612,6 +14672,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -14635,6 +14696,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -14703,7 +14765,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -14729,7 +14791,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -15197,13 +15259,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -16082,6 +16145,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -16111,7 +16175,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -16133,6 +16196,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -16156,6 +16220,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -16179,6 +16244,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -16204,6 +16270,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -16227,6 +16294,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -16250,6 +16318,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -16318,7 +16387,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -16344,7 +16413,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -16812,13 +16881,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -17697,6 +17767,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -17726,7 +17797,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -17748,6 +17818,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17771,6 +17842,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17794,6 +17866,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17819,6 +17892,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17842,6 +17916,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17865,6 +17940,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17933,7 +18009,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -17959,7 +18035,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -18427,13 +18503,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -19312,6 +19389,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -19341,7 +19419,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -19363,6 +19440,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19386,6 +19464,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19409,6 +19488,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19434,6 +19514,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19457,6 +19538,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19480,6 +19562,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19548,7 +19631,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -19574,7 +19657,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -20042,13 +20125,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },

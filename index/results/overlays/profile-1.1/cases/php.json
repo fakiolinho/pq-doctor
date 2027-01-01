@@ -542,7 +542,7 @@
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "client error before TLS handshake: unexpected response",
+          "reason": "Warning: file_get_contents(): Unable to set local cert chain file `/tmp/pq-client-OIhoCf'; Check that your cafile/capath settings include details of your certificate and its issuer",
           "repeats": 3,
           "result": "fail"
         },
@@ -951,6 +951,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -980,7 +981,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -1001,6 +1001,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1020,6 +1021,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1039,6 +1041,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1060,6 +1063,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1079,6 +1083,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1098,6 +1103,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -1162,7 +1168,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -1188,7 +1194,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -1651,128 +1657,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-b1c95d1febdf452b",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.8265,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-c455d260804d4d22",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.648,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-994a5fb96176413c",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.5608,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-03e3c94d5d954586",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.1263,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-bb180d661ed744e5",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.3427,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-e9b992d3b8274e6a",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.4806,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -2417,24 +2302,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.0-client-default-alpine/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.0-client-default-alpine/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.0-client-default-alpine/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-alpine/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
@@ -2490,17 +2357,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-b1c95d1febdf452b",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-c455d260804d4d22",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-994a5fb96176413c",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-03e3c94d5d954586",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-bb180d661ed744e5",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-e9b992d3b8274e6a",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "K2/A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts); failed attempts: 6",
+          "reason": "K2/A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 30,
           "subject_sent_named_alert_count": 0
         },
@@ -3094,7 +3005,7 @@
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "client error before TLS handshake: unexpected response",
+          "reason": "Warning: file_get_contents(): Unable to set local cert chain file `/tmp/pq-client-Z6AYK0'; Check that your cafile/capath settings include details of your certificate and its issuer",
           "repeats": 3,
           "result": "fail"
         },
@@ -3503,6 +3414,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -3532,7 +3444,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -3553,6 +3464,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3572,6 +3484,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3591,6 +3504,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3612,6 +3526,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3631,6 +3546,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3650,6 +3566,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -3714,7 +3631,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -3740,7 +3657,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -4203,128 +4120,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-6d71fe1bf4c3414b",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.4812,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-4339a7b18d554aa0",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.2473,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-b6cfafc17e234377",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.3771,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-727466490f194dc0",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.2274,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-288f33d6e70f4a04",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.6111,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-cfbcb81e82e94045",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7128,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -4969,24 +4765,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.0-client-default-debian-cli/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.0-client-default-debian-cli/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.0-client-default-debian-cli/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A6-all_mldsa_44/openssl-run1.server.log",
@@ -5042,17 +4820,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.0-client-default-debian-cli/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-6d71fe1bf4c3414b",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-4339a7b18d554aa0",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-b6cfafc17e234377",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-727466490f194dc0",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-288f33d6e70f4a04",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-cfbcb81e82e94045",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "K2/A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts); failed attempts: 6",
+          "reason": "K2/A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 30,
           "subject_sent_named_alert_count": 0
         },
@@ -5648,7 +5470,7 @@
               "stack": "Go 1.27.5 crypto/tls"
             }
           ],
-          "reason": "client error before TLS handshake: unexpected response",
+          "reason": "Warning: file_get_contents(): Unable to set local cert chain file `/tmp/pq-client-EhfbEi'; Check that your cafile/capath settings include details of your certificate and its issuer",
           "repeats": 3,
           "result": "fail"
         },
@@ -6057,6 +5879,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -6086,7 +5909,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519"
@@ -6107,6 +5929,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6131,6 +5954,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6155,6 +5979,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6181,6 +6006,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6205,6 +6031,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6229,6 +6056,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -6298,7 +6126,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -6324,7 +6152,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -6797,128 +6625,7 @@
         },
         "R1": {
           "alert_cases": {
-            "failed": [
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-86d57ace25fe4b0d",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 4.6656,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-6769de63d1a04f47",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 4.3076,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-f0f75213a2994369",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "openssl",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.82,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 1,
-                "attempt_id": "a-774722ae3bcc4bef",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.8035,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 2,
-                "attempt_id": "a-903aa563c4164efe",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 1.0499,
-                "status": "fail"
-              },
-              {
-                "alert_description": null,
-                "alert_direction": null,
-                "alert_level": null,
-                "alert_name": null,
-                "alert_sender": null,
-                "alert_source": "none",
-                "attempt": 3,
-                "attempt_id": "a-6d7cc8063ce34c3f",
-                "check": "A5",
-                "client_exit_code": 1,
-                "error_text": "unexpected response",
-                "exited_within_handshake_limit": true,
-                "handshake_limit_seconds": 15.0,
-                "missing_half": "refusing side sent no named TLS alert",
-                "peer": "go",
-                "retry_on_weaker_settings": false,
-                "seconds_to_exit": 0.7348,
-                "status": "fail"
-              }
-            ],
+            "failed": [],
             "not_observable": [],
             "subject_received_named_alert_clean_exit": [
               {
@@ -7563,24 +7270,6 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.1-client-default-alpine/a3/A3/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.1-client-default-alpine/a3/A3/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-1.1/php-8.1-client-default-alpine/a3/controls/controls.json",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/openssl-run3.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run1.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run1.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run1.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run2.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run2.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run2.server.log",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run3.stdout.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run3.stderr.txt",
-            "index/results/overlays/profile-1.1/fast-pass/20270101T181213Z-2be50e/evidence/profile-checks-v2/php-8.1-client-default-alpine/A5/go-run3.server.log",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.1-client-default-alpine/A6-all_mldsa_44/openssl-run1.stdout.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.1-client-default-alpine/A6-all_mldsa_44/openssl-run1.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.1-client-default-alpine/A6-all_mldsa_44/openssl-run1.server.log",
@@ -7636,17 +7325,61 @@
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.1-client-default-alpine/A6-all_mldsa_87/go-run3.stderr.txt",
             "index/results/overlays/profile-1.1/fast-pass/20270101T172940Z-ecdfa5/evidence/profile-checks-v2/php-8.1-client-default-alpine/A6-all_mldsa_87/go-run3.server.log"
           ],
-          "failed_attempt_count": 6,
+          "excluded_pre_client_hello": [
+            {
+              "attempt": 1,
+              "attempt_id": "a-86d57ace25fe4b0d",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-6769de63d1a04f47",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-f0f75213a2994369",
+              "check": "A5",
+              "peer": "openssl",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 1,
+              "attempt_id": "a-774722ae3bcc4bef",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 2,
+              "attempt_id": "a-903aa563c4164efe",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            },
+            {
+              "attempt": 3,
+              "attempt_id": "a-6d7cc8063ce34c3f",
+              "check": "A5",
+              "peer": "go",
+              "reason": "ended before any ClientHello on the wire"
+            }
+          ],
+          "failed_attempt_count": 0,
           "not_observable_attempt_count": 0,
           "peers": [
             {
-              "result": "fail",
+              "result": "pass",
               "stack": "unrecorded"
             }
           ],
-          "reason": "K2/A3/A5/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts); failed attempts: 6",
+          "reason": "K2/A3/A6 failed; subject sent named alert none (0 attempts); subject received named alert handshake_failure and exited with error within limit (30 attempts)",
           "repeats": 1,
-          "result": "fail",
+          "result": "pass",
           "subject_received_named_alert_clean_exit_count": 30,
           "subject_sent_named_alert_count": 0
         },
@@ -8643,6 +8376,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -8672,7 +8406,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -8694,6 +8427,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8717,6 +8451,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8740,6 +8475,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8765,6 +8501,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8788,6 +8525,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8811,6 +8549,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -8879,7 +8618,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -8905,7 +8644,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -9373,13 +9112,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -10376,6 +10116,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -10405,7 +10146,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -10427,6 +10167,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10450,6 +10191,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10473,6 +10215,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10498,6 +10241,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10521,6 +10265,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10544,6 +10289,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -10612,7 +10358,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -10638,7 +10384,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -11106,13 +10852,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -12109,6 +11856,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -12138,7 +11886,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -12160,6 +11907,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12183,6 +11931,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12206,6 +11955,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12231,6 +11981,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12254,6 +12005,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12277,6 +12029,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -12345,7 +12098,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -12371,7 +12124,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -12839,13 +12592,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -13842,6 +13596,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -13871,7 +13626,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -13893,6 +13647,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13916,6 +13671,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13939,6 +13695,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13964,6 +13721,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -13987,6 +13745,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -14010,6 +13769,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -14078,7 +13838,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -14104,7 +13864,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -14572,13 +14332,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -15575,6 +15336,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -15604,7 +15366,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -15626,6 +15387,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15649,6 +15411,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15672,6 +15435,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15697,6 +15461,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15720,6 +15485,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15743,6 +15509,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -15811,7 +15578,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -15837,7 +15604,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -16305,13 +16072,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -17308,6 +17076,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -17337,7 +17106,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -17359,6 +17127,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17382,6 +17151,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17405,6 +17175,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17430,6 +17201,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17453,6 +17225,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17476,6 +17249,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -17544,7 +17318,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -17570,7 +17344,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -18038,13 +17812,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -19041,6 +18816,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -19070,7 +18846,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -19092,6 +18867,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19115,6 +18891,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19138,6 +18915,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19163,6 +18941,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19186,6 +18965,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19209,6 +18989,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -19277,7 +19058,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -19303,7 +19084,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -19771,13 +19552,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -20774,6 +20556,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -20803,7 +20586,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -20825,6 +20607,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -20848,6 +20631,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -20871,6 +20655,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -20896,6 +20681,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -20919,6 +20705,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -20942,6 +20729,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -21010,7 +20798,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -21036,7 +20824,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -21504,13 +21292,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -22507,6 +22296,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -22536,7 +22326,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -22558,6 +22347,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -22581,6 +22371,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -22604,6 +22395,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -22629,6 +22421,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -22652,6 +22445,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -22675,6 +22469,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -22743,7 +22538,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -22769,7 +22564,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -23237,13 +23032,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -24240,6 +24036,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -24269,7 +24066,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -24291,6 +24087,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -24314,6 +24111,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -24337,6 +24135,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -24362,6 +24161,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -24385,6 +24185,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -24408,6 +24209,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -24476,7 +24278,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -24502,7 +24304,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -24970,13 +24772,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
@@ -25973,6 +25776,7 @@
           "classical_key_shares": [
             "X25519"
           ],
+          "classical_preference_first": "X25519",
           "controls_passed": true,
           "controls_provenance": {
             "key": "130c6a057673762628986890d8390598fce5f0c6f7b49aa3af16b8e2942db000",
@@ -26002,7 +25806,6 @@
           ],
           "evidence_commit": "af9f15ebd",
           "highest_preference_classical_group": "X25519",
-          "highest_preference_qualifies": false,
           "hrr": false,
           "key_share_groups": [
             "X25519MLKEM768",
@@ -26024,6 +25827,7 @@
             "go": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -26047,6 +25851,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -26070,6 +25875,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -26095,6 +25901,7 @@
             "openssl": [
               {
                 "attempt": 1,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -26118,6 +25925,7 @@
               },
               {
                 "attempt": 2,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -26141,6 +25949,7 @@
               },
               {
                 "attempt": 3,
+                "classical_preference_first": "X25519",
                 "first_key_share": "X25519MLKEM768",
                 "first_supported_key_share": "X25519",
                 "hello_retry_request": false,
@@ -26209,7 +26018,7 @@
             }
           ],
           "preference_only": true,
-          "reason": "highest classical preference X25519 is below secp384r1 and both peers negotiated X25519",
+          "reason": "both peers negotiated a curve below secp384r1: X25519",
           "reference_server": {
             "certificate": "EC P-384",
             "first_key_share_acceptance": "both reference servers must accept the client's first key share without HelloRetryRequest",
@@ -26235,7 +26044,7 @@
             "X25519",
             "X25519"
           ],
-          "selection_basis": "classical preference and negotiated groups",
+          "selection_basis": "negotiated group on both reference peers",
           "server_groups": [
             "X25519",
             "secp256r1",
@@ -26703,13 +26512,14 @@
         "R1": {
           "controls_passed": null,
           "evidence": [],
+          "excluded_pre_client_hello": [],
           "peers": [
             {
               "result": "not_applicable",
               "stack": "unrecorded"
             }
           ],
-          "reason": "no handshake check failed with a failed handshake attempt in this run",
+          "reason": "no failed handshake attempt with a ClientHello on the wire remains",
           "repeats": 1,
           "result": "not_applicable"
         },
