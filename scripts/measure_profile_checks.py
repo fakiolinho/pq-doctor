@@ -252,6 +252,7 @@ CERTIFICATE_REQUIRED_PATTERNS = (
 RUNTIME_CLIENT_CERT_PATTERNS = (
     "failed to parse private key",
     "failed to load private key",
+    "failed to load certificate",
     "could not load pem client certificate",
     "unable to load private key",
     "unable to load certificate",
@@ -804,7 +805,7 @@ class DockerLab:
         tls_mount: Path,
         extra_mounts: list[tuple[Path, str]] | None,
     ) -> dict[str, Any]:
-        key = (image, str(tls_mount.resolve()), tuple((str(Path(p).resolve()), c) for p, c in (extra_mounts or [])))
+        key = (image, tuple((str(Path(p).resolve()), c) for p, c in (extra_mounts or [])))
         current = self.client_container
         if current is not None and current.get("key") == key:
             inspect = run(["docker", "inspect", "-f", "{{.State.Running}}", current["name"]], check=False, timeout=20)
@@ -820,25 +821,38 @@ class DockerLab:
         args = [
             "docker", "run", "-d", "--rm", "--name", name,
             "--network", self.network,
-            "-v", f"{tls_mount.resolve()}:/harness/tls:ro",
             "-v", f"{(ROOT / 'index' / 'harness' / 'clients').resolve()}:/harness/clients:ro",
             "-v", f"{run_dir.resolve()}:/harness/run",
         ]
+        if self.proxy_ip:
+            args += ["--add-host", f"subject:{self.proxy_ip}"]
         for host_path, container_path in (extra_mounts or []):
             args += ["-v", f"{Path(host_path).resolve()}:{container_path}:ro"]
         args += ["--entrypoint", "sh", image, "-c", "while true; do sleep 3600; done"]
         run(args, timeout=120)
         add_timing("client_container_start", time.time() - started)
-        # Wait until the container is running and has a writable /etc/hosts.
         deadline = time.time() + 15
         while time.time() < deadline:
             inspect = run(["docker", "inspect", "-f", "{{.State.Running}}", name], check=False, timeout=20)
             if inspect.returncode == 0 and inspect.stdout.strip() == "true":
                 break
             time.sleep(0.05)
+        # Prepare a container-local TLS directory; cert/key files are uploaded
+        # with docker cp so host bind-mount propagation cannot corrupt reads.
+        run(["docker", "exec", "-u", "0", name, "sh", "-c",
+             "rm -rf /harness/tls && mkdir -p /harness/tls"], timeout=30)
         current = {"key": key, "name": name, "run_dir": run_dir, "tls_mount": tls_mount}
         self.client_container = current
         return current
+
+    def upload_persistent_tls(self, tls_mount: Path) -> None:
+        current = self.client_container
+        if current is None:
+            raise RuntimeError("persistent client container is not running")
+        name = str(current["name"])
+        run(["docker", "exec", "-u", "0", name, "sh", "-c",
+             "rm -rf /harness/tls && mkdir -p /harness/tls"], timeout=30)
+        run(["docker", "cp", f"{Path(tls_mount).resolve()}/.", f"{name}:/harness/tls"], timeout=30)
 
     def stop_persistent_client(self) -> None:
         current = self.client_container
@@ -1128,18 +1142,10 @@ def run_client(
     if persistent:
         client_handle = lab.ensure_persistent_client(image, tls_mount, extra_mounts)
         run_dir = Path(client_handle["run_dir"])
-        if server_ip:
-            hosts_cmd = (
-                "grep -v '[[:space:]]subject$' /etc/hosts > /tmp/pq-hosts 2>/dev/null || true; "
-                f"echo '{server_ip} subject' >> /tmp/pq-hosts; cat /tmp/pq-hosts > /etc/hosts"
-            )
-            run(["docker", "exec", str(client_handle["name"]), "sh", "-c", hosts_cmd], check=False, timeout=20)
         attempt_dir = run_dir
-        marker_name = f"start-{uuid.uuid4().hex}"
-        start_marker = attempt_dir / marker_name
+        start_marker = attempt_dir / f"start-{uuid.uuid4().hex}"
         script = (
             f"echo 'attempt_id={attempt_id}' >&2\n"
-            ": > /harness/run/" + marker_name + "\n"
             + client_command + "\n"
         )
         stdout_path = attempt_dir / "stdout.txt"
@@ -1190,10 +1196,15 @@ def run_client(
         while True:
             rc_now = proc.poll()
             now = time.time()
-            if start_time is None and start_marker.exists() and start_marker.stat().st_size >= 0:
-                start_time = now
-                phase["client_start_seconds"] = round(start_time - launch, 4)
-                add_timing("client_start", start_time - launch)
+            if start_time is None:
+                try:
+                    started_seen = stderr_path.exists() and stderr_path.stat().st_size > 0
+                except OSError:
+                    started_seen = False
+                if started_seen:
+                    start_time = now
+                    phase["client_start_seconds"] = round(start_time - launch, 4)
+                    add_timing("client_start", start_time - launch)
             if start_time is None and now - launch > start_limit:
                 failure_phase = "client_start"
                 reason = f"client start and compile timed out after {start_limit:.1f}s"
@@ -1374,6 +1385,9 @@ def run_handshake(
     proxy_ip = str(getattr(lab, "proxy_ip", "") or "")
     proxy_dir = getattr(lab, "proxy_dir", None)
     connect_ip = proxy_ip or server_ip
+    if CLIENT_PERSISTENT.get():
+        lab.ensure_persistent_client(client_image, tls_mount, CLIENT_EXTRA_MOUNTS.get())
+        lab.upload_persistent_tls(tls_mount)
     for attempt in range(1, repeats + 1):
         attempt_id = f"a-{uuid.uuid4().hex[:16]}"
         if proxy_dir is not None:

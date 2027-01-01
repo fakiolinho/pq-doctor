@@ -355,7 +355,7 @@ def prebuild_clients(prep: Prepared, rows: list[dict[str, Any]], workers: int) -
             prep.client_override[key] = f"dotnet /pq-cache/{slug}/Request.dll {target}"
 
 
-def calibrate_start_limits(prep: Prepared, rows: list[dict[str, Any]], workers: int, attempts: int = 5) -> None:
+def calibrate_start_limits(prep: Prepared, rows: list[dict[str, Any]], workers: int, attempts: int = 9) -> None:
     case_map = {}
     for product in lib.load_products():
         for case in product.get("cases") or []:
@@ -387,27 +387,16 @@ def calibrate_start_limits(prep: Prepared, rows: list[dict[str, Any]], workers: 
         values: list[float] = []
         if container_rc.returncode == 0:
             for _ in range(attempts):
-                marker = d / f"start-{uuid.uuid4().hex}"
                 launched = time.time()
-                proc = subprocess.Popen(
-                    ["docker", "exec", name, "sh", "-c", f": > /harness/run/{marker.name}"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                )
-                elapsed = None
-                while time.time() - launched < 15:
-                    if marker.exists():
-                        elapsed = time.time() - launched
-                        break
-                    if proc.poll() is not None:
-                        elapsed = time.time() - launched
-                        break
-                    time.sleep(0.002)
                 try:
-                    proc.wait(timeout=2)
-                except Exception:
-                    proc.kill()
-                if elapsed is not None:
-                    values.append(elapsed)
+                    subprocess.run(
+                        ["docker", "exec", name, "sh", "-c", "echo start >&2"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        timeout=15, check=False,
+                    )
+                except subprocess.TimeoutExpired:
+                    continue
+                values.append(time.time() - launched)
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=30)
         shutil.rmtree(d, ignore_errors=True)
         with lock:
@@ -1042,13 +1031,6 @@ def main() -> int:
     write_json(prep.out_dir / "start-limit-report.json", start_report)
     wall = time.time() - overall_start
     refresh_overlay(cells.judging_date())
-    # Final evidence + timing commit.
-    paths = [
-        "index/results/overlays/profile-1.1",
-    ]
-    if not args.no_batch_commit:
-        commit_batch(paths, f"overnight(fast-profile): complete {len(rows)} rows in {wall:.0f}s")
-
     gate_result: dict[str, Any] = {}
     if not args.skip_gates:
         cases = {}
@@ -1066,7 +1048,10 @@ def main() -> int:
 
     ran_count = sum(len(item["ran"]) for item in combined_completed)
     reused_count = sum(len(item["reused"]) for item in completed)
-    failed = [item for item in combined_completed if not item["ok"]]
+    final_by_key: dict[str, dict[str, Any]] = {}
+    for item in combined_completed:
+        final_by_key[str(item["key"])] = item
+    failed = [item for key, item in sorted(final_by_key.items()) if not item["ok"]]
     summary = {
         "run_id": prep.run_id,
         "harness_commit": prep.run_harness_commit,
@@ -1074,8 +1059,8 @@ def main() -> int:
         "cells_total": len(rows) * len(CHECKS),
         "cells_run": ran_count,
         "cells_reused": reused_count,
-        "rows_ok": len(rows) - len({item["key"] for item in failed}),
-        "rows_failed": len({item["key"] for item in failed}),
+        "rows_ok": len(rows) - len(failed),
+        "rows_failed": len(failed),
         "wall_seconds": round(wall, 2),
         "total_process_seconds": round(time.time() - process_start, 2),
         "rows_per_minute": round(len(completed) / max(wall / 60.0, 0.001), 3),
@@ -1093,6 +1078,12 @@ def main() -> int:
     with_resource["finished_at"] = now()
     write_json(prep.out_dir / "resource-summary.json", with_resource)
     write_json(prep.out_dir / "summary.json", summary)
+    # Commit the complete run including summary and resource sample.
+    if not args.no_batch_commit:
+        commit_batch(
+            ["index/results/overlays/profile-1.1"],
+            f"overnight(fast-profile): complete {len(rows)} rows in {wall:.0f}s",
+        )
     print(json.dumps(summary, indent=2), flush=True)
     if failed:
         return 1
