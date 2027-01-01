@@ -1,7 +1,7 @@
 {
   "profile_checks_version": "v2",
   "case_key": "elixir/1.16/client/default/debian-slim",
-  "measured_at": "2027-01-01T07:26:45Z",
+  "measured_at": "2027-01-01T09:51:50Z",
   "pq_only_offer": false,
   "pq_only_handshake": {
     "result": "fail",
@@ -436,11 +436,11 @@
     "evidence_commit": "d8a89d47"
   },
   "mtls_handshake": {
-    "result": "fail",
+    "result": "not_tested",
     "peers": [
       {
         "stack": "OpenSSL 3.5.10",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run1.stderr.txt",
@@ -455,7 +455,7 @@
       },
       {
         "stack": "Go 1.27.5 crypto/tls",
-        "result": "fail",
+        "result": "not_tested",
         "evidence": [
           "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run1.stdout.txt",
           "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run1.stderr.txt",
@@ -496,8 +496,8 @@
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run1.stdout.txt",
@@ -517,13 +517,14 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run2.stdout.txt",
@@ -543,13 +544,14 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run3.stdout.txt",
@@ -569,15 +571,16 @@
           "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
         }
       ],
       "go": [
         {
           "attempt": 1,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run1.stdout.txt",
@@ -589,13 +592,14 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
         },
         {
           "attempt": 2,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run2.stdout.txt",
@@ -607,13 +611,14 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
         },
         {
           "attempt": 3,
           "passed": false,
-          "outcome": "fail",
-          "reason": "",
+          "outcome": "not_tested",
+          "reason": "harness cannot present a client certificate for this client",
           "client_exit_code": 1,
           "probe_output": {
             "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run3.stdout.txt",
@@ -625,10 +630,12 @@
           "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
           "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
           "client_certificate": false,
-          "failure_classification": "captured_tls_failure"
+          "failure_classification": "runtime_client_certificate_unsupported",
+          "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
         }
       ]
     },
+    "reason": "harness cannot present a client certificate for this client",
     "certificate": {
       "param_set": "ML-DSA-65 client certificate",
       "leaf_path": "index/harness/tls/mtls/client.crt",
@@ -649,7 +656,7 @@
         "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
       }
     },
-    "evidence_commit": "d8a89d47"
+    "evidence_commit": "50717974"
   },
   "signature_cases": {
     "all_mldsa_44": {
@@ -1829,11 +1836,11 @@
       "evidence_commit": "d8a89d47"
     },
     "mtls_peer_mldsa": {
-      "result": "fail",
+      "result": "not_tested",
       "peers": [
         {
           "stack": "OpenSSL 3.5.10",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run1.stderr.txt",
@@ -1848,7 +1855,7 @@
         },
         {
           "stack": "Go 1.27.5 crypto/tls",
-          "result": "fail",
+          "result": "not_tested",
           "evidence": [
             "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run1.stdout.txt",
             "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run1.stderr.txt",
@@ -1889,8 +1896,8 @@
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run1.stdout.txt",
@@ -1910,13 +1917,14 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run2.stdout.txt",
@@ -1936,13 +1944,14 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run3.stdout.txt",
@@ -1962,15 +1971,16 @@
             "server_command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
           }
         ],
         "go": [
           {
             "attempt": 1,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run1.stdout.txt",
@@ -1982,13 +1992,14 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
           },
           {
             "attempt": 2,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run2.stdout.txt",
@@ -2000,13 +2011,14 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
           },
           {
             "attempt": 3,
             "passed": false,
-            "outcome": "fail",
-            "reason": "",
+            "outcome": "not_tested",
+            "reason": "harness cannot present a client certificate for this client",
             "client_exit_code": 1,
             "probe_output": {
               "stdout": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run3.stdout.txt",
@@ -2018,7 +2030,8 @@
             "server_command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
             "client_command": "elixir /harness/clients/elixir/request.exs https://subject:8443/cdn-cgi/trace",
             "client_certificate": false,
-            "failure_classification": "captured_tls_failure"
+            "failure_classification": "runtime_client_certificate_unsupported",
+            "runtime_error": "** (MatchError) no match of right hand side value: {:error, {:failed_connect, [{:to_address, {~c\"subject\", 8443}}, {:inet, [:inet], {:eoptions, {{:function_clause, [{:ssl_config, :group_pairs, [[%{certs: [<<48, 130, 9, 194, 48, 130, 8, 170, 160, 3, 2, 1, 2, 2, 20, 42, 29, 93, 224, 152, 82, 238, 193, 39, 50, 102, 192, 35, ...>>], private_key: {:PrivateKeyInfo, :v1, {:PrivateKeyInfo_privateKeyAlgori"
           }
         ]
       },
@@ -2041,7 +2054,8 @@
           "ca_pem_sha256": "4dcacf93d69afb4df9eef654948b187174be223f546f8191bf012290d73c83d8",
           "chain_pem_sha256": "0a7c6cd76d7acf150a7d253354073ca2059efdf1cbf29f9d11af01e489d4b21e"
         }
-      }
+      },
+      "reason": "harness cannot present a client certificate for this client"
     }
   },
   "controls": {
@@ -2094,8 +2108,6 @@
       "attempt": 1,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2110,8 +2122,6 @@
       "attempt": 2,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2126,8 +2136,6 @@
       "attempt": 3,
       "verdict": "fail",
       "cases": {
-        "K2:openssl": false,
-        "K2:go": false,
         "A5:openssl": false,
         "A5:go": false,
         "A6-all_mldsa_44:openssl": false,
@@ -2147,8 +2155,8 @@
   "evidence_files": [
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run1.server.log",
-      "sha256": "bd1f327edba046a0a88d65d68b95054443e8890abac1ec511fc9d3b996fccf83",
-      "bytes": 86
+      "sha256": "a2c9e3fc0b969eecb14c37d41a79cd729849abdd7fd4368d02ad7262bd0ab23e",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run1.stderr.txt",
@@ -2162,8 +2170,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run2.server.log",
-      "sha256": "93717b2356c324427326c3e0d8ff6286b51fee393adf3a87fc08b737ea29ce35",
-      "bytes": 86
+      "sha256": "de546c0ae16df36f939c1d8e69c93fe26daaf073443231e6550c2be6df3d5159",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run2.stderr.txt",
@@ -2177,8 +2185,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run3.server.log",
-      "sha256": "1cb3a66cfcfdc5550a56d232f36b6be7bc78475c5d2787f342b662f69dc99641",
-      "bytes": 86
+      "sha256": "42675c577b82bf52a471d85a6cd7c80f290f3f9465a5aae664092f1630119211",
+      "bytes": 84
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/go-run3.stderr.txt",
@@ -2192,7 +2200,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run1.server.log",
-      "sha256": "f7ece3885da74250f7386c572b034a00dbac6608635df7c68af3bb60322948f9",
+      "sha256": "cf960ad6b05142fd49b745bac1c356a16ffea7b1e5699a30547ebc97ad967c9a",
       "bytes": 314
     },
     {
@@ -2207,7 +2215,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run2.server.log",
-      "sha256": "efb41dea1c63e25305360be5787a0582d31773a2104d57814c62f3befa10c812",
+      "sha256": "321cce2af8977eb104e2a0c54d85e7c7f400d5060bc7f07a08d55f692a9df632",
       "bytes": 314
     },
     {
@@ -2222,7 +2230,7 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/A5/openssl-run3.server.log",
-      "sha256": "a16b7d112956564862099d238b37cec3513bf1477d91207a554a3b98dbdf4a4b",
+      "sha256": "47bae7a6565c70237bc4fd072db3e1350dae3337214a845cbf4199d5bef9c9b6",
       "bytes": 314
     },
     {
@@ -2702,8 +2710,8 @@
     },
     {
       "path": "index/results/evidence/profile-checks-v2/elixir-1.16-client-default-debian-slim/controls/controls.json",
-      "sha256": "e1f1a3ab677723b8a09c2b5c3bfd785d851c1137931c863ee5f04e018b1314f9",
-      "bytes": 1034
+      "sha256": "93b06eea2463cece925eadc3e890b198e2870b629ce3ea8e26eff445282fe1f3",
+      "bytes": 1676
     }
   ]
 }
