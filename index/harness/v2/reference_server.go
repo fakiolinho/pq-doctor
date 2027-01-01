@@ -30,7 +30,7 @@ func main() {
 		os.Exit(2)
 	}
 	certPath, keyPath, caPath, mode := os.Args[1], os.Args[2], os.Args[3], os.Args[4]
-	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true}
 	cert, err := tls.LoadX509KeyPair(certPath, keyPath)
 	if err != nil {
 		panic(err)

@@ -397,7 +397,7 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "selected_groups", "peer_selected_groups", "supported_groups", "preference_only", "reference_server",
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
         "ssh_host_key_tiers", "chosen_group", "evidence_commit", "parameter_sets",
-        "cell_provenance", "controls_provenance",
+        "cell_provenance", "controls_provenance", "attempt_attribution",
     ):
         if extra in payload:
             out[extra] = payload[extra]
@@ -479,6 +479,13 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
             if isinstance(entry.get("controls_provenance"), dict):
                 payload["controls_provenance"] = entry["controls_provenance"]
                 break
+        merged_attribution = []
+        for entry in present:
+            for item in (entry.get("attempt_attribution") or []):
+                if isinstance(item, dict):
+                    merged_attribution.append(item)
+        if merged_attribution:
+            payload["attempt_attribution"] = merged_attribution
         if result == "could_not_test":
             reasons = [str((cases.get(name) or {}).get("reason") or "") for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")]
             reason = next((r for r in reasons if r), "")
@@ -651,7 +658,7 @@ def extract_tls_alert_and_hello(evidence_paths: list[str]) -> tuple[str, bool, b
 
 def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
     by_key = {str(row.get("key")): row for row in rows}
-    violations: dict[str, list[dict[str, str]]] = {"a2_a6": [], "evidence_commit": [], "fail_without_capture": []}
+    violations: dict[str, list[dict[str, str]]] = {"a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": []}
     param_field = {"ML-DSA-44": "all_mldsa_44", "ML-DSA-65": "all_mldsa_65", "ML-DSA-87": "all_mldsa_87"}
     for key, item in sorted(cases.items()):
         checks = item.get("checks") or {}
@@ -687,6 +694,57 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
             alert, hello, _, _ = extract_tls_alert_and_hello(list(payload.get("evidence") or []))
             if not alert and not hello:
                 violations["fail_without_capture"].append({"row": key, "check": cid, "evidence": ", ".join(payload.get("evidence") or []) or "none"})
+        # Gate d: each measured attempt carries an attempt id in both client and server captures.
+        for cid in GATED_CHECKS:
+            payload = checks.get(cid) or {}
+            result = str(payload.get("result") or "")
+            if result not in ("pass", "fail", "could_not_test"):
+                continue
+            attributions = payload.get("attempt_attribution")
+            if not isinstance(attributions, list) or not attributions:
+                violations["attempt_attribution"].append({
+                    "row": key, "check": cid, "attempt_id": "",
+                    "reason": "no attempt attribution recorded",
+                })
+                continue
+            for item in attributions:
+                if not isinstance(item, dict):
+                    continue
+                attempt_id = str(item.get("attempt_id") or "")
+                reason = ""
+                if not attempt_id:
+                    reason = "attempt id missing"
+                elif not item.get("resumption_disabled"):
+                    reason = "TLS tickets/session resumption not disabled"
+                else:
+                    client_paths = [str(item.get("client_stdout") or ""), str(item.get("client_stderr") or "")]
+                    client_ok = False
+                    for pth in client_paths:
+                        if pth and (ROOT / pth).is_file():
+                            try:
+                                if attempt_id in (ROOT / pth).read_text(encoding="utf-8", errors="replace"):
+                                    client_ok = True
+                                    break
+                            except OSError:
+                                pass
+                    if not client_ok:
+                        reason = "client capture lacks attempt id"
+                    else:
+                        server_path = str(item.get("server_log") or "")
+                        server_file = ROOT / server_path if server_path else None
+                        if not server_file or not server_file.is_file():
+                            reason = "server log missing"
+                        else:
+                            text = server_file.read_text(encoding="utf-8", errors="replace")
+                            found = set(re.findall(r"attempt_id=([A-Za-z0-9._-]+)", text))
+                            if attempt_id not in text:
+                                reason = "server log lacks attempt id"
+                            elif found and found != {attempt_id}:
+                                reason = f"server log mixes attempt ids: {sorted(found)}"
+                if reason:
+                    violations["attempt_attribution"].append({
+                        "row": key, "check": cid, "attempt_id": attempt_id, "reason": reason,
+                    })
     return violations
 
 

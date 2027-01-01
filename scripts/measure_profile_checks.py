@@ -326,7 +326,7 @@ def client_error_line(stderr: str, stdout: str = "") -> str:
     for text in (stderr, stdout):
         for line in str(text or "").splitlines():
             line = line.strip()
-            if line and not line.startswith(("Bun v", "Node.js v", "error: ")):
+            if line and not line.startswith(("Bun v", "Node.js v", "error: ", "attempt_id=")):
                 return line[:400]
     return "client exited before completing a TLS handshake"
 
@@ -694,6 +694,31 @@ def _cached_go_server() -> Path:
         shutil.rmtree(out, ignore_errors=True)
 
 
+def _cached_attempt_proxy() -> Path:
+    src = ROOT / "index" / "harness" / "v2" / "attempt_proxy.go"
+    digest = sha256_file(src)[:16]
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    dest = CACHE_DIR / f"attempt_proxy-{digest}"
+    if dest.is_file():
+        dest.chmod(0o755)
+        return dest
+    out = Path(tempfile.mkdtemp(prefix="pq-go-proxy-"))
+    try:
+        run([
+            "docker", "run", "--rm", "--entrypoint", "sh",
+            "-v", f"{src}:/src/attempt_proxy.go:ro",
+            "-v", f"{out}:/out",
+            GO_BUILDER, "-c",
+            "GO111MODULE=off CGO_ENABLED=0 go build -o /out/attempt_proxy /src/attempt_proxy.go",
+        ], timeout=300)
+        built = out / "attempt_proxy"
+        shutil.copy2(built, dest)
+        dest.chmod(0o755)
+        return dest
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
 def _cached_controls(out_dir: Path) -> dict[str, Any]:
     global _CONTROLS_CACHE
     with _CONTROLS_LOCK:
@@ -738,9 +763,31 @@ class DockerLab:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.servers: dict[str, dict[str, Any]] = {}
         self.client_container: dict[str, Any] | None = None
+        self.proxy_name: str | None = None
+        self.proxy_ip: str = ""
+        self.proxy_dir: Path | None = None
         started = time.time()
         run(["docker", "network", "create", self.network], check=False)
         self.go_server = _cached_go_server()
+        if self.worker_id is not None:
+            proxy_bin = _cached_attempt_proxy()
+            self.proxy_dir = self.tmp_path / "proxy"
+            (self.proxy_dir / "attempts").mkdir(parents=True, exist_ok=True)
+            self.proxy_name = self.next_name("proxy")
+            run([
+                "docker", "run", "-d", "--rm", "--name", self.proxy_name,
+                "--network", self.network,
+                "-v", f"{proxy_bin}:/attempt_proxy:ro",
+                "-v", f"{self.proxy_dir.resolve()}:/config",
+                "-e", "CONFIG_DIR=/config",
+                "--entrypoint", "/attempt_proxy", "alpine:3.22",
+            ], timeout=120)
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                if (self.proxy_dir / "ready").is_file():
+                    break
+                time.sleep(0.05)
+            self.proxy_ip = container_ip(self.proxy_name)
         add_timing("setup", time.time() - started)
 
     def next_name(self, prefix: str) -> str:
@@ -804,6 +851,8 @@ class DockerLab:
     def close(self) -> None:
         started = time.time()
         self.stop_persistent_client()
+        if self.proxy_name:
+            run(["docker", "rm", "-f", self.proxy_name], check=False, timeout=30)
         for handle in list(self.servers.values()):
             run(["docker", "rm", "-f", handle["name"]], check=False)
         if self.registry_path is not None:
@@ -916,6 +965,8 @@ def start_openssl_server(
         "groups": groups,
         "mtls": mtls,
         "sigalgs": sigalgs,
+        "tickets": "disabled",
+        "session_cache": "disabled",
     }
     config_hash = _server_config_hash(config)
     handle = lab.servers.get(config_hash)
@@ -925,12 +976,12 @@ def start_openssl_server(
         args = [
             "s_server", "-accept", "8443", "-cert", "/tls/server.crt", "-key", "/tls/server.key",
             "-CAfile", "/tls/ca.crt", "-Verify", "2", "-verify_return_error",
-            "-tls1_3", "-WWW", "-trace", "-msg",
+            "-tls1_3", "-WWW", "-trace", "-msg", "-no_ticket", "-no_cache",
         ]
     else:
         args = [
             "s_server", "-accept", "8443", "-cert", "/tls/leaf.crt", "-key", "/tls/leaf.key",
-            "-tls1_3", "-WWW", "-trace", "-msg",
+            "-tls1_3", "-WWW", "-trace", "-msg", "-no_ticket", "-no_cache",
         ]
         if groups:
             args += ["-groups", groups]
@@ -989,6 +1040,7 @@ def start_go_server(
         "ca_name": ca_name,
         "mode": mode,
         "server_binary": sha256_file(Path(lab.go_server)),
+        "tickets": "disabled",
     }
     config_hash = _server_config_hash(config)
     handle = lab.servers.get(config_hash)
@@ -1045,6 +1097,7 @@ def run_client(
     server_log_path: Path | None = None,
     server_log_offset: int = 0,
     server_peer: str = "",
+    attempt_id: str = "",
 ) -> tuple[int, str, str]:
     env_args: list[str] = []
     environment = client_trust_env(extra_env) if trust else dict(extra_env or {})
@@ -1085,7 +1138,13 @@ def run_client(
         cmd_script = attempt_dir / "cmd.sh"
         wrapper = attempt_dir / "run.sh"
         cmd_script.write_text("#!/bin/sh\n" + client_command + "\n", encoding="utf-8")
-        wrapper.write_text("#!/bin/sh\n: > /harness/run/" + marker_name + "\nexec sh /harness/run/cmd.sh\n", encoding="utf-8")
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            f"echo 'attempt_id={attempt_id}' >&2\n"
+            ": > /harness/run/" + marker_name + "\n"
+            "exec sh /harness/run/cmd.sh\n",
+            encoding="utf-8",
+        )
         stdout_path = attempt_dir / "stdout.txt"
         stderr_path = attempt_dir / "stderr.txt"
         docker_cmd = [
@@ -1099,7 +1158,12 @@ def run_client(
         cmd_script = attempt_dir / "cmd.sh"
         wrapper = attempt_dir / "run.sh"
         cmd_script.write_text("#!/bin/sh\n" + client_command + "\n", encoding="utf-8")
-        wrapper.write_text("#!/bin/sh\n: > /harness/run/start\nexec sh /harness/run/cmd.sh\n", encoding="utf-8")
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            f"echo 'attempt_id={attempt_id}' >&2\n"
+            ": > /harness/run/start\nexec sh /harness/run/cmd.sh\n",
+            encoding="utf-8",
+        )
         stdout_path = attempt_dir / "stdout.txt"
         stderr_path = attempt_dir / "stderr.txt"
         docker_cmd = [
@@ -1310,7 +1374,16 @@ def run_handshake(
     server_command = str(server_handle.get("command") or "")
     server_name = str(server_handle["name"])
     server_ip = str(server_handle.get("ip") or "")
+    proxy_ip = str(getattr(lab, "proxy_ip", "") or "")
+    proxy_dir = getattr(lab, "proxy_dir", None)
+    connect_ip = proxy_ip or server_ip
     for attempt in range(1, repeats + 1):
+        attempt_id = f"a-{uuid.uuid4().hex[:16]}"
+        if proxy_dir is not None:
+            current = Path(proxy_dir) / "current.json"
+            tmp_current = Path(proxy_dir) / "current.json.tmp"
+            tmp_current.write_text(json.dumps({"attempt_id": attempt_id, "upstream": f"{server_ip}:8443"}), encoding="utf-8")
+            tmp_current.replace(current)
         log_start_offset = int(server_handle.get("log_offset") or 0)
         extra_env: dict[str, str] = {}
         if client_cert is not None and client_key is not None:
@@ -1319,11 +1392,12 @@ def run_handshake(
         hs_started = time.time()
         rc, stdout, stderr = run_client(
             lab, client_image, client_command, tls_mount, extra_env,
-            trust=trust, timeout=timeout, server_ip=server_ip,
+            trust=trust, timeout=timeout, server_ip=connect_ip,
             extra_mounts=CLIENT_EXTRA_MOUNTS.get(),
             server_log_path=Path(str(server_handle.get("log_path") or "")),
             server_log_offset=log_start_offset,
             server_peer=peer,
+            attempt_id=attempt_id,
         )
         phase_info = CLIENT_PHASE.get_last()
         add_timing("handshake", time.time() - hs_started, check_id)
@@ -1348,13 +1422,36 @@ def run_handshake(
             "cell": str(getattr(lab, "current_cell", "") or ""),
             "check_id": check_id,
             "attempt": attempt,
+            "attempt_id": attempt_id,
         })
+        raw_server_log = server_log
+        proxy_marker = ""
+        if proxy_dir is not None:
+            proxy_log = Path(proxy_dir) / "attempts" / f"{attempt_id}.log"
+            deadline = time.time() + 1.0
+            while time.time() < deadline and not proxy_log.is_file():
+                time.sleep(0.005)
+            if proxy_log.is_file():
+                proxy_marker = proxy_log.read_text(encoding="utf-8", errors="replace")
+                try:
+                    proxy_log.unlink()
+                except OSError:
+                    pass
+        combined_server_log = proxy_marker
+        if combined_server_log and not combined_server_log.endswith("\n"):
+            combined_server_log += "\n"
+        combined_server_log += f"attempt_id={attempt_id} raw_server_log_begin\n" + raw_server_log
+        if not combined_server_log.endswith("\n"):
+            combined_server_log += "\n"
+        combined_server_log += f"attempt_id={attempt_id} raw_server_log_end\n"
         client_out = check_dir / f"{peer}-run{attempt}.stdout.txt"
         client_err = check_dir / f"{peer}-run{attempt}.stderr.txt"
         server_log_path = check_dir / f"{peer}-run{attempt}.server.log"
         client_out.write_text(stdout, encoding="utf-8")
+        if attempt_id and f"attempt_id={attempt_id}" not in stderr:
+            stderr = stderr + ("\n" if stderr and not stderr.endswith("\n") else "") + f"attempt_id={attempt_id}\n"
         client_err.write_text(stderr, encoding="utf-8")
-        server_log_path.write_text(server_log, encoding="utf-8")
+        server_log_path.write_text(combined_server_log, encoding="utf-8")
         evidence.extend([rel(client_out), rel(client_err), rel(server_log_path)])
         response_ok = rc == 0
         all_text = "\n".join((stdout or "", stderr or "", server_log or ""))
@@ -1422,6 +1519,9 @@ def run_handshake(
                     ok = client_cert_seen
                 else:
                     ok = False
+        detail["attempt_id"] = attempt_id
+        detail["resumption_disabled"] = True
+        detail["server_config_hash"] = server_handle.get("config_hash")
         if not ok:
             trust_line = trust_error_text(all_text) if not response_ok else ""
             cert_req_line = certificate_required_text(all_text) if not response_ok else ""
@@ -1758,7 +1858,10 @@ def measure_row(
                                 "trace_scope": "final negotiated group only; HRR proven by OpenSSL peer trace",
                             },
                         },
+                        "preflight_runs": preflight.get("runs") or {},
                     })
+                    preflight_evidence = list(preflight.get("evidence") or [])
+                    k3["evidence"] = list(dict.fromkeys(list(k3.get("evidence") or []) + preflight_evidence))
         if "a5" in selected:
             if a5_override:
                 a5 = control_failure_payload(a5_override, result)

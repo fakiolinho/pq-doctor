@@ -203,6 +203,9 @@ def prepare_images(prep: Prepared, rows: list[dict[str, Any]], workers: int) -> 
     started = time.time()
     mpc._cached_go_server()
     prep.timing["go_server_build"] = time.time() - started
+    started = time.time()
+    mpc._cached_attempt_proxy()
+    prep.timing["proxy_build"] = time.time() - started
 
 
 def client_target(case: dict[str, Any]) -> str:
@@ -537,6 +540,85 @@ def _p11_reusable(existing: dict[str, Any], provs: dict[str, dict[str, Any]]) ->
     return {cid: cells.is_reusable(existing.get(field), provs[cid]) for cid, field in P11_FIELDS.items()}
 
 
+def _payloads_for_row(existing_v2: dict[str, Any], existing_p11: dict[str, Any]):
+    for cid, field in V2_FIELDS.items():
+        payload = existing_v2.get(field)
+        if isinstance(payload, dict):
+            yield cid, payload
+    cases = existing_v2.get("signature_cases") if isinstance(existing_v2.get("signature_cases"), dict) else {}
+    for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
+        payload = cases.get(name)
+        if isinstance(payload, dict):
+            yield "A6", payload
+    for cid, field in P11_FIELDS.items():
+        payload = existing_p11.get(field)
+        if isinstance(payload, dict):
+            yield cid, payload
+
+
+def collect_start_stats(prep: Prepared, rows: list[dict[str, Any]], case_map: dict[str, Any]) -> tuple[dict[str, Any], dict[str, set[str]]]:
+    family_samples: dict[str, list[float]] = defaultdict(list)
+    family_timeouts: dict[str, int] = defaultdict(int)
+    family_attempts: dict[str, int] = defaultdict(int)
+    affected: dict[str, set[str]] = defaultdict(set)
+    for row in rows:
+        key = str(row["key"])
+        product, case = case_map[key]
+        pid = str(product.get("id") or "")
+        slug = key.replace("/", "-")
+        v2 = read_json(V2_DIR / slug / "profile-checks.json")
+        p11 = read_json(P11_DIR / slug / "measurements.json")
+        for cid, payload in _payloads_for_row(v2, p11):
+            runs_obj = {}
+            if isinstance(payload.get("runs"), dict):
+                runs_obj.update(payload["runs"])
+            if isinstance(payload.get("preflight_runs"), dict):
+                for peer, items in payload["preflight_runs"].items():
+                    if isinstance(items, list):
+                        runs_obj.setdefault(peer, [])
+                        if isinstance(runs_obj[peer], list):
+                            runs_obj[peer] = list(runs_obj[peer]) + items
+            for peer, items in runs_obj.items():
+                if not isinstance(items, list):
+                    continue
+                for run_item in items:
+                    if not isinstance(run_item, dict):
+                        continue
+                    family_attempts[pid] += 1
+                    phase = run_item.get("phase_timing") if isinstance(run_item.get("phase_timing"), dict) else {}
+                    cs = phase.get("client_start_seconds")
+                    if isinstance(cs, (int, float)):
+                        family_samples[pid].append(float(cs))
+                    if phase.get("failure_phase") == "client_start":
+                        family_timeouts[pid] += 1
+                        affected[key].add(cid)
+    families: dict[str, Any] = {}
+    for pid in sorted(set(prep.start_limits) | set(family_attempts)):
+        samples = sorted(family_samples.get(pid, []))
+        def pct(p: float) -> float:
+            if not samples:
+                return 0.0
+            idx = max(0, min(len(samples) - 1, int(round((len(samples) - 1) * p))))
+            return round(samples[idx], 4)
+        cal = prep.calibration.get(pid, {})
+        families[pid] = {
+            "calibrated_start_limit_seconds": prep.start_limits.get(pid),
+            "calibration_p95_seconds": cal.get("p95"),
+            "calibration_samples": cal.get("samples"),
+            "attempts": family_attempts.get(pid, 0),
+            "measured_p50_seconds": pct(0.50),
+            "measured_p95_seconds": pct(0.95),
+            "start_phase_timeouts": family_timeouts.get(pid, 0),
+        }
+    report = {
+        "generated_at": now(),
+        "families": families,
+        "start_timeouts_total": sum(family_timeouts.values()),
+        "affected_cells": {key: sorted(checks) for key, checks in sorted(affected.items())},
+    }
+    return report, {key: set(checks) for key, checks in affected.items()}
+
+
 def process_row(
     prep: Prepared,
     worker_id: int,
@@ -548,6 +630,8 @@ def process_row(
     force: bool,
     results_queue: "queue.Queue[dict[str, Any]]",
     error_lock: threading.Lock,
+    force_checks: set[str] | None = None,
+    start_limit_override: float | None = None,
 ) -> None:
     key = str(row["key"])
     slug = key.replace("/", "-")
@@ -555,7 +639,7 @@ def process_row(
     mpc.reset_timing()
     lab.current_cell = key
     mpc.CLIENT_PHASE.set_limits({
-        "start": float(prep.start_limits.get(str(product.get("id")), 10.0)),
+        "start": float(start_limit_override if start_limit_override is not None else prep.start_limits.get(str(product.get("id")), 10.0)),
         "connect": 5.0,
         "handshake": 15.0,
     })
@@ -568,6 +652,12 @@ def process_row(
     provs = row_provenance(prep, product, case, key)
     v2_ok = _v2_reusable(existing_v2, provs) if not force else {cid: False for cid in ("K2", "K3", "A5", "A6")}
     p11_ok = _p11_reusable(existing_p11, provs) if not force else {cid: False for cid in ("A3", "C4", "C6")}
+    if force_checks:
+        for cid in force_checks:
+            if cid in v2_ok:
+                v2_ok[cid] = False
+            if cid in p11_ok:
+                p11_ok[cid] = False
     missing_v2 = [cid for cid in ("K2", "K3", "A5", "A6") if not v2_ok[cid]]
     missing_p11 = [cid for cid in ("A3", "C4", "C6") if not p11_ok[cid]]
     reused = [cid for cid in CHECKS if cid not in missing_v2 and cid not in missing_p11]
@@ -575,6 +665,8 @@ def process_row(
         "key": key, "worker": worker_id, "started_at": now(),
         "reused": reused, "ran": missing_v2 + missing_p11,
         "timing": {}, "wall_seconds": 0.0, "ok": True,
+        "retry_checks": sorted(force_checks) if force_checks else [],
+        "start_limit_used": float(start_limit_override if start_limit_override is not None else prep.start_limits.get(str(product.get("id")), 10.0)),
     }
     try:
         if missing_v2:
@@ -612,7 +704,7 @@ def process_row(
 def worker_loop(
     prep: Prepared,
     worker_id: int,
-    task_queue: "queue.Queue[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]",
+    task_queue: "queue.Queue[tuple[Any, ...]]",
     results_queue: "queue.Queue[dict[str, Any]]",
     error_lock: threading.Lock,
     force: bool,
@@ -625,13 +717,17 @@ def worker_loop(
     try:
         while True:
             try:
-                row, product, case = task_queue.get_nowait()
+                task = task_queue.get_nowait()
             except queue.Empty:
                 break
+            row, product, case = task[0], task[1], task[2]
+            force_checks = task[3] if len(task) > 3 else None
+            start_override = task[4] if len(task) > 4 else None
             try:
                 process_row(
                     prep, worker_id, lab, row, product, case,
                     force=force, results_queue=results_queue, error_lock=error_lock,
+                    force_checks=force_checks, start_limit_override=start_override,
                 )
             finally:
                 lab.stop_persistent_client()
@@ -686,6 +782,13 @@ def main() -> int:
             if isinstance(case, dict):
                 case_map[lib.case_key(product, case)] = (product, case)
 
+    dirty_harness = cells.dirty_harness_files()
+    if dirty_harness:
+        print("[dirty] uncommitted harness paths:", flush=True)
+        for path in dirty_harness:
+            print(f"  {path}", flush=True)
+        print("Refusing cell reuse and provenance writes. Commit the harness paths and rerun.", flush=True)
+        return 3
     prep = Prepared()
     os.environ["PQ_HARNESS_COMMIT"] = prep.run_harness_commit
     print(f"[start] run_id={prep.run_id} rows={len(rows)} workers={args.workers} harness_commit={prep.run_harness_commit}", flush=True)
@@ -698,10 +801,10 @@ def main() -> int:
     run_controls_once(prep, force=args.force)
     refresh_overlay(cells.judging_date())
 
-    task_queue: "queue.Queue[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]" = queue.Queue()
+    task_queue: "queue.Queue[tuple[Any, ...]]" = queue.Queue()
     for row in rows:
         product, case = case_map[str(row["key"])]
-        task_queue.put((row, product, case))
+        task_queue.put((row, product, case, None, None))
     results_queue: "queue.Queue[dict[str, Any]]" = queue.Queue()
     error_lock = threading.Lock()
     workers = max(1, min(args.workers, len(rows)))
@@ -743,6 +846,63 @@ def main() -> int:
             last_commit = time.time()
     for t in threads:
         t.join()
+    initial_stat_report, affected = collect_start_stats(prep, rows, case_map)
+    retry_records: list[dict[str, Any]] = []
+    combined_completed = list(completed)
+    rows_by_key = {str(r["key"]): r for r in rows}
+    if affected:
+        print(f"[retry] start-phase timeouts in {len(affected)} cells; rerunning with doubled limits", flush=True)
+    retry_factor = 2.0
+    retry_round = 0
+    while affected and retry_round < 2:
+        retry_round += 1
+        retry_queue: "queue.Queue[tuple[Any, ...]]" = queue.Queue()
+        retry_cells: dict[str, list[str]] = {}
+        for key, check_set in sorted(affected.items()):
+            row = rows_by_key[key]
+            product, case = case_map[key]
+            pid = str(product.get("id") or "")
+            override = round(float(prep.start_limits.get(pid, 10.0)) * retry_factor, 2)
+            retry_queue.put((row, product, case, set(check_set), override))
+            retry_cells[key] = sorted(check_set)
+        retry_results_queue: "queue.Queue[dict[str, Any]]" = queue.Queue()
+        retry_workers = max(1, min(workers, len(retry_cells)))
+        retry_threads = []
+        for idx in range(retry_workers):
+            t = threading.Thread(
+                target=worker_loop,
+                args=(prep, idx, retry_queue, retry_results_queue, error_lock, False),
+                name=f"profile-retry-{retry_round}-{idx}",
+                daemon=True,
+            )
+            t.start()
+            retry_threads.append(t)
+        retry_results: list[dict[str, Any]] = []
+        while len(retry_results) < len(retry_cells):
+            item = retry_results_queue.get()
+            retry_results.append(item)
+            combined_completed.append(item)
+            print(f"[retry {retry_round}] {item['key']} ran={','.join(item['ran'])} limit={item.get('start_limit_used')} ok={item['ok']}", flush=True)
+        for t in retry_threads:
+            t.join()
+        retry_records.append({
+            "round": retry_round,
+            "factor": retry_factor,
+            "cells": retry_cells,
+            "results": [{"key": item["key"], "ran": item["ran"], "ok": item["ok"], "limit": item.get("start_limit_used")} for item in retry_results],
+        })
+        retry_factor *= 2.0
+        _, affected = collect_start_stats(prep, rows, case_map)
+    final_stat_report, _ = collect_start_stats(prep, rows, case_map)
+    start_report = {
+        "generated_at": now(),
+        "run_id": prep.run_id,
+        "initial": initial_stat_report,
+        "final": final_stat_report,
+        "retries": retry_records,
+    }
+    write_json(prep.out_dir / "start-limit-report.json", start_report)
+    write_json(OVERLAY_DIR / "fast-pass" / "start-limit-report.json", start_report)
     wall = time.time() - overall_start
     refresh_overlay(cells.judging_date())
     # Final evidence + timing commit.
@@ -770,9 +930,9 @@ def main() -> int:
             gate_result["selected_rows"] = {name: len(items) for name, items in sub_viol.items()}
         print(f"[gates] {json.dumps(gate_result, sort_keys=True)}", flush=True)
 
-    ran_count = sum(len(item["ran"]) for item in completed)
+    ran_count = sum(len(item["ran"]) for item in combined_completed)
     reused_count = sum(len(item["reused"]) for item in completed)
-    failed = [item for item in completed if not item["ok"]]
+    failed = [item for item in combined_completed if not item["ok"]]
     summary = {
         "run_id": prep.run_id,
         "harness_commit": prep.run_harness_commit,
@@ -787,6 +947,7 @@ def main() -> int:
         "prep_timing": dict(prep.timing),
         "start_limits": prep.start_limits,
         "gates": gate_result,
+        "start_limit_report": start_report,
         "failed_rows": [item["key"] for item in failed],
         "completed_at": now(),
     }

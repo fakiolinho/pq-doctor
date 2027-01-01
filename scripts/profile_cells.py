@@ -42,6 +42,36 @@ HARNESS_PATHS = [
     "index/profile/checks.yaml",
 ]
 
+_DIRTY_CACHE: list[str] | None = None
+
+
+def dirty_harness_files(*, refresh: bool = False) -> list[str]:
+    global _DIRTY_CACHE
+    if _DIRTY_CACHE is not None and not refresh:
+        return list(_DIRTY_CACHE)
+    proc = subprocess.run(
+        ["git", "status", "--porcelain", "--", *HARNESS_PATHS],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=30,
+    )
+    files: list[str] = []
+    for line in (proc.stdout or "").splitlines():
+        if not line.strip():
+            continue
+        path = line[3:].strip()
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1]
+        files.append(path)
+    _DIRTY_CACHE = files
+    return list(files)
+
+
+def require_clean_harness() -> None:
+    dirty = dirty_harness_files()
+    if dirty:
+        raise RuntimeError(
+            "refusing cell reuse/provenance: uncommitted harness paths: " + ", ".join(dirty)
+        )
+
 
 def harness_commit() -> str:
     override = os.environ.get("PQ_HARNESS_COMMIT", "").strip()
@@ -220,6 +250,7 @@ def reference_server_config_hash(check_id: str) -> str:
         }
     else:
         config = {"check": check_id}
+    config = {"server": config, "tls_tickets": "disabled", "tls_session_cache": "disabled"}
     return _sha(json.dumps(config, sort_keys=True, separators=(",", ":")))
 
 
@@ -246,7 +277,38 @@ def cell_provenance(
     return fields
 
 
+def attempt_attribution(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    runs = dict(payload.get("runs") or {}) if isinstance(payload.get("runs"), dict) else {}
+    preflight_runs = payload.get("preflight_runs") if isinstance(payload.get("preflight_runs"), dict) else {}
+    for peer, items in preflight_runs.items():
+        existing = runs.setdefault(peer, [])
+        if isinstance(existing, list) and isinstance(items, list):
+            runs[peer] = list(existing) + [item for item in items if isinstance(item, dict)]
+    out: list[dict[str, Any]] = []
+    for peer, items in runs.items():
+        if not isinstance(items, list):
+            continue
+        for run_item in items:
+            if not isinstance(run_item, dict):
+                continue
+            probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+            phase = run_item.get("phase_timing") if isinstance(run_item.get("phase_timing"), dict) else {}
+            out.append({
+                "peer": str(peer),
+                "attempt": run_item.get("attempt"),
+                "attempt_id": str(run_item.get("attempt_id") or ""),
+                "client_stdout": str(probe.get("stdout") or ""),
+                "client_stderr": str(probe.get("stderr") or ""),
+                "server_log": str(probe.get("server_log") or ""),
+                "resumption_disabled": run_item.get("resumption_disabled") is True,
+                "failure_phase": phase.get("failure_phase"),
+            })
+    return out
+
+
 def is_reusable(payload: Any, expected: dict[str, Any]) -> bool:
+    if dirty_harness_files():
+        return False
     if not isinstance(payload, dict):
         return False
     provenance = payload.get("cell_provenance")
@@ -272,6 +334,7 @@ def attach_v2_provenance(
     peer_versions: dict[str, str] | None = None,
     controls_ref: dict[str, Any] | None = None,
 ) -> dict[str, dict[str, Any]]:
+    require_clean_harness()
     provs = {
         check_id: cell_provenance(
             product=product, case=case, check_id=check_id,
@@ -285,8 +348,7 @@ def attach_v2_provenance(
         if isinstance(payload, dict):
             payload["cell_provenance"] = provs[check_id]
             payload["evidence_commit"] = commit
-            if controls_ref:
-                payload["controls_provenance"] = controls_ref
+            payload["attempt_attribution"] = attempt_attribution(payload)
             if controls_ref:
                 payload["controls_provenance"] = controls_ref
     cases = stored.get("signature_cases")
@@ -296,6 +358,7 @@ def attach_v2_provenance(
             if isinstance(payload, dict):
                 payload["cell_provenance"] = provs["A6"]
                 payload["evidence_commit"] = commit
+                payload["attempt_attribution"] = attempt_attribution(payload)
                 if controls_ref:
                     payload["controls_provenance"] = controls_ref
     return provs
@@ -310,6 +373,7 @@ def attach_p11_provenance(
     peer_versions: dict[str, str] | None = None,
     controls_ref: dict[str, Any] | None = None,
 ) -> dict[str, dict[str, Any]]:
+    require_clean_harness()
     path = mp11.EVIDENCE_ROOT / case_key.replace("/", "-") / "measurements.json"
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     provs = {
@@ -325,6 +389,9 @@ def attach_p11_provenance(
         if isinstance(payload, dict):
             payload["cell_provenance"] = provs[check_id]
             payload["evidence_commit"] = commit
+            payload["attempt_attribution"] = attempt_attribution(payload)
+            if controls_ref:
+                payload["controls_provenance"] = controls_ref
     if data:
         path.write_text(json.dumps(data, indent=2, sort_keys=False) + "\n", encoding="utf-8")
     return provs
