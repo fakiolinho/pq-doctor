@@ -72,3 +72,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:14:26Z **Q2** product `php`: 14/14 rows measured (96/126 rows in queue).
 - 2027-01-01T04:22:22Z **Q2** product `python`: 16/16 rows measured (112/126 rows in queue).
 - 2027-01-01T04:28:06Z **Q2** product `ruby`: 10/10 rows measured (122/126 rows in queue).
+- 2027-01-01T04:30:40Z **Q2** product `rust`: 2/2 rows measured (124/126 rows in queue).
