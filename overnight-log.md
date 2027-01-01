@@ -69,3 +69,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T04:05:52Z **Q2** product `node`: 12/12 rows measured (68/126 rows in queue).
 - 2027-01-01T04:08:36Z **Q2** product `openssl`: 9/9 rows measured (77/126 rows in queue).
 - 2027-01-01T04:10:15Z **Q2** product `perl`: 5/5 rows measured (82/126 rows in queue).
+- 2027-01-01T04:14:26Z **Q2** product `php`: 14/14 rows measured (96/126 rows in queue).
