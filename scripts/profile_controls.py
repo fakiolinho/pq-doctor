@@ -167,14 +167,66 @@ def run_q2_controls() -> dict[str, Any]:
             server_cert="server.crt", server_key="server.key",
             mtls=True, harness_gap_on_cert_required=False, timeout=30,
         )
-        checks["A5"] = _control_entry(
+        a5_entry = _control_entry(
             "pass", peer_result(a5_pos), evidence_of(a5_pos),
             "fail", peer_result(a5_neg), evidence_of(a5_neg),
             {"note": "positive is OpenSSL 3.5 with the ML-DSA-65 client certificate; negative has no certificate"},
         )
+        a5_entry["server_listening"] = {
+            "expected": "pass",
+            "result": peer_result(a5_pos),
+            "passed": peer_result(a5_pos) == "pass",
+            "evidence": evidence_of(a5_pos),
+            "note": "mTLS control client with the client certificate must connect, proving the reference server is listening on the expected port",
+        }
+        checks["A5"] = a5_entry
     finally:
         lab.close()
+    # A6 trust-anchor control: Node 22 with the test CA must verify all three
+    # ML-DSA parameter chains; without the CA it must report could_not_test.
+    checks["A6"] = run_a6_control()
     return _write_controls("q2", checks)
+
+
+def run_a6_control() -> dict[str, Any]:
+    mpc.ensure_image(mpc.OPENSSL_IMAGE)
+    mpc.ensure_image(NODE_IMAGE)
+    out_dir = CONTROLS_ROOT / "q2-a6"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    lab = mpc.DockerLab(out_dir)
+    positive_results: list[dict[str, Any]] = []
+    negative: dict[str, Any] = {}
+    try:
+        for label, dirname in (("ML-DSA-44", "mldsa44"), ("ML-DSA-65", "mldsa"), ("ML-DSA-87", "mldsa87")):
+            cert_dir = ROOT / "index" / "harness" / "tls" / dirname
+            peer_row = _run_control_handshake(
+                lab, check_id=f"A6-control-positive-{dirname}", peer="openssl",
+                client_image=NODE_IMAGE, client_command=node_client_command(),
+                cert_dir=cert_dir, ca=cert_dir / "ca.crt", mode="plain",
+                trust=True, timeout=90,
+            )
+            positive_results.append({"parameter_set": label, "result": peer_result(peer_row), "evidence": evidence_of(peer_row)})
+        cert_dir = ROOT / "index" / "harness" / "tls" / "mldsa"
+        negative = _run_control_handshake(
+            lab, check_id="A6-control-negative", peer="openssl",
+            client_image=NODE_IMAGE, client_command=node_client_command(),
+            cert_dir=cert_dir, ca=cert_dir / "ca.crt", mode="plain",
+            trust=False, timeout=90,
+        )
+    finally:
+        lab.close()
+    positive_ok = all(item["result"] == "pass" for item in positive_results)
+    negative_result = peer_result(negative)
+    entry = _control_entry(
+        "pass", "pass" if positive_ok else "fail", [e for item in positive_results for e in item["evidence"]],
+        "could_not_test", negative_result, evidence_of(negative),
+        {
+            "parameter_sets": positive_results,
+            "negative_reason": next((str(r.get("reason")) for r in negative.get("runs") or [] if r.get("reason")), ""),
+            "note": "Node 22 with NODE_EXTRA_CA_CERTS must pass all three ML-DSA chains; without the CA it must report could_not_test",
+        },
+    )
+    return entry
 
 
 def _run_node_pair(server_dir: Path, groups: str = "", sigalgs: str = "", label: str = "node-pair") -> tuple[dict[str, Any], dict[str, Any]]:

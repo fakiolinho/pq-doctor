@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -197,7 +198,7 @@ def empty_payload(
 ) -> dict[str, Any]:
     raw = row.get("raw_report")
     paths = list(evidence or [])
-    if raw and raw not in paths:
+    if raw and "2026-12-30" not in str(raw) and raw not in paths:
         paths.append(str(raw))
     payload: dict[str, Any] = {
         "result": result,
@@ -395,7 +396,7 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "as_of", "catalog_version", "mapping_note", "note",
         "selected_groups", "peer_selected_groups", "supported_groups", "preference_only", "reference_server",
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
-        "ssh_host_key_tiers", "chosen_group",
+        "ssh_host_key_tiers", "chosen_group", "evidence_commit", "parameter_sets",
     ):
         if extra in payload:
             out[extra] = payload[extra]
@@ -429,6 +430,12 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
         present = [entry for entry in entries if isinstance(entry, dict)]
         if not present:
             return None
+        commits = {str(entry.get("evidence_commit") or "") for entry in entries if isinstance(entry, dict)}
+        if len(commits) != 1 or not evidence_commit_is_current(next(iter(commits)) if commits else ""):
+            return empty_payload(
+                "not_tested", row,
+                reason="A6 evidence from before the corrected harness commit is not used; rerun required",
+            )
         statuses = [str(entry.get("result") or "") for entry in present]
         if len(present) != 3:
             result = "could_not_test"
@@ -447,7 +454,7 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
             for peer in entry.get("peers") or []:
                 if isinstance(peer, dict) and peer.get("stack") not in [p.get("stack") for p in peers]:
                     peers.append({"stack": peer.get("stack") or "unknown", "result": peer.get("result") or "unknown"})
-        return empty_payload(
+        payload = empty_payload(
             result,
             row,
             evidence=evidence or None,
@@ -455,6 +462,19 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
             repeats=min(int(entry.get("repeats") or 0) for entry in present),
             controls_passed=all(entry.get("controls_passed") is True for entry in present),
         )
+        payload["parameter_sets"] = {
+            name: str((cases.get(name) or {}).get("result") or "not_tested")
+            for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")
+        }
+        commits = {str((cases.get(name) or {}).get("evidence_commit") or "") for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")}
+        if len(commits) == 1 and "" not in commits:
+            payload["evidence_commit"] = next(iter(commits))
+        if result == "could_not_test":
+            reasons = [str((cases.get(name) or {}).get("reason") or "") for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87")]
+            reason = next((r for r in reasons if r), "")
+            if reason:
+                payload["reason"] = reason
+        return payload
     return None
 
 
@@ -555,6 +575,109 @@ def build_plan(
             })
     plan["p256_ca_in_chain"] = p256_ca_boolean(chain)
     return plan
+
+
+CONSISTENCY_THRESHOLD = "b6c88a5e"
+GATED_CHECKS = ("K2", "K3", "A3", "A5", "A6", "C4", "C6")
+R1_HANDSHAKE_CHECKS = ("K2", "K3", "A3", "A5", "A6", "C6")
+_ANCESTOR_CACHE: dict[str, bool] = {}
+
+
+def evidence_commit_is_current(commit: str | None) -> bool:
+    value = str(commit or "").strip()
+    if not value:
+        return False
+    if value in _ANCESTOR_CACHE:
+        return _ANCESTOR_CACHE[value]
+    try:
+        proc = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", CONSISTENCY_THRESHOLD, value],
+            cwd=str(ROOT), text=True, capture_output=True, timeout=30,
+        )
+        ok = proc.returncode == 0
+    except Exception:  # noqa: BLE001
+        ok = False
+    _ANCESTOR_CACHE[value] = ok
+    return ok
+
+
+def _read_new_evidence(evidence_paths: list[str]) -> list[tuple[str, str]]:
+    texts: list[tuple[str, str]] = []
+    for raw_path in evidence_paths:
+        path_text = str(raw_path)
+        if "2026-12-30" in path_text or "2026-12-29" in path_text:
+            continue
+        path = ROOT / path_text
+        if not path.is_file():
+            continue
+        try:
+            if path.stat().st_size > 2_000_000:
+                continue
+            texts.append((path_text, path.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            continue
+    return texts
+
+
+def extract_tls_alert_and_hello(evidence_paths: list[str]) -> tuple[str, bool, bool, str]:
+    text = "\n".join(body for _, body in _read_new_evidence(evidence_paths))
+    alert = ""
+    m = re.search(r"(?:fatal|TLS 1\.3|TLS 1\.2|TLSv1\.[0-9])?\s*Alert(?:\s*\[length\s*[0-9a-fA-F]+\])?(?:,\s*(?:fatal\s+)?([a-z_]+))?", text, re.I)
+    if m:
+        alert = m.group(1) or "alert"
+    for name in (
+        "certificate_required", "handshake_failure", "insufficient_security", "protocol_version",
+        "unexpected_message", "decode_error", "internal_error", "unrecognized_name",
+        "bad_certificate", "unknown_ca", "no suitable signature algorithm",
+        "no shared cipher", "no shared signature algorithms",
+    ):
+        if name.lower() in text.lower():
+            alert = name if not alert or alert == "alert" else alert
+            break
+    hello = bool(re.search(r"ClientHello|ServerHello|HelloRetryRequest|request kex=|TLS handshake error", text))
+    has_close = bool(re.search(r"\b(clos(?:e|ed)|reset|timed out|timeout|refused|non-tls|unexpected eof|broken pipe)\b", text, re.I))
+    return alert, hello, has_close, text
+
+
+def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
+    by_key = {str(row.get("key")): row for row in rows}
+    violations: dict[str, list[dict[str, str]]] = {"a2_a6": [], "evidence_commit": [], "fail_without_capture": []}
+    param_field = {"ML-DSA-44": "all_mldsa_44", "ML-DSA-65": "all_mldsa_65", "ML-DSA-87": "all_mldsa_87"}
+    for key, item in sorted(cases.items()):
+        checks = item.get("checks") or {}
+        row = by_key.get(key) or {}
+        # Gate a: A2 pass and A6 fail at the parameter set A2 used.
+        a2 = checks.get("A2") or {}
+        a6 = checks.get("A6") or {}
+        if a2.get("result") == "pass":
+            chain = row.get("signature_mldsa_chain") if isinstance(row.get("signature_mldsa_chain"), dict) else {}
+            used = str(chain.get("certificate_key") or row.get("certificate_key") or "ML-DSA-65")
+            field_name = param_field.get(used, "all_mldsa_65")
+            param_results = a6.get("parameter_sets") or {}
+            if str(param_results.get(field_name) or "") == "fail":
+                violations["a2_a6"].append({"row": key, "parameter_set": used, "a6_field": field_name})
+        # Gate b: gated measured cells must carry evidence commit >= b6c88a5e.
+        for cid in GATED_CHECKS:
+            payload = checks.get(cid) or {}
+            result = str(payload.get("result") or "")
+            if result in ("not_applicable",):
+                continue
+            if result in ("pass", "fail", "could_not_test") or payload.get("evidence_commit"):
+                commit = str(payload.get("evidence_commit") or "")
+                if not evidence_commit_is_current(commit):
+                    violations["evidence_commit"].append({"row": key, "check": cid, "result": result, "evidence_commit": commit or "missing"})
+        # Gate c: a fail needs a captured TLS alert or a hello.
+        for cid in GATED_CHECKS:
+            payload = checks.get(cid) or {}
+            if str(payload.get("result") or "") != "fail":
+                continue
+            if cid == "A6" and isinstance(payload.get("parameter_sets"), dict):
+                # inspect aggregate evidence; parameter-level entries share it
+                pass
+            alert, hello, _, _ = extract_tls_alert_and_hello(list(payload.get("evidence") or []))
+            if not alert and not hello:
+                violations["fail_without_capture"].append({"row": key, "check": cid, "evidence": ", ".join(payload.get("evidence") or []) or "none"})
+    return violations
 
 
 def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def: list[dict[str, Any]], as_of: str, catalog_version: str) -> dict[str, Any]:
@@ -896,25 +1019,42 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         if dated_id in checks:
             checks[dated_id]["as_of"] = as_of
             checks[dated_id]["catalog_version"] = catalog_version
-    # R1: applies only when another check failed
-    failed_other = any(p.get("result") == "fail" for cid, p in checks.items() if cid != "R1")
-    if checks.get("R1", {}).get("result") == "not_applicable" and failed_other:
-        alert_text = " ".join(str(row.get(k) or "") for k in ("detail", "signature_detail", "cnsa2_detail", "error"))
-        lower = alert_text.lower()
-        named = bool(re.search(r"(?:fatal alert|tls alert)\s*[:\-]?\s*[a-z_][a-z0-9_ -]+", lower)) or any(
-            name in lower for name in (
-                "handshakefailure", "handshake failure", "unexpectedmessage", "insufficientsecurity",
-                "insufficient security", "protocolversion", "decoder_error", "decode error",
-                "internal_error", "unrecognized_name",
-            )
+    # R1: applies only when a handshake check failed with a capture from this run.
+    r1_candidates: list[tuple[str, dict[str, Any]]] = []
+    for cid in R1_HANDSHAKE_CHECKS:
+        payload = checks.get(cid)
+        if not isinstance(payload, dict) or payload.get("result") != "fail":
+            continue
+        if not evidence_commit_is_current(payload.get("evidence_commit")):
+            continue
+        r1_candidates.append((cid, payload))
+    if not r1_candidates:
+        checks["R1"] = empty_payload(
+            "not_applicable", row,
+            reason="no handshake check failed with a capture from this run",
         )
-        if named:
-            result = "pass"
-        elif re.search(r"\b(clos(?:e|ed)|reset|timed out|timeout|refused|non-tls|unexpected eof)\b", lower):
-            result = "fail"
+    else:
+        failed_cid, failed_payload = r1_candidates[0]
+        failed_evidence = [p for p in (failed_payload.get("evidence") or []) if "2026-12-30" not in str(p) and "2026-12-29" not in str(p)]
+        alert, hello, has_close, _ = extract_tls_alert_and_hello(failed_evidence)
+        if alert:
+            checks["R1"] = empty_payload(
+                "pass", row,
+                evidence=failed_evidence,
+                reason=f"{failed_cid} failed and peer sent TLS alert {alert}",
+            )
+        elif has_close:
+            checks["R1"] = empty_payload(
+                "fail", row,
+                evidence=failed_evidence,
+                reason=f"{failed_cid} failed with no named TLS alert (alert: none; peer closed/reset/timed out)",
+            )
         else:
-            result = "not_tested"
-        checks["R1"] = empty_payload(result, row, reason="R1 evaluated after another check failed")
+            checks["R1"] = empty_payload(
+                "not_tested", row,
+                evidence=failed_evidence,
+                reason=f"{failed_cid} failed but no named TLS alert was captured (alert: none)",
+            )
     # Levels unchanged: level 1 K1-K4, level 2 A1-A6; groups C/S/M sit beside.
     levels: dict[str, str] = {}
     for level in ("1", "2"):
@@ -1024,7 +1164,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--as-of", default=DEFAULT_AS_OF)
     parser.add_argument("--no-write", action="store_true")
+    parser.add_argument("--check", action="store_true", help="fail if consistency gates are violated")
     args = parser.parse_args()
+    if args.check:
+        cases = {}
+        for path in sorted(CASES_DIR.glob("*.json")):
+            data = read_json(path) or {}
+            cases.update(data.get("cases") or {})
+        violations = consistency_gate_violations(cases, lib.load_results().get("results") or [])
+        print(json.dumps({name: len(items) for name, items in violations.items()}, indent=2))
+        if any(violations.values()):
+            print(json.dumps(violations, indent=2))
+            return 1
+        return 0
     result = build_overlay(args.as_of, write=not args.no_write)
     counts = Counter()
     for item in result["cases"].values():

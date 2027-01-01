@@ -70,6 +70,13 @@ def _recompute_single_peer(peer_row: dict[str, Any], predicate) -> dict[str, Any
     return peer_row
 
 
+def _evidence_commit() -> str:
+    try:
+        return mpc.evidence_commit()
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
 def _control_failure(check_id: str) -> str:
     if not os.environ.get("PQ_PROFILE_CONTROL_FILE"):
         queue = "q3" if check_id == "A3" else "q4"
@@ -94,6 +101,7 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, 
     override = _control_failure("A3")
     if override:
         payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        payload["evidence_commit"] = _evidence_commit()
         update_measurement(case_key, {
             "a3_p384_chain": payload,
             "test_chain": {"ca_key": "P-384"},
@@ -134,6 +142,7 @@ def measure_a3_p384(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, 
     }
     payload = mpc.check_payload(peers, {"test_chain": test_chain})
     payload = _with_controls(payload, out_dir)
+    payload["evidence_commit"] = _evidence_commit()
     update_measurement(case_key, {
         "a3_p384_chain": payload,
         "test_chain": test_chain,
@@ -149,6 +158,7 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     override = _control_failure("C4")
     if override:
         payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        payload["evidence_commit"] = _evidence_commit()
         update_measurement(case_key, {
             "c4_classical_fallback": payload,
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -221,6 +231,7 @@ def measure_c4(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
         "preference_only": True,
     })
     payload = _with_controls(payload, out_dir)
+    payload["evidence_commit"] = _evidence_commit()
     update_measurement(case_key, {
         "c4_classical_fallback": payload,
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -235,6 +246,7 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
     override = _control_failure("C6")
     if override:
         payload = mpc.control_failure_payload(override, {"raw_report": ""})
+        payload["evidence_commit"] = _evidence_commit()
         update_measurement(case_key, {
             "c6_interim_path": payload,
             "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -332,6 +344,7 @@ def measure_c6(case_key: str, out_root: Path = EVIDENCE_ROOT) -> dict[str, Any]:
         },
     })
     payload = _with_controls(payload, out_dir)
+    payload["evidence_commit"] = _evidence_commit()
     update_measurement(case_key, {
         "c6_interim_path": payload,
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

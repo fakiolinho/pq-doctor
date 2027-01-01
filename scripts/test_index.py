@@ -1268,6 +1268,29 @@ class IndexTests(unittest.TestCase):
             self.assertEqual(row["profile_version"], "1.0", row["key"])
             self.assertEqual(len(row["checks"]), 11, row["key"])
 
+    def test_profile_1_1_overlay_consistency_gates_pass(self):
+        import profile_1_1_overlay as overlay
+
+        cases = {}
+        for path in sorted((ROOT / "index/results/overlays/profile-1.1/cases").glob("*.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            cases.update(data.get("cases") or {})
+        violations = overlay.consistency_gate_violations(cases, lib.load_results().get("results") or [])
+        self.assertEqual(
+            {name: items for name, items in violations.items() if items},
+            {},
+            json.dumps(violations, indent=2),
+        )
+
+    def test_measurement_classification_patterns(self):
+        import measure_profile_checks as mpc
+
+        for text in ("FailedToOpenSocket", "ECONNREFUSED", "ECONNRESET", "getaddrinfo ENOTFOUND subject", "timed out after 40s"):
+            self.assertTrue(mpc.could_not_test_text(text), text)
+        self.assertNotIn("alert", mpc.could_not_test_text("FailedToOpenSocket").lower())
+        self.assertTrue(mpc.has_tls_alert(">>> TLS 1.3, Alert [length 0002], fatal certificate_required"))
+        self.assertFalse(mpc.has_tls_alert("failed to open socket"))
+
     def test_profile_1_1_endpoint_overlay_uses_public_origin_and_dates(self):
         path = ROOT / "index/results/overlays/profile-1.1/endpoints.json"
         if not path.exists():

@@ -117,6 +117,24 @@ TRUST_ERROR_PATTERNS = (
     "self_signed_cert_in_chain",
     "tls: failed to verify certificate",
     "x509: certificate signed by unknown authority",
+    "failedtoopensocket",
+    "failed to open socket",
+    "econnrefused",
+    "econnreset",
+    "connection refused",
+    "connection reset",
+    "enotfound",
+    "eai_again",
+    "getaddrinfo",
+    "nodename nor servname",
+    "name or service not known",
+    "no such host",
+    "dns lookup",
+    "dns error",
+    "socket error",
+    "timed out",
+    "timeout",
+    "connect timeout",
 )
 
 CERTIFICATE_REQUIRED_PATTERNS = (
@@ -144,8 +162,37 @@ def trust_error_text(*texts: str) -> str:
     return _first_line_matching("\n".join(texts), TRUST_ERROR_PATTERNS)
 
 
+def could_not_test_text(*texts: str) -> str:
+    return _first_line_matching("\n".join(texts), TRUST_ERROR_PATTERNS + (
+        "failedtoopensocket", "failed to open socket", "econnrefused", "econnreset",
+        "connection refused", "connection reset", "enotfound", "eai_again",
+        "getaddrinfo", "nodename nor servname", "name or service not known",
+        "no such host", "dns", "socket", "timed out", "timeout",
+    ))
+
+
 def certificate_required_text(*texts: str) -> str:
     return _first_line_matching("\n".join(texts), CERTIFICATE_REQUIRED_PATTERNS)
+
+
+def has_tls_alert(*texts: str) -> bool:
+    text = "\n".join(str(t or "") for t in texts)
+    if re.search(r"(?:fatal alert|tls alert|Alert \[length|handshake_failure|handshake failure|remote error: tls:|sslv3 alert|tlsv1[._0-9]* alert)", text, re.I):
+        return True
+    return bool(_first_line_matching(text, (
+        "alert", "certificate required", "unknown ca", "bad certificate",
+        "no suitable signature algorithm", "no shared cipher", "no shared signature algorithms",
+        "insufficient security", "unexpected message", "protocol version", "decode error",
+    )))
+
+
+def client_error_line(stderr: str, stdout: str = "") -> str:
+    for text in (stderr, stdout):
+        for line in str(text or "").splitlines():
+            line = line.strip()
+            if line and not line.startswith(("Bun v", "Node.js v", "error: ")):
+                return line[:400]
+    return "client exited before completing a TLS handshake"
 
 
 GROUP_CANONICAL = {
@@ -182,6 +229,15 @@ def run(cmd: list[str], *, timeout: int = 180, check: bool = True) -> subprocess
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def evidence_commit() -> str:
+    """Commit hash of the harness tree that produced the evidence."""
+    try:
+        proc = run(["git", "rev-parse", "--short", "HEAD"], timeout=30, check=False)
+        return proc.stdout.strip() or "unknown"
+    except Exception:  # noqa: BLE001
+        return "unknown"
 
 
 def ensure_image(image: str) -> str:
@@ -789,17 +845,53 @@ def run_handshake(
             trust_line = trust_error_text(all_text) if not response_ok else ""
             cert_req_line = certificate_required_text(all_text) if not response_ok else ""
             timeout_line = _first_line_matching(all_text, ("timed out after", "timeout after"))
+            socket_line = _first_line_matching(all_text, (
+                "failedtoopensocket", "failed to open socket", "econnrefused", "econnreset",
+                "connection refused", "connection reset", "enotfound", "eai_again",
+                "getaddrinfo", "nodename nor servname", "name or service not known", "no such host",
+            )) if not response_ok else ""
+            trace_capture = trace if peer == "openssl" else {}
+            has_hello = bool(
+                (trace_capture.get("client_hellos") or trace_capture.get("server_hellos"))
+                if peer == "openssl"
+                else re.search(r"request kex=|TLS handshake error|ClientHello", server_log)
+            )
+            alert_seen = has_tls_alert(server_log, stdout, stderr)
+            hello_lacks_algorithm = False
+            if peer == "openssl" and trace_capture:
+                first_hello = (trace_capture.get("client_hellos") or [{}])[0]
+                if check_id in ("K2", "K3"):
+                    target = canonical_group(expected_group or "X25519MLKEM768")
+                    supported = [canonical_group(g) for g in (first_hello.get("supported_groups") or [])]
+                    if supported and target not in supported:
+                        hello_lacks_algorithm = True
             if trust_line:
                 could_reason = f"certificate could not be verified: {trust_line}"
                 detail["failure_classification"] = "trust_error"
             elif rc == 124 or timeout_line:
                 could_reason = timeout_line or f"reference handshake timed out after {timeout}s"
                 detail["failure_classification"] = "timeout"
+            elif socket_line:
+                could_reason = f"client error before TLS handshake: {socket_line}"
+                detail["failure_classification"] = "client_socket_error"
             elif is_mtls and cert_req_line and harness_gap_on_cert_required:
                 could_reason = f"server reported certificate required with no client certificate sent: {cert_req_line}"
                 detail["failure_classification"] = "harness_gap_client_certificate"
             elif is_mtls and cert_req_line:
                 detail["failure_classification"] = "certificate_required"
+            elif is_mtls and not response_ok and not alert_seen and not has_hello:
+                could_reason = f"client error before TLS handshake: {client_error_line(stderr, stdout)}"
+                detail["failure_classification"] = "no_tls_handshake"
+            elif not response_ok and not alert_seen and not has_hello:
+                could_reason = f"client error before TLS handshake: {client_error_line(stderr, stdout)}"
+                detail["failure_classification"] = "no_tls_handshake"
+            elif response_ok and ok is False:
+                detail["failure_classification"] = "handshake_algorithm_mismatch"
+            elif hello_lacks_algorithm or alert_seen or has_hello:
+                detail["failure_classification"] = "captured_tls_failure"
+            else:
+                could_reason = f"no captured TLS alert or hello: {client_error_line(stderr, stdout)}"
+                detail["failure_classification"] = "no_capture"
         outcome = "pass" if ok else ("could_not_test" if could_reason else "fail")
         if could_reason and not first_reason:
             first_reason = could_reason
@@ -1093,7 +1185,19 @@ def measure_row(
                 a5_cert = certificate_record(mtls_dir / "client.crt", mtls_dir / "ca.crt", "ML-DSA-65 client certificate")
                 a5_cert["server_certificate"] = certificate_record(mtls_dir / "server.crt", mtls_dir / "ca.crt", "RSA server certificate")
                 a5 = check_payload(a5_peers, {"certificate": a5_cert})
-        if "a6" in selected:
+        a6_override = profile_control_failure("A6") if "a6" in selected else ""
+        if "a6" in selected and a6_override:
+            base = control_failure_payload(a6_override, result)
+            for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
+                a6_cases[name] = {
+                    "result": "could_not_test",
+                    "evidence": base.get("evidence") or [],
+                    "peers": base.get("peers") or [],
+                    "repeats": 0,
+                    "controls_passed": False,
+                    "reason": a6_override,
+                }
+        elif "a6" in selected:
             for name, dirname, param_set in (
                 ("all_mldsa_44", "mldsa44", "ML-DSA-44"),
                 ("all_mldsa_65", "mldsa", "ML-DSA-65"),
@@ -1130,6 +1234,13 @@ def measure_row(
     finally:
         lab.close()
 
+    commit = evidence_commit()
+    for payload in (k2, k3, a5):
+        if isinstance(payload, dict):
+            payload.setdefault("evidence_commit", commit)
+    for name, payload in a6_cases.items():
+        if isinstance(payload, dict):
+            payload.setdefault("evidence_commit", commit)
     signature_cases = dict(a6_cases)
     old_mtls = (existing.get("signature_cases") or {}).get("mtls_peer_mldsa")
     if isinstance(old_mtls, dict):
@@ -1235,7 +1346,7 @@ def measure_row(
         stored["profile_controls"] = {
             "evidence": rel(profile_controls),
             "failed_checks": [
-                cid for cid in ("K2", "K3", "A5") if profile_control_failure(cid)
+                cid for cid in ("K2", "K3", "A5", "A6") if profile_control_failure(cid)
             ],
         }
     evidence_files: list[dict[str, Any]] = []

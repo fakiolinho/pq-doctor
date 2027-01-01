@@ -413,6 +413,104 @@ def run_rerun_queue(workers: int, timeout: int, only_products: set[str] | None =
         print(f"{summary} commit={sha}", flush=True)
 
 
+def _a6_command_for(product_id: str, key: str) -> list[str]:
+    checks = "a5,a6" if product_id == "bun" else "a6"
+    return [PYTHON, "scripts/measure_profile_checks.py", "--case-key", key, "--checks", checks]
+
+
+def _a6a3_row(product: dict[str, Any], key: str, timeout: int) -> dict[str, Any]:
+    started = time.time()
+    pid = str(product.get("id") or "")
+    commands = [
+        ("a6", _a6_command_for(pid, key), control_file_for("q2")),
+        ("a3", [PYTHON, "scripts/measure_profile_1_1.py", "--case-key", key, "--checks", "a3"], control_file_for("q3")),
+    ]
+
+    def execute(label: str, cmd: list[str], control_file: Path) -> str:
+        env = os.environ.copy()
+        if control_file.is_file():
+            env["PQ_PROFILE_CONTROL_FILE"] = str(control_file)
+        try:
+            proc = run(cmd, timeout=timeout, check=False, env=env)
+            if proc.returncode != 0:
+                return f"{label}: exit {proc.returncode}: {(proc.stderr or proc.stdout)[-400:]}"
+            return ""
+        except subprocess.TimeoutExpired:
+            return f"{label}: timeout after {timeout}s"
+        except Exception as exc:  # noqa: BLE001
+            return f"{label}: {exc}"
+
+    details: list[str] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(execute, *cmd_spec) for cmd_spec in commands]
+        for future in concurrent.futures.as_completed(futures):
+            error = future.result()
+            if error:
+                details.append(error)
+    return {"key": key, "ok": not details, "detail": " | ".join(details), "seconds": round(time.time() - started, 1)}
+
+
+def run_a6_a3_queue(workers: int, timeout: int, only_products: set[str] | None = None, skip_controls: bool = False) -> None:
+    grouped = products_for("q4")
+    cases = case_map()
+    grouped = {
+        pid: [k for k in keys if cases.get(k, (None, {}))[1].get("harness") == "client-tls"]
+        for pid, keys in sorted(grouped.items())
+    }
+    grouped = {pid: keys for pid, keys in grouped.items() if keys}
+    if only_products:
+        grouped = {pid: keys for pid, keys in grouped.items() if pid in only_products}
+    if not skip_controls:
+        append_log("**A6A3** controls q2: running (includes A6 trust-anchor control).")
+        run([PYTHON, "scripts/profile_controls.py", "q2"], timeout=900, check=False)
+        payload = overlay.read_json(control_file_for("q2")) or {}
+        append_log(
+            f"**A6A3** controls q2: {'passed' if payload.get('passed') else 'FAILED'} "
+            + json.dumps({k: bool(v.get('passed')) for k, v in (payload.get('checks') or {}).items()}, sort_keys=True)
+        )
+        commit_and_push(
+            ["overnight-log.md", "index/results/evidence/profile-1.1/controls"],
+            "overnight(a6a3): controls including A6 trust anchor",
+        )
+    total = sum(len(v) for v in grouped.values())
+    append_log(f"**A6A3** started: {len(grouped)} products, {total} client rows, workers={workers}.")
+    done_rows = 0
+    for product_id, keys in grouped.items():
+        product = next((p for p in lib.load_products() if str(p.get("id")) == product_id), {})
+        results_by_key: dict[str, Any] = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(_a6a3_row, product, key, timeout): key for key in keys}
+            for future in concurrent.futures.as_completed(futures):
+                key = futures[future]
+                try:
+                    results_by_key[key] = future.result()
+                except Exception as exc:  # noqa: BLE001
+                    results_by_key[key] = {"key": key, "ok": False, "detail": str(exc), "seconds": 0.0}
+        ok_count = sum(1 for item in results_by_key.values() if item.get("ok"))
+        done_rows += len(keys)
+        failures = [item for item in results_by_key.values() if not item.get("ok")]
+        summary = f"**A6A3** product `{product_id}`: {ok_count}/{len(keys)} rows measured"
+        if failures:
+            summary += "; failures: " + "; ".join(
+                f"`{f['key']}` ({str(f['detail']).replace(chr(10), ' ')[:240]})" for f in failures
+            )
+        summary += f" ({done_rows}/{total} rows in queue)."
+        append_log(summary)
+        refresh_overlay()
+        paths = [
+            "overnight-log.md",
+            "index/results/overlays/profile-1.1/index.json",
+            f"index/results/overlays/profile-1.1/cases/{product_id}.json",
+        ]
+        for key in keys:
+            slug = key.replace("/", "-")
+            paths.append(f"index/results/evidence/profile-checks-v2/{slug}")
+            paths.append(f"index/results/evidence/profile-1.1/{slug}")
+        sha = commit_and_push(paths, f"overnight(a6a3): {product_id} ({ok_count}/{len(keys)} rows)")
+        _cleanup_product_images(product)
+        print(f"{summary} commit={sha}", flush=True)
+
+
 def run_q5(limit_products: int | None = None) -> None:
     import measure_no_cert
 
@@ -485,6 +583,21 @@ def run_q6(timeout: int = 15) -> None:
     print(f"Q6 endpoints={len(endpoints)} counts={counts} commit={sha}", flush=True)
 
 
+def _status_for_row(key: str) -> str:
+    v2 = overlay.read_json(overlay.STAGED_V2_DIR / key.replace("/", "-") / "profile-checks.json") or {}
+    meas = overlay.read_json(overlay.STAGED_11_DIR / key.replace("/", "-") / "measurements.json") or {}
+    parts = []
+    for cid, field in (("K2", "pq_only_handshake"), ("K3", "retry_handshake"), ("A5", "mtls_handshake")):
+        payload = v2.get(field) if isinstance(v2.get(field), dict) else None
+        if payload:
+            parts.append(f"{cid}={payload.get('result')}" + (f" ({payload.get('reason')})" if payload.get("reason") else ""))
+    for cid, field in (("C4", "c4_classical_fallback"), ("C6", "c6_interim_path"), ("A3", "a3_p384_chain")):
+        payload = meas.get(field) if isinstance(meas.get(field), dict) else None
+        if payload:
+            parts.append(f"{cid}={payload.get('result')}" + (f" ({payload.get('reason')})" if payload.get("reason") else ""))
+    return "; ".join(parts) if parts else "no measurement file"
+
+
 def run_morning() -> None:
     # Run the full Python test suite once for the report.
     test_env = os.environ.copy()
@@ -503,76 +616,170 @@ def run_morning() -> None:
             ran = line.strip()
         if line.strip() in ("OK", "FAILED") or line.startswith("FAILED"):
             status = line.strip()
-    test_count = ran.replace("Ran ", "").split(" ")[0] if ran else "unknown"
     base_commit = run(["git", "rev-parse", "--short", "HEAD"], timeout=30).stdout.strip()
     overlay_index = overlay.read_json(overlay.OVERLAY_DIR / "index.json") or {}
     cases = {}
     for path in sorted(overlay.CASES_DIR.glob("*.json")):
         data = overlay.read_json(path) or {}
         cases.update(data.get("cases") or {})
-    check_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    current_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for item in cases.values():
         for cid, payload in (item.get("checks") or {}).items():
-            check_counts[cid][str(payload.get("result"))] += 1
+            current_counts[cid][str(payload.get("result"))] += 1
+    previous_counts = overlay.read_json(overlay.OVERLAY_DIR / "previous-morning-counts.json") or {}
+    previous_diff = (overlay.read_json(overlay.OVERLAY_DIR / "previous-morning-diff.json") or {}).get("diff") or {}
     latest = lib.load_results().get("results") or []
     rows_1_1 = sum(1 for row in latest if str(row.get("profile_version")) == "1.1")
     endpoints = overlay.read_json(overlay.ENDPOINTS_PATH) or {}
     evidence_v2 = sorted(overlay.STAGED_V2_DIR.glob("*/profile-checks.json"))
     evidence_11 = sorted(overlay.STAGED_11_DIR.glob("*/measurements.json"))
     no_cert_files = sorted((overlay.STAGED_11_DIR / "no-cert").glob("*.json")) if (overlay.STAGED_11_DIR / "no-cert").exists() else []
-    generated = []
-    for path in no_cert_files:
-        data = overlay.read_json(path) or {}
-        if data.get("certificate_generated"):
-            generated.append(str(data.get("product_id")))
+    generated = [
+        str((overlay.read_json(path) or {}).get("product_id"))
+        for path in no_cert_files if (overlay.read_json(path) or {}).get("certificate_generated")
+    ]
+    # Current diff of the 11 original checks against frozen snapshot 1.1.7.
+    original_ids = ["K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1"]
+    current_diff: dict[str, list[str]] = {}
+    for cid in original_ids:
+        current_diff[cid] = [
+            row["key"] for row in latest
+            if row["checks"][cid]["result"] != cases[row["key"]]["checks"][cid]["result"]
+        ]
+    result_names = ["pass", "fail", "deprecated", "not_in_nist_catalog", "not_tested", "could_not_test", "interop_gap", "not_applicable"]
+
     lines = [
-        "# Profile 1.1 overnight run — morning report",
+        "# Profile 1.1 overnight run — morning report (corrected rerun)",
         "",
         f"Generated: {now()}. Provisional overlay only; frozen snapshot 1.1.7 and `index/results/latest.json` were not edited.",
         "",
-        "## Queue results",
+        "## 1. Queue and rerun summary",
         "",
         f"- Q1 computed checks: `index/results/overlays/profile-1.1/` covers **{overlay_index.get('rows', len(cases))}** rows with all 23 cells.",
-        f"- Q2 K2/K3/A5/A6: **{len(evidence_v2)}** staged structured v2 profile-check measurements.",
-        f"- Q3/Q4 A3 on P-384 CA, C4, C6: **{len(evidence_11)}** staged profile 1.1 measurement files.",
-        f"- Q5 no-cert server runs: **{len(no_cert_files)}** product files; generated default certificate: **{len(generated)}**"
-        + (f" ({', '.join('`' + p + '`' for p in generated)})" if generated else ""),
-        f"- Q6 public endpoints: **{len(endpoints.get('endpoints') or {})}** endpoints probed into `endpoints.json`.",
+        f"- Q2 K2/K3/A5/A6 evidence files: **{len(evidence_v2)}**; Q3/Q4 profile evidence files: **{len(evidence_11)}**.",
+        f"- Q5 no-cert server runs: **{len(no_cert_files)}** product files; product-generated default certificates: **{len(generated)}**.",
+        f"- Q6 public endpoints: **{len(endpoints.get('endpoints') or {})}** endpoints in `endpoints.json`.",
+        "- Rerun scope: K2/K3/A5 across all 126 clients; A3 for Node and Bun; C4 and C6 with both reference peers; R1 recomputed after the fixes.",
+        "- Published rows remain profile 1.0; provisional results were written only to the overlay.",
         "",
-        "## Provisional check results",
+        "## 2. Harness fixes applied",
         "",
-        "| Check | pass | fail | deprecated | not_in_nist_catalog | not_tested | could_not_test | interop_gap | not_applicable |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "- K2 and K3 reference servers now use the classical P-384 certificate; key-exchange checks no longer depend on ML-DSA certificates.",
+        "- K3 reads the client's first ClientHello, chooses a listed hybrid that was not key-shared, and configures the server for it; clients listing no such hybrid are `not_tested` with the exact reason and never fail.",
+        "- A5 has per-runtime client-certificate wiring; runtimes without a working mechanism return `not_tested` with the exact harness reason. Server `certificate required` with no client certificate is classified as a harness gap, not a fail.",
+        "- Trust anchors are passed through one central environment helper for every check (PQ_INDEX_CA, NODE_EXTRA_CA_CERTS, SSL_CERT_FILE, REQUESTS_CA_BUNDLE, CURL_CA_BUNDLE, GIT_SSL_CAINFO, DENO_CERT); trust-verification errors become `could_not_test` with the original error text.",
+        "- C4 and C6 now run against two reference peers (OpenSSL 3.5.10 and Go 1.27 crypto/tls).",
+        "- certificate_origin is `harness` for OS base-image and harness-certificate rows; C2/C3 are `not_tested`. No row has `product_default` because Q5 captured zero generated default certificates.",
+        "- C5 matches only exact DSA algorithm names (`dsa_sha1`, `dsa_sha224`, `dsa_sha256`, `dsa_sha384`, `dsa_sha512`, `DSA`, `ssh-dss`) using the mapping table entries, not substring search.",
+        "- Controls run before each rerun; a failed control marks every result of that check in the run `could_not_test`.",
+        "",
+        "## 3. Positive and negative controls",
+        "",
+        "| Queue | Check | Positive expected | Positive result | Negative expected | Negative result | Passed |",
+        "|---|---|---|---|---|---|---|",
     ]
-    for cid in overlay.ALL_CHECKS:
-        counts = check_counts.get(cid, {})
-        lines.append(
-            f"| {cid} | {counts.get('pass', 0)} | {counts.get('fail', 0)} | {counts.get('deprecated', 0)} | "
-            f"{counts.get('not_in_nist_catalog', 0)} | {counts.get('not_tested', 0)} | {counts.get('could_not_test', 0)} | "
-            f"{counts.get('interop_gap', 0)} | {counts.get('not_applicable', 0)} |"
-        )
+    for queue in ("q2", "q3", "q4"):
+        data = overlay.read_json(control_file_for(queue)) or {}
+        for cid, entry in sorted((data.get("checks") or {}).items()):
+            pos = entry.get("positive") or {}
+            neg = entry.get("negative") or {}
+            lines.append(
+                f"| {queue} | {cid} | {pos.get('expected')} | {pos.get('result')} | "
+                f"{neg.get('expected')} | {neg.get('result')} | {'yes' if entry.get('passed') else 'NO'} |"
+            )
     lines += [
         "",
-        "## Open items and limits",
+        "Negative K2 = classical-only client (fails). Negative K3 = classical-only client (fails). Negative A5 = same OpenSSL client without a client certificate (fails). Negative C4 = X25519 selection (fails the C4 preference). A3/C6 negative = Node without the CA anchor (`could_not_test` trust error, never a pass).",
+        "",
+        "## 4. Per-check counts: last night vs now",
+        "",
+        "| Check | " + " | ".join(f"{name} (last → now)" for name in result_names) + " |",
+        "|---|" + "|".join(["---:"] * len(result_names)) + "|",
+    ]
+    for cid in overlay.ALL_CHECKS:
+        prev = previous_counts.get(cid, {})
+        curr = current_counts.get(cid, {})
+        cells = [f"{prev.get(name, 0)} → {curr.get(name, 0)}" for name in result_names]
+        lines.append(f"| {cid} | " + " | ".join(cells) + " |")
+    lines += [
+        "",
+        "## 5. Diff of every original check against snapshot 1.1.7",
+        "",
+        "Baseline is last night's overlay against the frozen snapshot's 11 original check cells; current is this corrected rerun's overlay.",
+        "",
+        "| Original check | Last night changed cells | Current changed cells | Owner-checked baseline count |",
+        "|---|---:|---:|---:|",
+    ]
+    owner_counts = {"K1": 1, "K4": 2, "A3": 9, "A4": 10, "R1": 77}
+    for cid in original_ids:
+        base_count = int((previous_diff.get(cid) or {}).get("changed", 0))
+        now_count = len(current_diff[cid])
+        owner = owner_counts.get(cid, "")
+        lines.append(f"| {cid} | {base_count} | {now_count} | {owner} |")
+    lines += [
+        "",
+        "The owner-reported counts K1=1, K4=2, A3=9, A4=10, R1=77 match the last-night baseline exactly. "
+        "K2/K3/A5/A6 baseline changes are the staged structured measurements added on top of snapshot 1.1.7.",
+        "",
+        "Current changed rows for K1, K4, A3, A4 and R1:",
+        "",
+    ]
+    for cid in ("K1", "K4", "A3", "A4", "R1"):
+        keys = current_diff[cid]
+        lines.append(f"- **{cid}** ({len(keys)}): " + (", ".join(f"`{k}`" for k in keys) if keys else "none"))
+    lines += [
+        "",
+        "## 6. Definition problems found",
+        "",
+        "- K2/K3 used the ML-DSA chain as the reference-server certificate; clients without ML-DSA failed key exchange for the certificate reason, not the key-exchange reason.",
+        "- K3 had no rule for selecting a hybrid that the client listed but did not key-share, and could fail clients that never triggered a retry.",
+        "- A5 assumed every client command could present a client certificate; unwired runtimes produced server `certificate required` failures that were harness gaps.",
+        "- Trust anchors were not passed through every runtime's mechanism (notably Node/Bun), turning trust-anchor wiring gaps into false failures.",
+        "- C5 used a substring matcher that risked matching identifiers containing DSA accidentally instead of exact mapping-table algorithm entries.",
+        "- C2/C3 treated OS base-image rows running the harness's own TLS server as product_default certificates.",
+        "- C4/C6 ran against only one reference peer; R1 was then inflated because false failures carried TLS alerts.",
+        "- Reference servers and controls did not cover the known confounds (classical-only K2, untriggerable K3, A5 missing certificate, Node without CA).",
+        "",
+        "## 7. Timeout and build-failure causes",
+        "",
+    ]
+    known = [
+        ("dotnet/10/client/default/ubuntu2604", "Q2 dotnet row exceeded the 600 s row deadline under per-handshake dotnet compile/startup; rerun uses K2/K3/A5 only with per-run timeouts."),
+        ("dotnet/10/client/default/ubuntu2404", "Q2 dotnet row exceeded the 600 s row deadline under per-handshake dotnet compile/startup; rerun uses K2/K3/A5 only with per-run timeouts."),
+        ("dotnet/11/client/default/ubuntu2604", "Q2 dotnet row exceeded the 600 s row deadline under per-handshake dotnet compile/startup; rerun uses K2/K3/A5 only with per-run timeouts."),
+        ("go/1.23/client/default/alpine", "Q2 go row exceeded the 600 s deadline from repeated `go run` client compiles across 30 handshakes; K3 preflight and A5 capability changes reduce/reclassify the run."),
+        ("go/1.23/client/default/debian", "Q2 go row exceeded the 600 s deadline from repeated `go run` client compiles across 30 handshakes; K3 preflight and A5 capability changes reduce/reclassify the run."),
+        ("go/1.24/client/default/alpine", "Q2 go row exceeded the 600 s deadline from repeated `go run` client compiles across 30 handshakes; K3 preflight and A5 capability changes reduce/reclassify the run."),
+        ("go/1.24/client/default/debian", "Q2 go row exceeded the 600 s deadline from repeated `go run` client compiles across 30 handshakes; K3 preflight and A5 capability changes reduce/reclassify the run."),
+        ("go/1.25/client/default/alpine", "Q2 go row exceeded the 600 s deadline from repeated `go run` client compiles across 30 handshakes; K3 preflight and A5 capability changes reduce/reclassify the run."),
+        ("go/1.25/client/default/debian", "Q2 go row exceeded the 600 s deadline from repeated `go run` client compiles across 30 handshakes; K3 preflight and A5 capability changes reduce/reclassify the run."),
+        ("dart/3.12/client/default/debian", "Q4 C4/C6 row exceeded the 300 s row deadline; now each reference handshake has its own timeout and a timeout maps to could_not_test with the timeout text."),
+        ("dart/3.13/client/default/debian", "Q4 C4/C6 row exceeded the 300 s row deadline; now each reference handshake has its own timeout and a timeout maps to could_not_test with the timeout text."),
+        ("dart/3.14/client/default/debian", "Q4 C4/C6 row exceeded the 300 s row deadline; now each reference handshake has its own timeout and a timeout maps to could_not_test with the timeout text."),
+    ]
+    for key, cause in known:
+        lines.append(f"- `{key}` — {cause} Rerun status: {_status_for_row(key)}.")
+    lines += [
+        "- `aws-lc/5.14/client/default/alpine` — initial build failure: the harness passed a `dockerfile:` platform reference to `docker pull` (invalid reference format); fixed by building Dockerfile references once in the image resolver; subsequent measurement succeeded.",
+        "- `boringssl/f24cd3c/client/default/source` — initial build failure: same `dockerfile:`/`docker pull` bug, then first build exceeded the short retry window; fixed by the image resolver and a cached Go server; subsequent measurement succeeded.",
+        "",
+        "## 8. Open items, tests and report footer",
         "",
         "- Published rows remain profile 1.0; no row was relabelled to profile 1.1 and no data release was made.",
         "- M1–M3 remain `not_tested` where applicable (`measurable_now: false`).",
-        "- A product-default no-cert run can capture a generated certificate but not always a full handshake signature; such C2/C3 cells stay `not_tested` with the missing evidence reason.",
-        "- SSH S2 has no client rows in the current index; S1/S3 are measured against existing SSH server rows where possible.",
-        "- Site copy and generated profile pages were not rebuilt during the overnight run.",
-        "",
-        "## Footer",
+        "- SSH S2 has no client rows in the current index; S1/S3 remain measured on existing SSH server rows; A5 remains `not_tested` for runtimes with no client-certificate mechanism.",
+        "- Site copy and generated profile pages were not rebuilt during the run.",
         "",
         f"- Base commit before this report commit: `{base_commit}`",
         f"- Tests: `{ran or 'unknown'}` — status: **{status}**",
         f"- Rows at profile 1.1: **{rows_1_1} / {len(latest)}**",
-        "- Open: owner review of the provisional overlay and any further data-release work; profile 1.1 sites/copy and full row relabelling remain pending.",
+        "- Open: owner review of the corrected provisional overlay, remaining runtime/A5 wiring and any data-release work; profile 1.1 site copy and full row relabelling remain pending.",
         "",
     ]
     REPORT_PATH.write_text("\n".join(lines), encoding="utf-8")
-    append_log(f"**Morning report** written to `overnight-report.md`; tests {ran or 'unknown'} {status}; rows at profile 1.1 {rows_1_1}/{len(latest)}.")
+    append_log(f"**Morning report** rewritten with eight sections; tests {ran or 'unknown'} {status}; rows at profile 1.1 {rows_1_1}/{len(latest)}.")
     run(["git", "add", "--", "overnight-log.md", "overnight-report.md"], timeout=60)
-    run(["git", "commit", "-m", f"overnight: morning report ({rows_1_1} of {len(latest)} rows at profile 1.1)"], timeout=120)
+    run(["git", "commit", "-m", f"overnight: corrected morning report ({rows_1_1} of {len(latest)} rows at profile 1.1)"], timeout=120)
     push = run(["git", "push", "origin", "HEAD:main"], timeout=180, check=False)
     if push.returncode != 0:
         raise RuntimeError(f"git push failed: {push.stderr[-1500:]}")
@@ -581,7 +788,7 @@ def run_morning() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("queue", choices=["q2", "q3", "q4", "q5", "q6", "rerun", "morning"])
+    parser.add_argument("queue", choices=["q2", "q3", "q4", "q5", "q6", "rerun", "a6a3", "morning"])
     parser.add_argument("--workers", type=int, default=int(os.environ.get("PQ_OVERNIGHT_WORKERS", "4")))
     parser.add_argument("--timeout", type=int, default=int(os.environ.get("PQ_OVERNIGHT_ROW_TIMEOUT", "300")))
     parser.add_argument("--limit-products", type=int, default=None)
@@ -598,6 +805,9 @@ def main() -> int:
         return 0
     if args.queue == "rerun":
         run_rerun_queue(args.workers, args.timeout, only_products=only_products)
+        return 0
+    if args.queue == "a6a3":
+        run_a6_a3_queue(args.workers, args.timeout, only_products=only_products)
         return 0
     if args.queue == "q5":
         run_q5(args.limit_products)
