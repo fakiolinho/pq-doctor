@@ -1,0 +1,41 @@
+attempt_id=a-e8acd34a43694ebe proxy_accept client=172.25.0.4:56944 upstream=172.25.0.3:8443 upstream_local=172.25.0.2:33152 client_hello_random=30e22bdb4ffebaf5358d9bef52fce01d134a3c211c0e03b902ee50aa7a443453
+attempt_id=a-e8acd34a43694ebe proxy_close
+attempt_id=a-e8acd34a43694ebe raw_server_log_begin
+<<< TLS 1.2, RecordHeader [length 0005]
+    16 03 03 01 c3
+<<< TLS 1.3, Handshake [length 01c3], ClientHello
+    01 00 01 bf 03 03 30 e2 2b db 4f fe ba f5 35 8d
+    9b ef 52 fc e0 1d 13 4a 3c 21 1c 0e 03 b9 02 ee
+    50 aa 7a 44 34 53 20 90 6e bd 29 7a 44 f7 54 4f
+    b4 70 87 e1 4f 1c dd cb ce dc a8 09 b6 ba 74 ac
+    02 5e 91 93 22 5a bf 00 3e 13 02 13 01 13 03 c0
+    2c c0 2b cc a9 c0 30 cc a8 c0 2f 00 9f cc aa 00
+    a3 00 9e 00 a2 c0 24 c0 28 c0 23 c0 27 00 6b 00
+    6a 00 67 00 40 c0 0a c0 14 c0 09 c0 13 00 39 00
+    38 00 33 00 32 00 ff 01 00 01 38 00 00 00 0c 00
+    0a 00 00 07 73 75 62 6a 65 63 74 00 05 00 05 01
+    00 00 00 00 00 0a 00 16 00 14 00 1d 00 17 00 18
+    00 19 00 1e 01 00 01 01 01 02 01 03 01 04 00 0b
+    00 02 01 00 00 10 00 0e 00 0c 02 68 32 08 68 74
+    74 70 2f 31 2e 31 00 11 00 09 00 07 02 00 04 00
+    00 00 00 00 17 00 00 00 23 00 00 00 0d 00 26 00
+    24 04 03 05 03 06 03 08 07 08 08 08 04 08 05 08
+    06 08 09 08 0a 08 0b 04 01 05 01 06 01 04 02 03
+    03 03 01 03 02 00 2b 00 05 04 03 04 03 03 00 2d
+    00 02 01 01 00 32 00 2c 00 2a 04 03 05 03 06 03
+    08 07 08 08 08 04 08 05 08 06 08 09 08 0a 08 0b
+    04 01 05 01 06 01 04 02 03 03 03 01 03 02 02 03
+    02 01 02 02 00 33 00 6b 00 69 00 1d 00 20 96 85
+    b3 83 fd b7 45 f3 1c 97 6d 8c b4 24 05 ec 22 be
+    e6 44 85 b3 de b8 05 03 cc e4 cf ea 73 43 00 17
+    00 41 04 b1 fb dd 06 66 c5 c9 83 fd 57 a8 46 fa
+    60 da 5e 43 e4 1e 70 57 99 f2 93 8a cb e8 44 0b
+    ae fa 5d d9 7a e3 58 0c be a9 09 ff 64 d4 f4 87
+    45 60 06 01 f4 ca 7d e3 22 52 9f a1 04 4a de f0
+    ae 49 81
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+285D628AFFFF0000:error:0A000065:SSL routines:final_key_share:no suitable key share:ssl/statem/extensions.c:1411:
+attempt_id=a-e8acd34a43694ebe raw_server_log_end
