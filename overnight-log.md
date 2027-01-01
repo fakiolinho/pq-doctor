@@ -99,3 +99,4 @@ Started: 2027-01-01T01:54:14Z. Provisional measurements only; frozen snapshot 1.
 - 2027-01-01T05:11:28Z **Q4** product `aws-lc`: 1/1 rows measured (1/134 rows in queue).
 - 2027-01-01T05:12:04Z **Q4** product `boringssl`: 1/1 rows measured (2/134 rows in queue).
 - 2027-01-01T05:12:41Z **Q4** product `bun`: 3/3 rows measured (5/134 rows in queue).
+- 2027-01-01T05:14:10Z **Q4** product `curl`: 12/12 rows measured (17/134 rows in queue).
