@@ -154,7 +154,8 @@ def main() -> int:
         if not path.is_file():
             errors.append(f"{label}: missing {path.relative_to(ROOT)}")
             continue
-        content = blobs.get(str(path.relative_to(ROOT)))
+        rel_key = str(path.relative_to(ROOT)).replace("\\", "/")
+        content = blobs.get(rel_key)
         if content is None:
             errors.append(f"{label}: could not read committed blob for {path.relative_to(ROOT)}")
             continue
