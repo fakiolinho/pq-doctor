@@ -1,0 +1,41 @@
+attempt_id=a-a3d260d41ee24ac1 proxy_accept client=192.168.16.12:55446 upstream=192.168.16.8:8443 upstream_local=192.168.16.2:55022 client_hello_random=9fb016ecf793bf9b528e41072799fc9ee01c21ec24b704760183eabfd8c46fc8
+attempt_id=a-a3d260d41ee24ac1 proxy_close
+attempt_id=a-a3d260d41ee24ac1 raw_server_log_begin
+<<< TLS 1.2, RecordHeader [length 0005]
+    16 03 03 01 c3
+<<< TLS 1.3, Handshake [length 01c3], ClientHello
+    01 00 01 bf 03 03 9f b0 16 ec f7 93 bf 9b 52 8e
+    41 07 27 99 fc 9e e0 1c 21 ec 24 b7 04 76 01 83
+    ea bf d8 c4 6f c8 20 3b 34 0d df 24 e5 41 55 99
+    de 20 91 da 4b aa 29 ce 36 38 2a 2e 92 28 eb d8
+    83 89 e8 0a 0a a6 d2 00 3e 13 02 13 01 13 03 c0
+    2c c0 2b cc a9 c0 30 cc a8 c0 2f 00 9f cc aa 00
+    a3 00 9e 00 a2 c0 24 c0 28 c0 23 c0 27 00 6b 00
+    6a 00 67 00 40 c0 0a c0 14 c0 09 c0 13 00 39 00
+    38 00 33 00 32 00 ff 01 00 01 38 00 00 00 0c 00
+    0a 00 00 07 73 75 62 6a 65 63 74 00 05 00 05 01
+    00 00 00 00 00 0a 00 16 00 14 00 1d 00 17 00 18
+    00 19 00 1e 01 00 01 01 01 02 01 03 01 04 00 0b
+    00 02 01 00 00 10 00 0e 00 0c 02 68 32 08 68 74
+    74 70 2f 31 2e 31 00 11 00 09 00 07 02 00 04 00
+    00 00 00 00 17 00 00 00 23 00 00 00 0d 00 26 00
+    24 04 03 05 03 06 03 08 07 08 08 08 04 08 05 08
+    06 08 09 08 0a 08 0b 04 01 05 01 06 01 04 02 03
+    03 03 01 03 02 00 2b 00 05 04 03 04 03 03 00 2d
+    00 02 01 01 00 32 00 2c 00 2a 04 03 05 03 06 03
+    08 07 08 08 08 04 08 05 08 06 08 09 08 0a 08 0b
+    04 01 05 01 06 01 04 02 03 03 03 01 03 02 02 03
+    02 01 02 02 00 33 00 6b 00 69 00 1d 00 20 c1 23
+    cd 6f 1b 13 a1 24 2e 06 cb 3c 27 46 5f 77 9d 95
+    43 67 d3 a5 48 e5 f0 47 b5 4d 8d c5 e9 27 00 17
+    00 41 04 6a 9f cc 1b 25 05 34 ef 9a e6 16 47 85
+    12 b3 bc 05 f0 22 de 12 32 8e 12 a7 42 8c 23 ac
+    d0 fb 1e 00 d2 d4 27 a5 53 80 26 04 1e 2e c3 c6
+    39 0a a5 80 82 ce bd 83 a7 e6 e6 ec 9a e2 4c c1
+    50 32 7c
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+281DDFA6FFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:
+attempt_id=a-a3d260d41ee24ac1 raw_server_log_end

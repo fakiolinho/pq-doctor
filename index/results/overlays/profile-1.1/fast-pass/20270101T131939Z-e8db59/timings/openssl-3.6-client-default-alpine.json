@@ -1,105 +1,87 @@
 {
   "key": "openssl/3.6/client/default/alpine",
-  "worker": 5,
-  "started_at": "2027-01-01T13:35:58Z",
-  "reused": [],
-  "ran": [
-    "K2",
+  "worker": 0,
+  "started_at": "2027-01-01T14:23:03Z",
+  "reused": [
     "K3",
-    "A5",
-    "A6",
-    "A3",
     "C4",
     "C6"
   ],
+  "ran": [
+    "K2",
+    "A5",
+    "A6",
+    "A3"
+  ],
   "timing": {
     "categories": {
-      "client_container_start": 13.6562,
-      "client_start": 3.1565,
-      "handshake": 48.152,
-      "server_logs": 0.3917,
-      "tcp_connect": 0.438,
-      "tls_handshake": 2.2545,
-      "wait": 2.8533
+      "client_container_start": 17.319,
+      "client_start": 8.5914,
+      "handshake": 44.8164,
+      "server_logs": 0.5818,
+      "tcp_connect": 0.5248,
+      "tls_handshake": 3.219,
+      "wait": 2.2568
     },
     "by_check": {
       "A3": {
         "categories": {
-          "handshake": 5.6525,
-          "server_logs": 0.0648,
-          "wait": 0.3888
+          "handshake": 6.5371,
+          "server_logs": 0.0513,
+          "wait": 0.3322
         },
-        "total": 6.1061
+        "total": 6.9206
       },
       "A5": {
         "categories": {
-          "handshake": 4.8219,
-          "server_logs": 0.0181,
-          "wait": 0.3545
+          "handshake": 5.0394,
+          "server_logs": 0.1064,
+          "wait": 0.3928
         },
-        "total": 5.1945
+        "total": 5.5386
       },
       "A6-all_mldsa_44": {
         "categories": {
-          "handshake": 3.6935,
-          "server_logs": 0.0124,
-          "wait": 0.3239
+          "handshake": 4.3399,
+          "server_logs": 0.1807,
+          "wait": 0.4662
         },
-        "total": 4.0298
+        "total": 4.9868
       },
       "A6-all_mldsa_65": {
         "categories": {
-          "handshake": 4.3857,
-          "server_logs": 0.0419,
-          "wait": 0.3298
+          "handshake": 5.0909,
+          "server_logs": 0.0135,
+          "wait": 0.3335
         },
-        "total": 4.7573
+        "total": 5.4379
       },
       "A6-all_mldsa_87": {
         "categories": {
-          "handshake": 4.1997,
-          "server_logs": 0.0458,
-          "wait": 0.3533
+          "handshake": 2.8321,
+          "server_logs": 0.0613,
+          "wait": 0.38
         },
-        "total": 4.5989
-      },
-      "C4": {
-        "categories": {
-          "handshake": 2.915,
-          "server_logs": 0.1191,
-          "wait": 0.3639
-        },
-        "total": 3.398
-      },
-      "C6": {
-        "categories": {
-          "handshake": 3.5421,
-          "server_logs": 0.0423,
-          "wait": 0.3412
-        },
-        "total": 3.9257
+        "total": 3.2734
       },
       "K2": {
         "categories": {
-          "handshake": 18.537,
-          "server_logs": 0.0341,
-          "wait": 0.3447
+          "handshake": 20.9771,
+          "server_logs": 0.1686,
+          "wait": 0.3521
         },
-        "total": 18.9158
-      },
-      "K3-preflight": {
-        "categories": {
-          "handshake": 0.4046,
-          "server_logs": 0.0132,
-          "wait": 0.0531
-        },
-        "total": 0.4709
+        "total": 21.4977
       }
     },
-    "event_count": 208
+    "event_count": 205
   },
-  "wall_seconds": 102.94,
+  "wall_seconds": 94.09,
   "ok": true,
-  "retry_checks": [],
-  "start_limit_used": 0.22
+  "retry_checks": [
+    "A3",
+    "A5",
+    "A6",
+    "K2"
+  ],
+  "start_limit_used": 0.88
 }

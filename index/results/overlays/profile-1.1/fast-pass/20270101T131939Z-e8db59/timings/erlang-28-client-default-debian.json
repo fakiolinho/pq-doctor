@@ -1,105 +1,71 @@
 {
   "key": "erlang/28/client/default/debian",
-  "worker": 3,
-  "started_at": "2027-01-01T13:28:56Z",
-  "reused": [],
-  "ran": [
+  "worker": 8,
+  "started_at": "2027-01-01T14:16:15Z",
+  "reused": [
     "K2",
     "K3",
-    "A5",
-    "A6",
     "A3",
     "C4",
     "C6"
   ],
+  "ran": [
+    "A5",
+    "A6"
+  ],
   "timing": {
     "categories": {
-      "client_container_start": 19.5879,
-      "client_start": 1.4094,
-      "handshake": 71.0362,
-      "server_logs": 0.4062,
-      "tcp_connect": 4.9556,
-      "tls_handshake": 5.6953,
-      "wait": 2.9175
+      "client_container_start": 12.8472,
+      "client_start": 7.7018,
+      "handshake": 52.9742,
+      "server_logs": 0.1291,
+      "server_start": 30.025,
+      "tcp_connect": 14.935,
+      "tls_handshake": 4.2973,
+      "wait": 1.3509
     },
     "by_check": {
-      "A3": {
-        "categories": {
-          "handshake": 5.3692,
-          "server_logs": 0.0367,
-          "wait": 0.3267
-        },
-        "total": 5.7327
-      },
       "A5": {
         "categories": {
-          "handshake": 6.1351,
-          "server_logs": 0.0022,
-          "wait": 0.3138
+          "handshake": 22.3254,
+          "server_logs": 0.0465,
+          "server_start": 30.025,
+          "wait": 0.349
         },
-        "total": 6.4511
+        "total": 52.7459
       },
       "A6-all_mldsa_44": {
         "categories": {
-          "handshake": 5.3297,
-          "server_logs": 0.0019,
-          "wait": 0.3442
+          "handshake": 8.9501,
+          "server_logs": 0.027,
+          "wait": 0.3387
         },
-        "total": 5.6758
+        "total": 9.3158
       },
       "A6-all_mldsa_65": {
         "categories": {
-          "handshake": 5.3948,
-          "server_logs": 0.0539,
-          "wait": 0.3488
+          "handshake": 10.2985,
+          "server_logs": 0.0489,
+          "wait": 0.3355
         },
-        "total": 5.7975
+        "total": 10.6828
       },
       "A6-all_mldsa_87": {
         "categories": {
-          "handshake": 6.0469,
-          "server_logs": 0.1486,
-          "wait": 0.4151
+          "handshake": 11.4002,
+          "server_logs": 0.0067,
+          "wait": 0.3276
         },
-        "total": 6.6105
-      },
-      "C4": {
-        "categories": {
-          "handshake": 5.5296,
-          "server_logs": 0.0896,
-          "wait": 0.4023
-        },
-        "total": 6.0215
-      },
-      "C6": {
-        "categories": {
-          "handshake": 6.3531,
-          "server_logs": 0.0648,
-          "wait": 0.3877
-        },
-        "total": 6.8057
-      },
-      "K2": {
-        "categories": {
-          "handshake": 29.5638,
-          "server_logs": 0.0054,
-          "wait": 0.3239
-        },
-        "total": 29.8931
-      },
-      "K3-preflight": {
-        "categories": {
-          "handshake": 1.314,
-          "server_logs": 0.0032,
-          "wait": 0.055
-        },
-        "total": 1.3722
+        "total": 11.7346
       }
     },
-    "event_count": 178
+    "event_count": 143
   },
-  "wall_seconds": 152.69,
+  "wall_seconds": 106.41,
   "ok": true,
-  "retry_checks": [],
-  "start_limit_used": 0.21
+  "retry_checks": [
+    "A5",
+    "A6"
+  ],
+  "start_limit_used": 0.84
 }
