@@ -62,6 +62,9 @@ def main() -> int:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
+        commit = latest_commit(path)
+        if not overlay.evidence_commit_is_current(commit):
+            continue
         changed = False
         for field, subdir in (
             ("c4_classical_fallback", "c4"),
@@ -74,8 +77,10 @@ def main() -> int:
             evidence_dir = d / subdir
             if not evidence_dir.exists():
                 continue
-            # Only use raw run evidence, never controls.json or a directory-wide
-            # commit: failed reruns touch controls without producing new data.
+            # Only use raw run evidence, never controls.json, and require the
+            # evidence and measurements.json to have been committed together.
+            # This prevents failed runs (which may rewrite some raw files or
+            # controls) or a later C4/C6 commit from blessing old A3 data.
             raw_files = sorted(
                 p for p in evidence_dir.rglob("*")
                 if p.is_file()
@@ -84,15 +89,10 @@ def main() -> int:
             )
             if not raw_files:
                 continue
-            commits = [latest_commit(p) for p in raw_files]
-            commits = [c for c in commits if c]
-            if not commits or not overlay.evidence_commit_is_current(commits[0]):
+            raw_commits = [latest_commit(p) for p in raw_files]
+            if any(c != commit for c in raw_commits):
                 continue
-            # All raw evidence files for the check should come from the same
-            # rerun; if any predates the corrected harness, leave it for rerun.
-            if not all(overlay.evidence_commit_is_current(c) for c in commits):
-                continue
-            payload["evidence_commit"] = commits[0]
+            payload["evidence_commit"] = commit
             changed = True
         if changed:
             path.write_text(json.dumps(data, indent=2, sort_keys=False) + "\n", encoding="utf-8")
