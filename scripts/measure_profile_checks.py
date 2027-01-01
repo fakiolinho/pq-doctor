@@ -2065,8 +2065,10 @@ def check_payload(rows: list[dict[str, Any]], extra: dict[str, Any] | None = Non
     reasons = [str(row.get("reason")) for row in rows if row.get("reason")]
     if not reasons:
         for row in rows:
-            for peer_items in (row.get("runs") or {}).values():
-                for run_item in peer_items or []:
+            runs_obj = row.get("runs")
+            peer_lists = list(runs_obj.values()) if isinstance(runs_obj, dict) else (runs_obj if isinstance(runs_obj, list) else [])
+            for peer_items in peer_lists:
+                for run_item in (peer_items or []) if isinstance(peer_items, list) else [peer_items]:
                     if isinstance(run_item, dict) and run_item.get("reason"):
                         reasons.append(str(run_item.get("reason")))
                         break
