@@ -1,0 +1,52 @@
+{
+  "format": "postquantumindex-server-role-run/1",
+  "run_id": "20270102T170819Z-3382b0",
+  "harness_commit": "bed94121a",
+  "as_of": "2027-01-02",
+  "catalog_version": "0.1.0",
+  "rows": [
+    "caddy/2.11/server/default/alpine",
+    "traefik/3.8/server/default/alpine",
+    "envoy/1.40/server/default/ubuntu2204",
+    "tomcat/11.0/server/default/temurin-noble",
+    "openlitespeed/1.9.6/server/default/lsphp84"
+  ],
+  "products": [
+    "caddy",
+    "traefik",
+    "envoy",
+    "tomcat",
+    "openlitespeed"
+  ],
+  "reference_peers": {
+    "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+    "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07; go1.27.5; module go 1.27; DefaultGODEBUG: none]",
+    "openssh": "OpenSSH 10.6p2 [pq-sr-build-5f8718a10b20 sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56]"
+  },
+  "reference_peer_image_digests": {
+    "openssl": "sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2",
+    "go": "sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07",
+    "openssh": "sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56"
+  },
+  "reference_peer_build_info": {
+    "binary": "reference_client-1e196f50049ed920",
+    "go_version": "go1.27.5",
+    "module_go": "1.27",
+    "default_godebug": "none",
+    "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+    "go_version_m": "/out/reference_client: go1.27.5\n\tpath\tpq-server-role-reference-client\n\tmod\tpq-server-role-reference-client\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+  },
+  "attempt_proxy_build_info": {
+    "binary": "attempt_proxy-34733df488961f83",
+    "go_version": "go1.27.5",
+    "module_go": "1.27",
+    "default_godebug": "none",
+    "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+    "go_version_m": "/out/attempt_proxy: go1.27.5\n\tpath\tpq-server-role-attempt-proxy\n\tmod\tpq-server-role-attempt-proxy\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+  },
+  "profile_version": "1.2",
+  "level_rule": "shared index_profile.compute_profile_levels",
+  "workers": 2,
+  "run_lock": "index/results/overlays/profile-1.1/server-role/.run.lock",
+  "started_at": "2027-01-02T17:08:20Z"
+}

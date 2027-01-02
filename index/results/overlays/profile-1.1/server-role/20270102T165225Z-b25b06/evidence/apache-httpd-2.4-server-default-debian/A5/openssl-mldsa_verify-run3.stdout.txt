@@ -1,0 +1,1206 @@
+CONNECTED(00000004)
+Sent TLS Record
+Header:
+  Version = TLS 1.0 (0x301)
+  Content Type = Handshake (22)
+  Length = 1458
+    ClientHello, Length=1454
+      client_version=0x303 (TLS 1.2)
+      Random:
+        gmt_unix_time=0x0FC98367
+        random_bytes (len=28): 470A8D41A19DD30C4DBC1255D9446B68B42268ECD9AD43033ADC683C
+      session_id (len=32): 02B7BCDED71C9CF98C3F611FA20185FA430318ABB933EFE742D9B3EF01D97561
+      cipher_suites (len=6)
+        {0x13, 0x02} TLS_AES_256_GCM_SHA384
+        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256
+        {0x13, 0x01} TLS_AES_128_GCM_SHA256
+      compression_methods (len=1)
+        No Compression (0x00)
+      extensions, length = 1375
+        extension_type=server_name(0), length=12
+          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject
+        extension_type=ec_point_formats(11), length=4
+          uncompressed (0)
+          ansiX962_compressed_prime (1)
+          ansiX962_compressed_char2 (2)
+        extension_type=supported_groups(10), length=18
+          X25519MLKEM768 (4588)
+          ecdh_x25519 (29)
+          secp256r1 (P-256) (23)
+          ecdh_x448 (30)
+          secp384r1 (P-384) (24)
+          secp521r1 (P-521) (25)
+          ffdhe2048 (256)
+          ffdhe3072 (257)
+        extension_type=encrypt_then_mac(22), length=0
+        extension_type=extended_master_secret(23), length=0
+        extension_type=signature_algorithms(13), length=42
+          mldsa65 (0x0905)
+          mldsa87 (0x0906)
+          mldsa44 (0x0904)
+          ecdsa_secp256r1_sha256 (0x0403)
+          ecdsa_secp384r1_sha384 (0x0503)
+          ecdsa_secp521r1_sha512 (0x0603)
+          ed25519 (0x0807)
+          ed448 (0x0808)
+          ecdsa_brainpoolP256r1tls13_sha256 (0x081a)
+          ecdsa_brainpoolP384r1tls13_sha384 (0x081b)
+          ecdsa_brainpoolP512r1tls13_sha512 (0x081c)
+          rsa_pss_pss_sha256 (0x0809)
+          rsa_pss_pss_sha384 (0x080a)
+          rsa_pss_pss_sha512 (0x080b)
+          rsa_pss_rsae_sha256 (0x0804)
+          rsa_pss_rsae_sha384 (0x0805)
+          rsa_pss_rsae_sha512 (0x0806)
+          rsa_pkcs1_sha256 (0x0401)
+          rsa_pkcs1_sha384 (0x0501)
+          rsa_pkcs1_sha512 (0x0601)
+        extension_type=supported_versions(43), length=3
+          TLS 1.3 (772)
+        extension_type=psk_key_exchange_modes(45), length=2
+          psk_dhe_ke (1)
+        extension_type=key_share(51), length=1258
+            NamedGroup: X25519MLKEM768 (4588)
+            key_exchange:  (len=1216): 08751E88927100D26D399AC00DB08B52902363E4B8968A66D844096BD36A56C2C3251905AFAA800B38BFCD613FAEB74164F74F08A7AB09E339CD68918D59B942C4299CE98AB5E70EE5D6BDA4C3B26F13399114280756CBFD9684305B8311B86B74F697A1F2554DE8BAB4773D4BCB836CD72435A841C55A344F858310546FA2E6774B9894AD452CE1E6B90559ADA9C63164D4052E88620DC36454740F826B26FB28C70256014CD71195A02E091874C2742D3D5B608F737353708F1402C4DE9C48ED208D2E5CC6BB62857FB1018A589862FA7A747A41DDEBBE7EF58B41C1B7BC7478CFD408A7FCBA56A56D999437FDC7994D56B66C0C21A182CC8A015A06B0B204D14968BA09DCF87111C99B3848AB1D7918F78A0B38292B75F7B55A2230CD061D57BABC4928127D78C469287313A20D6A536C3D267C649586B31A0965864D699324DEB56AA3846415F47A8D19727EF9A7AB8BABF466B4472A610CAC61B7532893945CCA88172B9832426B2EA5C618886219F4920FA1CB8ABAD982BA31C4865A4D1242B5FA5053C84CADE982C57606CEC0E330A4C6BC67D79AD9A22DE8B29FE50743AF3B8E18AB1B7DF82BB2FBC81549335E753B80934D89C82D66820134EBB5770138461AAA6FBC716979BC94171A57937A0CA8B5EF810B77E4725A82B5537A34C35469339B955DDCBFB293AE1647AA9BF1B62AEACC3525151B817504E517E2A76AF7B63A90836B9FD477A2E23ACC19C04A52BECC586BA97968DF03299EF2AE9667CF2B1A61D5E2C7DDA894F9A41A2584A66A645C1F938F00AAA7BD010C2CC84ED68C2DA33144AB421D067B44A9D74C8112993111BD221B46D45CBCAA006BAF7C5A6B92642A947CF14226AB50AF3A08486916A8A7EC5F97968FB74BCDE1E39DFFD9BBAFC4191788341FEB0339E6642B1824550BCC88DB27CD8C3B8CA63056D191026B593D48991A2485C4DB6AD8EABD7BC68BC3729453528013A8851CFACF42145C2D84049E22AAB0AA025B86B928F66478E333E2110803914F21C77C4771ADC297CE6B299F3495C93C7006230B0819761993779A60BABB5887416E129F79908E8F878B8CC008EA7237698A044D742AEBD461899557DE6C8C7ED263243C0372F9BA36520F70D08B7A442F7D71BE65D16BA9E178420A81B9D469A9D99E0AC5B4D0AA0130022F403299B9F33B0E65BC38668E43A1883EDAB402624B665C991425494DB5B5F440B59425B3C7C82318014A24FC627A815B40B7CA0286816A2964EE046E3B1B7CA0640564EC9CD59648B42278AA18B5FF8768139CB274D55C44725B7634A750446D8B0B4C2579B506A1465B89A21F37BA93DA0D267A7A2F6589207545E977B29319942A9C1F6026AD813324C65C8AD5167F7900AED054245BCC8DAFEA2C51BA817A578A3105A789EA234E7431FD91548EA7232FA38EA3C8483435BBD4394B63D453A48A0EF790433F00A7B2FCA97F6619E56710338BA81A214A1474746174ADB8081B79A5BE091C0C90503ED3222083074CB64A27D3D764AA26123F9504D0F7321A93BE64C4CDB9A93B680146B54B9D4AE91E78C28761EA7FCDF28D77F20C83A286B9FB84EEF78A8F069EEFCB3F89D28D71284E9F16921AF6BC47309514412148AC1DBD0D2E6F1CEFFBB20F34BAD8068237CC5F571471FEC14318DE0304BA04BA829F493EA5C9FCC06027282A24443FAC5DDA0947A95A1D7C25275A65
+            NamedGroup: ecdh_x25519 (29)
+            key_exchange:  (len=32): DE4EC3B5D6F4D65F802AD9EAEF56F92D6352E1BA72110E53F7B2F37D21269065
+
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = Handshake (22)
+  Length = 1210
+    ServerHello, Length=1206
+      server_version=0x303 (TLS 1.2)
+      Random:
+        gmt_unix_time=0x57467AE7
+        random_bytes (len=28): FC133DEEF3ECA375B5698AA54DFDF2AC1E191C5F0BD32E4374DA6CF9
+      session_id (len=32): 02B7BCDED71C9CF98C3F611FA20185FA430318ABB933EFE742D9B3EF01D97561
+      cipher_suite {0x13, 0x02} TLS_AES_256_GCM_SHA384
+      compression_method: No Compression (0x00)
+      extensions, length = 1134
+        extension_type=supported_versions(43), length=2
+            TLS 1.3 (772)
+        extension_type=key_share(51), length=1124
+            NamedGroup: X25519MLKEM768 (4588)
+            key_exchange:  (len=1120): 4893EDF731F0F5FC73A17C5F61F157F39E4954FA01E827806A3D4B60EA4E7770873DA4A498136D17194584A8E1AB8B7E498161E57473C5F9D8C98399B3658126F6F018BE8D6D1392D9DAEBC67989A907E6F5054911C1F96AC25BB6AF7FA2A53F01F8594AF8F16C0598CFC6E997E3813A4C71FC0201429EA82A644F3A3438EFE348EE18408F76D679F63EAD02C6D6165F5FC2A49087FF164096398C713C55978706075DC18DD9B2EC06A0321E106B34BDB22A168F1F7B3334E5085966A94D4EAD44C5035C4238B8FE695B713EC7D8AA6AE1D0CB4DC99E2B7BB4F58933C66A114B2D7C75038A5EAF575AA138BFB10F7B2B9934FCB6FE845D05D2D3E4D95F5643813C1FEF6599BA3F7324BAEE3325D5A61B9EFCC7958ABC5AF9F8E5DDD501A2C57A6DBD343A965D5FAD2364A91296CA4460268D1FD8CB21535C0DC2E4CF42499E76F212D7EE80A9A462B77CCD61179B671F9AD673155B5FEC67462F86C736110B8845BE22B4392048923B762A5541800E29A59AD78AD17A198C7F686C20C8A916214F07FBC7314D70B237AE98C417BB87399FDA60113EB5AE38F7D6A9924E4F4CD8589F4857504377353B15B968AEF7A22C1B1684BC2A7EC784DDB9EDB6AE6E70F656484D07F81F002E4423E3DE527DECC81CD4D7B0229BFA5D775CABDF562387EBE3C34AA53DDD281EFF2D21AC3B0167CF91877274C746776DAF34F6FEEEE36694E3290812EB920439D759B432BCA7BA7D61FE5E332EA0509DA01EF7AE3B3723D197E3D463859FAA54322489FC44B4841A5426C571A4D7F8C46007BD102CF9C02B3969719BC7613C308D63BEA76224739600E1A113AAF0915E576AC3B4A1161885DA8CEEEBA4D6BAE63A9FDB765A3279069DF4CB40066099356E1FA20DA125B9C55F7AC8B1F218AA37D6A16C59D01252916E9E7AD6289643A8DFCBAC96B61B6409CB564C4C2FEC3955D1C59C9A0FA267F352B45F97243733C84AA6011431D57E583ECEEC6124B3410FEDB671FAB2EBC18AAAFE9195F14678C9E4BC354921DBC63766F9B988983DFBD771EAB23E9D07326C055E518460F1D4076F76ABF764BC09A5F102B46006FF60881F62CB1FF5839C3DC7819203BAC6AC9695FB648CF14AD99EC7961FEE3705793A51CDA83554826216631FC2B2E83C5D35ED8E438ED6DAA2F3B98EC1CBC71F7D260683F342D5D340338BADD5F83985FB4B36432E78F1C527AA09DDF879C1E3F982BA018EDCF4316CF549F49503C41DC9B3157277DB5CD5D2ED2E9D3065EBE51803C83E70969850530C5D2E2869B9700EFEA4A34EA1D9F8B98A3171250BD075DDC305EED25506C6F4DC8DA806D714572B681A0E83FA036DBBFD686D445A5F820AA08D2480F6456D0B646A80837FB828366FC894D591122B58256E57B5F22C21CC81CD93E46EAEB5365079FC3A273E3EBCA1BC9042E9EBE5D502C2AA91EE2C0F1982E02C3F23637F97D70724B93562632BF5929615E2333703692D675323FF4B8328969855BE99BB1816E9277DBE98558E3F0E91CC0EDD68BCAA787BBFFCE4CCF023A9DAB1C75F82B245BA497D82C08F58DF3F687B8FB347C845
+
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ChangeCipherSpec (20)
+  Length = 1
+    change_cipher_spec (1)
+
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 23
+  Inner Content Type = Handshake (22)
+    EncryptedExtensions, Length=2
+      No extensions
+
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 116
+  Inner Content Type = Handshake (22)
+    CertificateRequest, Length=95
+      request_context (len=0): 
+      extensions, length = 92
+        extension_type=signature_algorithms(13), length=42
+          mldsa65 (0x0905)
+          mldsa87 (0x0906)
+          mldsa44 (0x0904)
+          ecdsa_secp256r1_sha256 (0x0403)
+          ecdsa_secp384r1_sha384 (0x0503)
+          ecdsa_secp521r1_sha512 (0x0603)
+          ed25519 (0x0807)
+          ed448 (0x0808)
+          ecdsa_brainpoolP256r1tls13_sha256 (0x081a)
+          ecdsa_brainpoolP384r1tls13_sha384 (0x081b)
+          ecdsa_brainpoolP512r1tls13_sha512 (0x081c)
+          rsa_pss_pss_sha256 (0x0809)
+          rsa_pss_pss_sha384 (0x080a)
+          rsa_pss_pss_sha512 (0x080b)
+          rsa_pss_rsae_sha256 (0x0804)
+          rsa_pss_rsae_sha384 (0x0805)
+          rsa_pss_rsae_sha512 (0x0806)
+          rsa_pkcs1_sha256 (0x0401)
+          rsa_pkcs1_sha384 (0x0501)
+          rsa_pkcs1_sha512 (0x0601)
+        extension_type=compress_certificate(27), length=5
+          zlib (1)
+          zstd (3)
+        extension_type=certificate_authorities(47), length=33
+          0000 - 00 1f 00 1d 30 1b 31 19-30 17 06 03 55 04 03   ....0.1.0...U..
+          000f - 0c 10 50 51 20 49 6e 64-65 78 20 6d 54 4c 53   ..PQ Index mTLS
+          001e - 20 43 41                                        CA
+
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 1702
+  Inner Content Type = Handshake (22)
+    Certificate, Length=1681
+      context (len=0): 
+      certificate_list, length=1677
+        ASN.1Cert, length=856
+------details-----
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            ff:68:ae:a2:85:c8:08:08:d7:b3:b6:ce:3c:07:73:9a
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN = PQ Index mTLS CA
+        Validity
+            Not Before: Jan  1 16:22:11 2027 GMT
+            Not After : Dec 29 16:22:11 2036 GMT
+        Subject: CN = subject
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:92:f3:42:98:e3:3a:d4:47:1e:0a:21:f6:0b:a2:
+                    e9:18:7b:24:4c:50:ac:7d:6c:23:92:8d:bb:44:c8:
+                    82:db:93:d4:aa:1a:d5:32:db:31:ec:ae:7b:f5:7f:
+                    4b:17:3d:b0:c8:30:21:9e:b4:65:89:3e:d0:7b:c3:
+                    c2:55:2d:1a:7e:8a:b8:0c:db:15:0c:6a:93:a2:37:
+                    be:c5:1f:98:e9:31:65:97:cc:e4:fe:18:1d:12:fe:
+                    36:d7:06:34:82:cc:22:ea:3d:ee:a9:55:e9:4d:48:
+                    1f:24:61:03:16:9d:ce:65:35:86:ba:15:ea:3c:76:
+                    b7:5d:6a:42:3f:c3:eb:ed:13:00:66:22:13:d7:93:
+                    e4:92:b9:13:fd:19:72:c6:2a:66:06:cf:8e:50:f1:
+                    23:ec:03:63:6a:38:f2:80:0c:b6:72:34:a4:32:27:
+                    26:34:18:40:46:00:27:98:4e:df:20:3c:e8:a1:bf:
+                    70:e5:8a:ad:88:36:65:04:99:d9:40:4e:2a:58:92:
+                    5b:6f:03:a1:4c:e9:75:0b:b9:1c:6e:38:33:80:14:
+                    6c:22:c4:34:eb:e5:95:ad:71:50:c8:40:b9:9e:f0:
+                    e4:38:9f:5d:54:b3:c7:da:9d:66:c5:19:88:ee:73:
+                    1d:66:93:2b:6a:e9:b1:ec:28:35:83:a6:74:f0:73:
+                    19:59
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication
+            X509v3 Subject Alternative Name: 
+                DNS:subject, DNS:localhost, IP Address:127.0.0.1
+            X509v3 Subject Key Identifier: 
+                13:BB:CE:08:37:22:55:66:CC:BE:95:2F:1A:FC:E9:0E:06:2E:D8:B0
+            X509v3 Authority Key Identifier: 
+                C3:AC:A6:C8:EA:9F:28:64:D4:60:CA:E4:69:85:DE:C0:A6:55:5E:B6
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        45:87:89:1e:be:58:dc:4d:03:2d:7e:83:d3:12:bd:f4:aa:a7:
+        c9:77:3a:46:4a:9f:ab:f5:54:c4:5a:b9:b0:04:a6:55:53:05:
+        3a:1f:b3:19:e8:1a:3b:8a:b8:27:d1:03:d2:e9:61:53:f9:cd:
+        50:f1:bb:36:ae:4e:65:dd:60:d8:3d:7c:fe:50:a6:4a:fc:4e:
+        9e:e3:e9:f8:86:a1:6f:a2:3e:92:4c:49:c5:3a:9f:61:28:65:
+        51:ab:bd:39:6c:df:4f:cd:5f:64:78:54:d7:d6:f0:ad:52:a5:
+        34:11:1c:4d:7a:f6:2c:35:9f:ba:c7:fe:c5:f2:1b:30:5c:7f:
+        31:90:2f:99:81:d2:57:ad:ad:b3:90:35:4c:68:15:f3:73:c5:
+        0b:35:d6:38:69:59:7c:46:dd:7b:eb:10:2e:bb:87:f3:e2:bd:
+        bf:b6:d3:24:71:9e:48:d0:a2:87:59:55:2f:0d:e9:26:01:f2:
+        2a:eb:81:6a:43:f3:31:a8:81:91:c4:9b:4d:08:31:d2:35:30:
+        85:f3:ef:0b:58:95:13:4a:4a:bf:1a:02:7d:25:6f:d5:7a:0b:
+        7e:d6:1a:dd:c3:1b:d3:72:36:ef:a0:ea:09:fb:5d:9e:d6:2f:
+        5b:f0:5c:e6:00:e0:15:6a:e8:02:62:3c:2c:0f:15:90:9c:b6:
+        6e:67:42:b9
+-----BEGIN CERTIFICATE-----
+MIIDVDCCAjygAwIBAgIRAP9orqKFyAgI17O2zjwHc5owDQYJKoZIhvcNAQELBQAw
+GzEZMBcGA1UEAwwQUFEgSW5kZXggbVRMUyBDQTAeFw0yNzAxMDExNjIyMTFaFw0z
+NjEyMjkxNjIyMTFaMBIxEDAOBgNVBAMMB3N1YmplY3QwggEiMA0GCSqGSIb3DQEB
+AQUAA4IBDwAwggEKAoIBAQCS80KY4zrURx4KIfYLoukYeyRMUKx9bCOSjbtEyILb
+k9SqGtUy2zHsrnv1f0sXPbDIMCGetGWJPtB7w8JVLRp+irgM2xUMapOiN77FH5jp
+MWWXzOT+GB0S/jbXBjSCzCLqPe6pVelNSB8kYQMWnc5lNYa6Feo8drddakI/w+vt
+EwBmIhPXk+SSuRP9GXLGKmYGz45Q8SPsA2NqOPKADLZyNKQyJyY0GEBGACeYTt8g
+POihv3Dliq2INmUEmdlATipYkltvA6FM6XULuRxuODOAFGwixDTr5ZWtcVDIQLme
+8OQ4n11Us8fanWbFGYjucx1mkytq6bHsKDWDpnTwcxlZAgMBAAGjgZswgZgwDAYD
+VR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCBaAwEwYDVR0lBAwwCgYIKwYBBQUHAwEw
+IwYDVR0RBBwwGoIHc3ViamVjdIIJbG9jYWxob3N0hwR/AAABMB0GA1UdDgQWBBQT
+u84INyJVZsy+lS8a/OkOBi7YsDAfBgNVHSMEGDAWgBTDrKbI6p8oZNRgyuRphd7A
+plVetjANBgkqhkiG9w0BAQsFAAOCAQEARYeJHr5Y3E0DLX6D0xK99KqnyXc6Rkqf
+q/VUxFq5sASmVVMFOh+zGegaO4q4J9ED0ulhU/nNUPG7Nq5OZd1g2D18/lCmSvxO
+nuPp+Iahb6I+kkxJxTqfYShlUau9OWzfT81fZHhU19bwrVKlNBEcTXr2LDWfusf+
+xfIbMFx/MZAvmYHSV62ts5A1TGgV83PFCzXWOGlZfEbde+sQLruH8+K9v7bTJHGe
+SNCih1lVLw3pJgHyKuuBakPzMaiBkcSbTQgx0jUwhfPvC1iVE0pKvxoCfSVv1XoL
+ftYa3cMb03I276DqCftdntYvW/Bc5gDgFWroAmI8LA8VkJy2bmdCuQ==
+-----END CERTIFICATE-----
+------------------
+        No extensions
+        ASN.1Cert, length=811
+------details-----
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            19:a6:5c:44:17:28:8d:75:30:13:ce:a1:bd:38:0e:8d:ff:bf:89:30
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN = PQ Index mTLS CA
+        Validity
+            Not Before: Jan  1 16:22:11 2027 GMT
+            Not After : Dec 29 16:22:11 2036 GMT
+        Subject: CN = PQ Index mTLS CA
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:d2:7b:5f:72:04:77:20:da:15:6d:04:25:d7:8e:
+                    ab:80:d2:21:e0:70:ad:83:7e:62:1b:ac:05:49:b1:
+                    d0:54:bb:77:34:b1:9c:f9:7a:13:0e:d8:0f:a8:20:
+                    6e:b7:1c:2d:ab:51:26:f7:3f:0e:66:66:24:f8:98:
+                    5c:5f:d4:c5:d1:73:ce:0b:c9:0c:e4:74:ac:ed:8c:
+                    3c:d0:d3:92:a6:e8:fd:32:8d:e3:33:0c:fa:80:13:
+                    2b:a8:13:29:28:dd:db:d3:5a:ac:f3:94:1a:b2:57:
+                    7b:d1:91:e3:85:3a:ce:8f:bf:a8:a2:d6:e8:1a:c5:
+                    c9:af:9c:cb:6e:0f:8f:1d:26:4e:28:9a:71:76:b2:
+                    57:3b:38:88:d0:d3:1a:41:63:0b:d4:a5:6e:ae:98:
+                    4f:f3:aa:69:12:5b:b1:60:38:b8:b3:9b:92:e5:10:
+                    a3:d6:6d:14:b3:72:d4:d7:6c:3f:e1:c7:ff:dc:45:
+                    40:3d:95:a2:92:db:5f:cc:69:82:42:b6:b0:7e:50:
+                    76:de:9a:2e:24:43:74:34:5b:df:fb:58:73:0c:3a:
+                    e6:45:65:86:f5:8a:84:0e:52:f6:83:7a:af:21:40:
+                    cd:73:d5:1b:93:ce:96:44:f1:10:ba:fc:7b:a3:16:
+                    6a:e1:c8:e6:66:b4:56:7a:90:34:fd:6a:c0:aa:9d:
+                    32:b9
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:TRUE
+            X509v3 Key Usage: critical
+                Certificate Sign, CRL Sign
+            X509v3 Subject Key Identifier: 
+                C3:AC:A6:C8:EA:9F:28:64:D4:60:CA:E4:69:85:DE:C0:A6:55:5E:B6
+            X509v3 Authority Key Identifier: 
+                C3:AC:A6:C8:EA:9F:28:64:D4:60:CA:E4:69:85:DE:C0:A6:55:5E:B6
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        12:20:e3:94:88:01:2b:6a:0e:30:46:0a:a7:6d:ed:c3:7b:6b:
+        c1:f1:b6:e9:c4:2d:09:2c:28:d3:77:ca:d1:33:21:e0:a8:e0:
+        1e:28:a8:c8:db:11:29:8b:e4:fc:e1:58:f6:a4:b2:58:81:22:
+        1f:a9:50:55:c9:ae:b8:bf:fc:9b:ff:b7:95:de:36:33:37:b1:
+        2b:db:9f:04:7a:8c:26:b2:9d:af:93:62:ca:56:f2:d1:b2:a9:
+        05:bf:0e:6b:5d:be:28:cb:62:1a:7d:3d:c1:41:6b:c7:18:fa:
+        b7:11:d3:e5:30:94:de:e0:0c:9e:5b:7a:8c:da:ee:42:3b:02:
+        5f:3a:0b:87:c7:d1:66:6d:44:0f:de:fd:0f:7b:80:4b:a9:9c:
+        fa:3b:cf:f8:af:2b:30:bf:ca:09:d3:5c:6c:d0:5c:48:27:32:
+        de:c2:90:a5:df:a2:6d:38:e5:9e:32:b0:5d:2c:7f:3f:d2:d9:
+        03:2d:9b:ee:78:57:18:10:7a:0f:b1:f9:df:f8:b2:92:84:68:
+        5c:fd:f9:f0:9c:da:b6:b2:b0:a1:f2:c3:cb:88:4d:7d:66:9a:
+        35:6f:2a:06:0e:9d:9a:92:86:5e:2a:e3:b9:1e:71:b2:c1:81:
+        fc:06:98:57:1b:46:c4:eb:19:d7:88:e0:44:a0:eb:59:d7:d4:
+        47:19:7d:25
+-----BEGIN CERTIFICATE-----
+MIIDJzCCAg+gAwIBAgIUGaZcRBcojXUwE86hvTgOjf+/iTAwDQYJKoZIhvcNAQEL
+BQAwGzEZMBcGA1UEAwwQUFEgSW5kZXggbVRMUyBDQTAeFw0yNzAxMDExNjIyMTFa
+Fw0zNjEyMjkxNjIyMTFaMBsxGTAXBgNVBAMMEFBRIEluZGV4IG1UTFMgQ0EwggEi
+MA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDSe19yBHcg2hVtBCXXjquA0iHg
+cK2DfmIbrAVJsdBUu3c0sZz5ehMO2A+oIG63HC2rUSb3Pw5mZiT4mFxf1MXRc84L
+yQzkdKztjDzQ05Km6P0yjeMzDPqAEyuoEyko3dvTWqzzlBqyV3vRkeOFOs6Pv6ii
+1ugaxcmvnMtuD48dJk4omnF2slc7OIjQ0xpBYwvUpW6umE/zqmkSW7FgOLizm5Ll
+EKPWbRSzctTXbD/hx//cRUA9laKS21/MaYJCtrB+UHbemi4kQ3Q0W9/7WHMMOuZF
+ZYb1ioQOUvaDeq8hQM1z1RuTzpZE8RC6/HujFmrhyOZmtFZ6kDT9asCqnTK5AgMB
+AAGjYzBhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQW
+BBTDrKbI6p8oZNRgyuRphd7AplVetjAfBgNVHSMEGDAWgBTDrKbI6p8oZNRgyuRp
+hd7AplVetjANBgkqhkiG9w0BAQsFAAOCAQEAEiDjlIgBK2oOMEYKp23tw3trwfG2
+6cQtCSwo03fK0TMh4KjgHiioyNsRKYvk/OFY9qSyWIEiH6lQVcmuuL/8m/+3ld42
+MzexK9ufBHqMJrKdr5Niylby0bKpBb8Oa12+KMtiGn09wUFrxxj6txHT5TCU3uAM
+nlt6jNruQjsCXzoLh8fRZm1ED979D3uAS6mc+jvP+K8rML/KCdNcbNBcSCcy3sKQ
+pd+ibTjlnjKwXSx/P9LZAy2b7nhXGBB6D7H53/iykoRoXP358JzatrKwofLDy4hN
+fWaaNW8qBg6dmpKGXirjuR5xssGB/AaYVxtGxOsZ14jgRKDrWdfURxl9JQ==
+-----END CERTIFICATE-----
+------------------
+        No extensions
+
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 281
+  Inner Content Type = Handshake (22)
+    CertificateVerify, Length=260
+      Signature Algorithm: rsa_pss_rsae_sha256 (0x0804)
+      Signature (len=256): 8A17BEB9B4B81024B6283E9545F2C713627BE09DB75150912BB3C763E0E46EDDC74AF864CEEE030A48F63F115677B15DF1E86F3B74C7533DC3A92D375BF384CACCB9F5606197C58422F2B923B328CD064CBA3DF9E60267136810CA013DF7928512A93F7F842AAE271D6A3D73DFE8E247290EE06CBF2DD190F6361C1672948439B4C536CC77BD766FC697E2F0944C0CEF4FDFF4A513D776489E5EBF9289B072689D9A8EAD8AACF8E9C075D46BF7C0C0D05E16B7FC56F4F661D34794B6C6C7F208B3C4160B5413AB7BF755A63AD4F6A379801445546B48701D17F7B53DB657E0C5449FEFD6917656C2BB6687D7EA04CD29AD4A3641FD92E93A07EF2B14FA1C6253
+
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 69
+  Inner Content Type = Handshake (22)
+    Finished, Length=48
+      verify_data (len=48): 71E3BD10A588482382B9B17669631B5397CEA9FA3C1B939B7F352CDB54782593E5E7CF391A107FD05F6986A3C2662312
+
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ChangeCipherSpec (20)
+  Length = 1
+    change_cipher_spec (1)
+
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 3350
+  Inner Content Type = Handshake (22)
+    Certificate, Length=3329
+      context (len=0): 
+      certificate_list, length=3325
+        ASN.1Cert, length=2504
+------details-----
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            43:a3:a7:26:5c:fb:bd:a8:78:00:fb:2a:a0:0b:1f:2e
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN = PQ Index mTLS CA
+        Validity
+            Not Before: Jan  1 16:22:11 2027 GMT
+            Not After : Dec 29 16:22:11 2036 GMT
+        Subject: CN = pq-index-client
+        Subject Public Key Info:
+            Public Key Algorithm: ML-DSA-65
+                ML-DSA-65 Public-Key:
+                pub:
+                    f3:bd:a3:d3:ba:2a:a2:04:b0:3a:7a:a1:20:c3:49:
+                    19:19:bb:1e:ea:7e:de:a1:39:30:bb:a8:35:76:34:
+                    d9:c1:e6:f4:b8:c7:92:25:2b:22:27:d0:b5:b6:0f:
+                    f8:2f:dc:2f:bf:8d:55:0c:c4:be:27:ef:bd:44:2f:
+                    89:b6:c3:95:88:14:a7:c1:c8:10:74:28:7b:c8:7b:
+                    50:c1:64:0f:61:95:23:ed:12:e3:da:c2:8d:be:16:
+                    40:49:14:21:b9:db:04:4f:ef:68:ab:f6:00:ae:e7:
+                    ce:b1:cc:1f:96:bc:07:9e:b6:2f:1b:66:eb:22:f8:
+                    78:3e:57:fe:59:5e:86:8b:cb:37:85:6f:3d:30:6b:
+                    c2:74:d4:82:fb:1b:1a:b0:8b:5b:9e:03:1c:06:e4:
+                    e5:11:be:f3:5b:e5:60:db:2c:ac:72:06:48:de:44:
+                    79:18:2a:99:f3:a3:b3:7b:4d:fc:7a:5e:51:25:8f:
+                    33:74:b0:fe:18:bc:90:18:fe:38:4c:89:38:6d:ba:
+                    89:c8:47:66:48:17:7a:33:ea:19:85:4e:cf:75:15:
+                    13:76:ee:76:30:bd:71:f9:41:85:ad:f0:4b:d3:39:
+                    a4:6d:af:02:1d:19:b3:fa:6c:64:c5:69:53:e3:5f:
+                    02:4c:fe:bd:37:d0:f6:d2:5f:9a:2c:e9:81:9d:a5:
+                    0d:c5:d9:63:57:f3:85:95:92:6b:26:3b:b5:38:4c:
+                    58:76:da:6a:00:0d:cc:9d:f2:78:b2:c6:8e:66:5a:
+                    7c:f2:ec:49:3f:bd:c7:35:6e:47:9d:63:43:c4:aa:
+                    27:c2:80:47:8d:08:55:bc:f1:9e:e0:31:ab:47:5f:
+                    5f:cc:91:c5:22:58:71:6b:6a:77:70:e1:75:bc:09:
+                    94:0e:5c:38:25:da:00:71:3d:d8:1a:46:fd:fa:98:
+                    4c:52:f2:5e:e1:f8:0c:a1:9d:80:11:ce:31:10:86:
+                    52:a0:d7:a3:5f:e2:cb:33:86:7c:96:9a:59:8f:66:
+                    9e:a2:fa:40:d8:65:6a:8c:fe:f7:a6:b5:82:05:d1:
+                    d0:3b:22:2d:23:8f:91:d6:81:aa:80:b8:31:6a:f5:
+                    e8:92:b5:f1:d3:99:0c:0d:3a:27:8e:39:81:74:4d:
+                    61:b5:28:c9:7f:61:b9:44:97:80:8b:30:f9:52:29:
+                    74:5b:b1:a9:0c:1a:74:f9:24:38:b4:95:28:f3:6e:
+                    d9:a9:57:27:6b:3f:d7:1c:91:c2:2d:9f:2e:78:96:
+                    35:57:0e:0f:f9:98:41:df:bd:b2:6d:33:cc:28:32:
+                    b8:e5:c3:5b:06:0e:4c:8b:97:11:ba:ac:99:40:28:
+                    f9:96:4f:81:d4:5c:b8:1c:bf:1b:07:f6:28:02:f5:
+                    12:5f:79:50:7f:b4:6f:e5:d5:9c:a0:79:f0:ee:45:
+                    5c:bd:d7:3a:5d:4b:67:e7:38:6e:a7:19:cb:da:26:
+                    ba:f9:50:7d:f0:02:99:3b:46:66:5c:bd:fe:4e:ec:
+                    b4:33:2d:cc:2f:d4:a5:fb:45:e5:44:40:5f:54:7c:
+                    17:8e:9d:8f:35:e6:2f:93:b4:d7:b2:16:5f:80:46:
+                    c0:79:4d:2c:68:9a:9a:93:26:e5:b8:de:a3:8f:40:
+                    51:5f:2c:ab:eb:0f:6d:a7:c9:f3:a1:fb:9c:e0:32:
+                    5d:ae:81:f8:97:b8:e9:36:15:1f:1f:20:65:65:6c:
+                    e3:e0:ec:43:76:59:03:4a:b3:ad:85:7b:c2:75:a1:
+                    bc:2c:d7:dc:86:bb:a4:e0:be:c4:e5:d2:20:ed:b7:
+                    66:0c:28:b6:9a:b3:10:9f:75:e1:6f:e2:a1:e9:2f:
+                    97:88:42:f8:e5:11:15:71:93:43:f2:1f:7d:dc:b8:
+                    18:29:72:0b:85:57:38:06:6b:c9:e8:bc:a1:b4:f0:
+                    a8:b1:7e:27:e3:0b:9e:cc:32:31:e3:e8:fb:36:48:
+                    e8:aa:fe:64:a2:55:59:ff:b4:3b:d0:a5:32:31:19:
+                    2d:23:f6:1c:18:a3:bd:36:cd:e0:1c:8e:3d:26:1e:
+                    b7:31:d5:ba:8d:e1:81:36:37:c2:7d:7f:23:25:00:
+                    f3:83:3b:38:1d:be:c1:7d:68:7b:ea:39:a9:54:6e:
+                    6d:dc:7a:4a:72:bb:65:54:81:03:fd:c4:43:79:d0:
+                    c8:93:f5:47:eb:35:bb:a9:a1:7c:6a:64:27:25:b0:
+                    5a:23:fe:c3:42:69:92:62:1a:21:21:e9:80:e5:83:
+                    f7:7f:66:12:df:f8:25:b3:4c:40:35:18:b0:cc:6a:
+                    83:46:93:81:fd:31:e3:bc:be:ef:33:fe:ed:6a:24:
+                    f4:79:31:87:d4:95:37:82:07:9c:a1:bb:c2:52:e7:
+                    83:c5:08:73:5e:c1:f1:06:4e:c8:c5:10:08:e2:c5:
+                    58:31:68:8b:92:a8:ba:ae:14:3b:d5:b0:aa:7e:04:
+                    22:5e:9a:78:2f:6f:5f:2e:fc:67:23:29:5f:eb:fb:
+                    d9:11:c9:a4:11:22:1f:4e:a0:57:19:a5:6b:64:d5:
+                    e1:06:57:cb:03:30:16:b1:14:c5:d5:8c:c3:2f:c5:
+                    c3:14:3d:96:d0:d6:e3:91:b7:a6:a4:78:7b:2f:bb:
+                    f7:e6:92:32:4c:fd:62:4e:6f:aa:2d:53:50:2c:df:
+                    46:48:bb:3f:2d:2f:f3:9f:87:46:dc:a4:0f:b2:02:
+                    f8:50:79:3d:6f:75:7c:92:85:a2:38:35:97:bf:47:
+                    c3:8f:2b:fd:20:dd:ec:b0:a7:25:fb:3c:cc:5b:be:
+                    c7:90:e5:ce:96:dd:1b:ee:14:e4:d3:96:38:55:d7:
+                    fe:60:8f:ac:8d:8e:9d:8d:72:b4:74:42:48:b7:d2:
+                    29:e2:db:fd:82:4b:0a:ae:b3:cb:b6:3d:06:81:46:
+                    a2:a1:ea:a5:c2:f7:6b:79:6f:ef:03:de:a6:06:b4:
+                    3b:33:35:7f:db:75:ba:76:3f:c6:ab:70:f1:63:59:
+                    db:3e:79:d7:3c:fe:d9:cf:0d:51:14:af:29:d4:c5:
+                    7c:25:38:26:9f:5c:90:5d:67:fa:a0:1f:ec:94:13:
+                    28:33:63:b6:c8:0f:c4:7b:21:e8:ab:0c:4b:62:0b:
+                    52:b4:a8:ca:25:02:65:e5:b0:54:fc:65:cf:51:7f:
+                    39:a4:ae:b1:d8:ae:39:c8:e8:0e:48:05:03:9e:4c:
+                    8b:cb:d8:22:f1:c8:d5:f5:22:22:11:00:db:af:86:
+                    da:f5:df:4b:a4:cf:61:96:6b:a5:e1:23:c1:39:fe:
+                    93:76:01:ab:92:c8:07:b5:54:c8:1d:8c:01:ab:83:
+                    36:69:0b:fc:3c:20:30:24:6b:64:b0:f6:e1:39:32:
+                    d1:a5:d5:5e:04:7a:9e:01:07:e4:24:45:1e:b5:e6:
+                    d3:f6:85:74:97:c5:28:62:2c:86:a1:d6:f7:c1:22:
+                    61:4d:a9:34:ca:28:ef:63:16:a3:31:2f:29:fb:e5:
+                    aa:f4:1e:5e:23:2c:d5:24:5b:aa:9f:fb:7e:02:2b:
+                    21:2f:c1:e4:b7:49:06:79:c9:f9:f3:76:5d:3f:c3:
+                    a9:3a:df:9e:64:0d:53:b3:be:2d:4a:c7:c8:c5:0a:
+                    6a:df:fd:fe:a7:06:cd:a4:f8:b5:96:b2:2b:91:cf:
+                    89:aa:b1:04:a5:3a:5b:dd:f7:ea:04:03:8c:e1:0a:
+                    0b:e6:3b:d2:d0:36:f6:97:e0:ee:7f:0d:dc:e2:96:
+                    af:13:20:ac:02:1c:c9:06:5b:50:12:d9:7b:e3:59:
+                    e8:fe:60:6b:ae:02:f8:c7:c3:a6:b2:b3:4b:76:ae:
+                    92:d0:83:d5:28:58:9a:5a:f6:f2:8d:1e:ff:f6:83:
+                    60:a2:a7:ae:b6:0a:73:7f:28:2b:23:0e:91:c7:0e:
+                    1c:28:89:b6:52:65:4c:1c:2f:6c:c4:6d:7e:9e:d0:
+                    8a:b6:03:12:83:3a:45:4a:32:76:dc:22:ea:bd:be:
+                    9d:d9:ab:31:aa:93:7d:10:d1:15:41:1c:4c:7e:34:
+                    d0:3c:32:aa:a8:c6:76:d2:dd:c5:16:34:37:17:be:
+                    44:d2:b1:b1:c3:02:45:17:c0:16:34:ad:ed:31:51:
+                    df:b4:21:53:2e:80:6d:79:7a:ba:3a:04:fb:41:c6:
+                    77:87:57:8e:38:c8:f0:79:eb:18:23:53:f4:c9:b2:
+                    6c:35:46:a8:ff:de:f8:4b:06:fd:14:25:30:a6:b5:
+                    b0:65:24:5e:5f:a1:d3:ec:0a:c8:38:01:a7:f3:0b:
+                    a6:52:ef:9c:53:ba:53:01:dc:2d:a0:6a:8f:2c:11:
+                    83:cc:85:5c:02:bc:ce:5e:ba:59:d7:41:02:7e:22:
+                    17:5b:e7:13:9b:34:d1:5b:9d:6e:a2:19:dc:12:d7:
+                    a2:6a:68:46:36:9d:a6:94:0a:f9:b0:48:64:3c:e9:
+                    d7:16:e3:65:c0:60:4b:f9:2a:fe:fd:38:5a:fd:5a:
+                    d5:4c:f9:85:44:13:e3:78:56:1a:59:69:a4:f4:a7:
+                    b2:34:fe:68:97:ed:9c:5b:96:ac:3c:9a:87:58:dc:
+                    ce:e4:a8:b4:ad:27:66:cb:05:cb:29:60:ad:0b:b1:
+                    81:d9:67:27:82:bc:24:58:0e:d8:b4:10:09:f2:8e:
+                    a4:14:89:6d:9a:e0:f1:ab:d3:09:14:5c:69:a9:d8:
+                    21:20:5b:89:2d:b3:ea:14:42:b6:6b:30:89:ea:90:
+                    67:b0:91:c5:91:1d:0d:3f:a2:1d:19:4b:ae:83:58:
+                    b3:f5:f4:b8:e2:0a:13:06:6a:43:d5:73:c7:16:df:
+                    81:59:a5:84:57:28:e3:ee:a9:ca:06:70:b4:01:95:
+                    3b:cd:ed:75:c8:99:b5:15:86:3f:d0:3d:0e:67:7b:
+                    ae:93:88:cf:c4:15:8a:84:40:be:f1:45:82:3f:35:
+                    6a:9b:1f:60:fd:59:1a:ac:1a:80:e1:b6:b5:ec:6f:
+                    8b:b8:8b:4c:01:96:94:50:1d:ab:75:3c:68:5b:03:
+                    78:40:45:95:37:71:cf:91:d5:7d:45:3a:31:81:4d:
+                    60:04:3f:60:da:34:66:a7:b3:a0:48:17:c9:39:82:
+                    c9:c9:54:9a:a8:e0:da:e5:62:51:8b:19:94:16:d7:
+                    51:2c:59:94:5c:9a:64:2c:af:a3:e3:16:60:c0:26:
+                    81:4e:d8:2d:ad:ad:1d:8d:02:5d:75:3b:92:da:ea:
+                    e6:49:2f:c9:e3:ba:93:57:2b:1a:42:e8:5b:b8:aa:
+                    b1:f9:a8:d5:df:42:60:d0:82:24:bb:dc:14:9f:97:
+                    7f:f6:c0:19:3e:5b:98:ea:d8:44:32:09:05:e7:00:
+                    3d:01
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Key Usage: critical
+                Digital Signature
+            X509v3 Extended Key Usage: 
+                TLS Web Client Authentication
+            X509v3 Subject Key Identifier: 
+                90:09:7F:8E:84:A6:A0:CD:8A:4A:D4:CC:D6:D6:3F:FF:3E:94:29:B0
+            X509v3 Authority Key Identifier: 
+                C3:AC:A6:C8:EA:9F:28:64:D4:60:CA:E4:69:85:DE:C0:A6:55:5E:B6
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        85:75:74:b8:ca:d8:3d:a8:e9:26:6a:ee:d7:2f:03:f1:ef:c3:
+        a0:51:a6:1b:4e:5f:e1:95:79:66:ae:2f:dc:e5:1f:c1:96:81:
+        39:7c:59:f4:e7:78:d1:9e:26:13:71:1a:3f:fb:dd:da:75:92:
+        b1:a9:d8:79:2d:b4:a2:98:96:d7:a7:17:6d:1b:ac:04:39:e2:
+        03:23:0e:cf:ff:94:1b:1a:b7:b8:e5:6f:b3:d6:c8:7e:06:83:
+        56:e3:f8:34:78:36:a9:83:b2:0f:5a:55:4c:82:a4:0e:f5:06:
+        b4:2b:b2:af:dd:aa:5b:9c:37:86:14:d0:17:d0:3d:71:4e:69:
+        01:9d:e4:0d:73:d5:d1:36:4a:c1:8b:74:de:d6:8a:56:3e:4c:
+        4c:e8:bb:62:72:20:39:fd:4f:46:47:21:3c:47:64:d4:f4:be:
+        2a:57:40:f5:5f:c0:46:0b:42:0e:3c:21:4b:6e:16:8c:1a:28:
+        d6:17:15:f2:90:72:98:4a:30:4f:35:a5:1e:ea:91:7b:75:9a:
+        2e:73:ab:bc:c3:d5:0d:39:9e:6c:8a:da:97:6d:30:3e:0b:e6:
+        cd:a5:17:61:99:42:0c:24:db:b7:29:c6:b7:3a:9c:25:27:e2:
+        04:d5:6d:27:3b:c4:4a:4c:46:fb:11:ee:aa:15:55:c3:28:8f:
+        1d:b2:af:bd
+-----BEGIN CERTIFICATE-----
+MIIJxDCCCKygAwIBAgIQQ6OnJlz7vah4APsqoAsfLjANBgkqhkiG9w0BAQsFADAb
+MRkwFwYDVQQDDBBQUSBJbmRleCBtVExTIENBMB4XDTI3MDEwMTE2MjIxMVoXDTM2
+MTIyOTE2MjIxMVowGjEYMBYGA1UEAwwPcHEtaW5kZXgtY2xpZW50MIIHsjALBglg
+hkgBZQMEAxIDggehAPO9o9O6KqIEsDp6oSDDSRkZux7qft6hOTC7qDV2NNnB5vS4
+x5IlKyIn0LW2D/gv3C+/jVUMxL4n771EL4m2w5WIFKfByBB0KHvIe1DBZA9hlSPt
+EuPawo2+FkBJFCG52wRP72ir9gCu586xzB+WvAeeti8bZusi+Hg+V/5ZXoaLyzeF
+bz0wa8J01IL7Gxqwi1ueAxwG5OURvvNb5WDbLKxyBkjeRHkYKpnzo7N7Tfx6XlEl
+jzN0sP4YvJAY/jhMiThtuonIR2ZIF3oz6hmFTs91FRN27nYwvXH5QYWt8EvTOaRt
+rwIdGbP6bGTFaVPjXwJM/r030PbSX5os6YGdpQ3F2WNX84WVkmsmO7U4TFh22moA
+Dcyd8niyxo5mWnzy7Ek/vcc1bkedY0PEqifCgEeNCFW88Z7gMatHX1/MkcUiWHFr
+andw4XW8CZQOXDgl2gBxPdgaRv36mExS8l7h+AyhnYARzjEQhlKg16Nf4sszhnyW
+mlmPZp6i+kDYZWqM/vemtYIF0dA7Ii0jj5HWgaqAuDFq9eiStfHTmQwNOieOOYF0
+TWG1KMl/YblEl4CLMPlSKXRbsakMGnT5JDi0lSjzbtmpVydrP9cckcItny54ljVX
+Dg/5mEHfvbJtM8woMrjlw1sGDkyLlxG6rJlAKPmWT4HUXLgcvxsH9igC9RJfeVB/
+tG/l1ZygefDuRVy91zpdS2fnOG6nGcvaJrr5UH3wApk7RmZcvf5O7LQzLcwv1KX7
+ReVEQF9UfBeOnY815i+TtNeyFl+ARsB5TSxompqTJuW43qOPQFFfLKvrD22nyfOh
++5zgMl2ugfiXuOk2FR8fIGVlbOPg7EN2WQNKs62Fe8J1obws19yGu6TgvsTl0iDt
+t2YMKLaasxCfdeFv4qHpL5eIQvjlERVxk0PyH33cuBgpcguFVzgGa8novKG08Kix
+fifjC57MMjHj6Ps2SOiq/mSiVVn/tDvQpTIxGS0j9hwYo702zeAcjj0mHrcx1bqN
+4YE2N8J9fyMlAPODOzgdvsF9aHvqOalUbm3cekpyu2VUgQP9xEN50MiT9UfrNbup
+oXxqZCclsFoj/sNCaZJiGiEh6YDlg/d/ZhLf+CWzTEA1GLDMaoNGk4H9MeO8vu8z
+/u1qJPR5MYfUlTeCB5yhu8JS54PFCHNewfEGTsjFEAjixVgxaIuSqLquFDvVsKp+
+BCJemngvb18u/GcjKV/r+9kRyaQRIh9OoFcZpWtk1eEGV8sDMBaxFMXVjMMvxcMU
+PZbQ1uORt6akeHsvu/fmkjJM/WJOb6otU1As30ZIuz8tL/Ofh0bcpA+yAvhQeT1v
+dXyShaI4NZe/R8OPK/0g3eywpyX7PMxbvseQ5c6W3RvuFOTTljhV1/5gj6yNjp2N
+crR0Qki30ini2/2CSwqus8u2PQaBRqKh6qXC92t5b+8D3qYGtDszNX/bdbp2P8ar
+cPFjWds+edc8/tnPDVEUrynUxXwlOCafXJBdZ/qgH+yUEygzY7bID8R7IeirDEti
+C1K0qMolAmXlsFT8Zc9RfzmkrrHYrjnI6A5IBQOeTIvL2CLxyNX1IiIRANuvhtr1
+30ukz2GWa6XhI8E5/pN2AauSyAe1VMgdjAGrgzZpC/w8IDAka2Sw9uE5MtGl1V4E
+ep4BB+QkRR615tP2hXSXxShiLIah1vfBImFNqTTKKO9jFqMxLyn75ar0Hl4jLNUk
+W6qf+34CKyEvweS3SQZ5yfnzdl0/w6k6355kDVOzvi1Kx8jFCmrf/f6nBs2k+LWW
+siuRz4mqsQSlOlvd9+oEA4zhCgvmO9LQNvaX4O5/Ddzilq8TIKwCHMkGW1AS2Xvj
+Wej+YGuuAvjHw6ays0t2rpLQg9UoWJpa9vKNHv/2g2Cip662CnN/KCsjDpHHDhwo
+ibZSZUwcL2zEbX6e0Iq2AxKDOkVKMnbcIuq9vp3ZqzGqk30Q0RVBHEx+NNA8Mqqo
+xnbS3cUWNDcXvkTSsbHDAkUXwBY0re0xUd+0IVMugG15ero6BPtBxneHV444yPB5
+6xgjU/TJsmw1Rqj/3vhLBv0UJTCmtbBlJF5fodPsCsg4AafzC6ZS75xTulMB3C2g
+ao8sEYPMhVwCvM5eulnXQQJ+Ihdb5xObNNFbnW6iGdwS16JqaEY2naaUCvmwSGQ8
+6dcW42XAYEv5Kv79OFr9WtVM+YVEE+N4VhpZaaT0p7I0/miX7Zxblqw8modY3M7k
+qLStJ2bLBcspYK0LsYHZZyeCvCRYDti0EAnyjqQUiW2a4PGr0wkUXGmp2CEgW4kt
+s+oUQrZrMInqkGewkcWRHQ0/oh0ZS66DWLP19LjiChMGakPVc8cW34FZpYRXKOPu
+qcoGcLQBlTvN7XXImbUVhj/QPQ5ne66TiM/EFYqEQL7xRYI/NWqbH2D9WRqsGoDh
+trXsb4u4i0wBlpRQHat1PGhbA3hARZU3cc+R1X1FOjGBTWAEP2DaNGans6BIF8k5
+gsnJVJqo4NrlYlGLGZQW11EsWZRcmmQsr6PjFmDAJoFO2C2trR2NAl11O5La6uZJ
+L8njupNXKxpC6Fu4qrH5qNXfQmDQgiS73BSfl3/2wBk+W5jq2EQyCQXnAD0Bo3Uw
+czAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEF
+BQcDAjAdBgNVHQ4EFgQUkAl/joSmoM2KStTM1tY//z6UKbAwHwYDVR0jBBgwFoAU
+w6ymyOqfKGTUYMrkaYXewKZVXrYwDQYJKoZIhvcNAQELBQADggEBAIV1dLjK2D2o
+6SZq7tcvA/Hvw6BRphtOX+GVeWauL9zlH8GWgTl8WfTneNGeJhNxGj/73dp1krGp
+2HkttKKYltenF20brAQ54gMjDs//lBsat7jlb7PWyH4Gg1bj+DR4NqmDsg9aVUyC
+pA71BrQrsq/dqlucN4YU0BfQPXFOaQGd5A1z1dE2SsGLdN7WilY+TEzou2JyIDn9
+T0ZHITxHZNT0vipXQPVfwEYLQg48IUtuFowaKNYXFfKQcphKME81pR7qkXt1mi5z
+q7zD1Q05nmyK2pdtMD4L5s2lF2GZQgwk27cpxrc6nCUn4gTVbSc7xEpMRvsR7qoV
+VcMojx2yr70=
+-----END CERTIFICATE-----
+------------------
+        No extensions
+        ASN.1Cert, length=811
+------details-----
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            19:a6:5c:44:17:28:8d:75:30:13:ce:a1:bd:38:0e:8d:ff:bf:89:30
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN = PQ Index mTLS CA
+        Validity
+            Not Before: Jan  1 16:22:11 2027 GMT
+            Not After : Dec 29 16:22:11 2036 GMT
+        Subject: CN = PQ Index mTLS CA
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:d2:7b:5f:72:04:77:20:da:15:6d:04:25:d7:8e:
+                    ab:80:d2:21:e0:70:ad:83:7e:62:1b:ac:05:49:b1:
+                    d0:54:bb:77:34:b1:9c:f9:7a:13:0e:d8:0f:a8:20:
+                    6e:b7:1c:2d:ab:51:26:f7:3f:0e:66:66:24:f8:98:
+                    5c:5f:d4:c5:d1:73:ce:0b:c9:0c:e4:74:ac:ed:8c:
+                    3c:d0:d3:92:a6:e8:fd:32:8d:e3:33:0c:fa:80:13:
+                    2b:a8:13:29:28:dd:db:d3:5a:ac:f3:94:1a:b2:57:
+                    7b:d1:91:e3:85:3a:ce:8f:bf:a8:a2:d6:e8:1a:c5:
+                    c9:af:9c:cb:6e:0f:8f:1d:26:4e:28:9a:71:76:b2:
+                    57:3b:38:88:d0:d3:1a:41:63:0b:d4:a5:6e:ae:98:
+                    4f:f3:aa:69:12:5b:b1:60:38:b8:b3:9b:92:e5:10:
+                    a3:d6:6d:14:b3:72:d4:d7:6c:3f:e1:c7:ff:dc:45:
+                    40:3d:95:a2:92:db:5f:cc:69:82:42:b6:b0:7e:50:
+                    76:de:9a:2e:24:43:74:34:5b:df:fb:58:73:0c:3a:
+                    e6:45:65:86:f5:8a:84:0e:52:f6:83:7a:af:21:40:
+                    cd:73:d5:1b:93:ce:96:44:f1:10:ba:fc:7b:a3:16:
+                    6a:e1:c8:e6:66:b4:56:7a:90:34:fd:6a:c0:aa:9d:
+                    32:b9
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:TRUE
+            X509v3 Key Usage: critical
+                Certificate Sign, CRL Sign
+            X509v3 Subject Key Identifier: 
+                C3:AC:A6:C8:EA:9F:28:64:D4:60:CA:E4:69:85:DE:C0:A6:55:5E:B6
+            X509v3 Authority Key Identifier: 
+                C3:AC:A6:C8:EA:9F:28:64:D4:60:CA:E4:69:85:DE:C0:A6:55:5E:B6
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        12:20:e3:94:88:01:2b:6a:0e:30:46:0a:a7:6d:ed:c3:7b:6b:
+        c1:f1:b6:e9:c4:2d:09:2c:28:d3:77:ca:d1:33:21:e0:a8:e0:
+        1e:28:a8:c8:db:11:29:8b:e4:fc:e1:58:f6:a4:b2:58:81:22:
+        1f:a9:50:55:c9:ae:b8:bf:fc:9b:ff:b7:95:de:36:33:37:b1:
+        2b:db:9f:04:7a:8c:26:b2:9d:af:93:62:ca:56:f2:d1:b2:a9:
+        05:bf:0e:6b:5d:be:28:cb:62:1a:7d:3d:c1:41:6b:c7:18:fa:
+        b7:11:d3:e5:30:94:de:e0:0c:9e:5b:7a:8c:da:ee:42:3b:02:
+        5f:3a:0b:87:c7:d1:66:6d:44:0f:de:fd:0f:7b:80:4b:a9:9c:
+        fa:3b:cf:f8:af:2b:30:bf:ca:09:d3:5c:6c:d0:5c:48:27:32:
+        de:c2:90:a5:df:a2:6d:38:e5:9e:32:b0:5d:2c:7f:3f:d2:d9:
+        03:2d:9b:ee:78:57:18:10:7a:0f:b1:f9:df:f8:b2:92:84:68:
+        5c:fd:f9:f0:9c:da:b6:b2:b0:a1:f2:c3:cb:88:4d:7d:66:9a:
+        35:6f:2a:06:0e:9d:9a:92:86:5e:2a:e3:b9:1e:71:b2:c1:81:
+        fc:06:98:57:1b:46:c4:eb:19:d7:88:e0:44:a0:eb:59:d7:d4:
+        47:19:7d:25
+-----BEGIN CERTIFICATE-----
+MIIDJzCCAg+gAwIBAgIUGaZcRBcojXUwE86hvTgOjf+/iTAwDQYJKoZIhvcNAQEL
+BQAwGzEZMBcGA1UEAwwQUFEgSW5kZXggbVRMUyBDQTAeFw0yNzAxMDExNjIyMTFa
+Fw0zNjEyMjkxNjIyMTFaMBsxGTAXBgNVBAMMEFBRIEluZGV4IG1UTFMgQ0EwggEi
+MA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDSe19yBHcg2hVtBCXXjquA0iHg
+cK2DfmIbrAVJsdBUu3c0sZz5ehMO2A+oIG63HC2rUSb3Pw5mZiT4mFxf1MXRc84L
+yQzkdKztjDzQ05Km6P0yjeMzDPqAEyuoEyko3dvTWqzzlBqyV3vRkeOFOs6Pv6ii
+1ugaxcmvnMtuD48dJk4omnF2slc7OIjQ0xpBYwvUpW6umE/zqmkSW7FgOLizm5Ll
+EKPWbRSzctTXbD/hx//cRUA9laKS21/MaYJCtrB+UHbemi4kQ3Q0W9/7WHMMOuZF
+ZYb1ioQOUvaDeq8hQM1z1RuTzpZE8RC6/HujFmrhyOZmtFZ6kDT9asCqnTK5AgMB
+AAGjYzBhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQW
+BBTDrKbI6p8oZNRgyuRphd7AplVetjAfBgNVHSMEGDAWgBTDrKbI6p8oZNRgyuRp
+hd7AplVetjANBgkqhkiG9w0BAQsFAAOCAQEAEiDjlIgBK2oOMEYKp23tw3trwfG2
+6cQtCSwo03fK0TMh4KjgHiioyNsRKYvk/OFY9qSyWIEiH6lQVcmuuL/8m/+3ld42
+MzexK9ufBHqMJrKdr5Niylby0bKpBb8Oa12+KMtiGn09wUFrxxj6txHT5TCU3uAM
+nlt6jNruQjsCXzoLh8fRZm1ED979D3uAS6mc+jvP+K8rML/KCdNcbNBcSCcy3sKQ
+pd+ibTjlnjKwXSx/P9LZAy2b7nhXGBB6D7H53/iykoRoXP358JzatrKwofLDy4hN
+fWaaNW8qBg6dmpKGXirjuR5xssGB/AaYVxtGxOsZ14jgRKDrWdfURxl9JQ==
+-----END CERTIFICATE-----
+------------------
+        No extensions
+
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 3334
+  Inner Content Type = Handshake (22)
+    CertificateVerify, Length=3313
+      Signature Algorithm: mldsa65 (0x0905)
+      Signature (len=3309): 6AF01A45104C3E5AA4CBC3392A17A88E8EB39195C481C7B3D0B2402149B9CD4DC5A1C8EED28BD342A4DFF7C20908EAFF7C661D6989344FC99CEAE2EB3AE787CE5235EE907088E846AE73A1B76716915D52BDC3404E539BFDE1F7315FB63D10265B7B9799D3531BD55747A31EF6EA548865D02FC5451E1E51921822FA14B9FABE921006067644A867CE4D3D3FF3854059AD5185B56BC7B92E5D0D10C00C8356356CDCC779E8D2514A1ACE6B8332979F7F1110EDD1C52DC586B7E51EB0AC472BF106692E8845303E9AAA8DB11C925918857B878B3A49A02849B395088595D4C05C1D03708F12E8E39A8568A2BAC70F36CD4451EDF3F8E39EDA17A0E60FDEC8E70D792D840EF8686B9B18D3B835E778DEFCEF7DAD2DDC7D5F39D9D264FC4FBD5D09E1EC7C29F1627A252FD1E86BBFD992CCC12A16E94C5E25FF65BC03BC3F3FEEC8909967A1310ED81A3408264BB6BA71E1180726D50AF231D343ABD11B8CDD3CD2ECE7702CDEA0E79C85881E09FD242AC8F37667C498B73E592200A386F08D05675040DDE9AD3DDD33E11A0251B5A2C401D611B27EF5C5E8446D39674CEB31FB4A6ECFB31ECAECBBBE1994C21D203531CA2C8BE66A069099B4D553152A990BAE74D9BEB432AC0FC7F5D09585AFF6B891646D0B6C2ABC3BE03A367F40323464951E39221AD669C4E2C78AFA03BA32475C802B2A8FD41C3F0238E8A71B3C654F2509B93821AB1AD9EA024848846F0932E662A5C884B08C664D0C1D2D02BDB3D5D5F588BCED51C45EF2D1BEF9553F1A99375AAD607BC14468936E212F19E72732A4F4D9AC3D3656E68D0492EEDF7666DA1E8FE745A0077F3B0AE24B879227C54F7CA32D82030C581B451771EB005812519124035C283FAC814A527A42AFCC8818DBB314FA2715FE1027791B320CA8863426EA5A670304B10425B704C4B4B96727813EFBB4A6FDCE37D254D678AE289BF1D6434914C0EBC1895F75B6993BA6C268D333F881F831317FF457B42DFC39BFEDD9A2CA1272A509CF46C8AF2B561FFCF011589BFD7324CE65B6D2FB87ACE2A588F432BA3BD8C09476504383F661111758889ADBD63ED9F61FF74230FCF9D0E6E5E8617221C374577227C09FD7212A5925B659E5A697DB5D46408BD2921BFF47136283FA539442CF11C27CE604A196D770940FDB654404CF40423DB419F3DD24FBFDF9887D7EB953BE79C55F1C973544CE452D4608C750AFAC5E642EECACE363516F091BEB10CC605AA2FE79804526CE93DDED3656347BE868FBE73516705F440BAE2DD4B53B97EFA7BA6798EEC24A637B259DF84BCB18E87B11402C53EF28393EFE00C3927A297D6AD09F21305F137BB98FC0F558636C30931544C563A687E2F6F84D28BF95F12A28A4168EB4CFE401B33AE7B455A6AF3DE6E4B55EC379B6295DD45E51E000C631C85C1C849E5E947F9C8BCB017EC89E67B23F6B09FFBADB8D2520B3C362CCB5FD92BDB2AE3D8995EF6F176436805FAF100F6EFB73CDAF5A782CD541500BA628BAFD6B20D8CD7EB68D2FC69077DC002C2DA8D842F63066F99BA5C873B138AE85103A52594F60C74DE13C56A8E823D3BAA2E33E11ED2605A4153AFE7636065F3F6A18776D44BAA940E5232588FF11C83A0881ABE79D40B9FACD088D688AF9AB822DC7390F06CA7A38BA0291039026947B8BF94D5F01BAE722D9D00671983063706FE1318E481AA9699280501AC6705229CA0A0A8D38A1426BF7B78BCA25B08179780169DE53244EB46DC0E8B36934F86FB2A87BCD0ED1703D20087A28146B00A4993CDFE2846657BE88C76922F531F60A3566CF64CC5B0EA380CEC63A64139333C3844355A9FCE32C4C000FF7E4C47762122F2AB3AC1FD4F07A4047914822E5B65A7CA5E70FAA815E706D5BE97D8544483D745502EBA9A9267B064674D47C263F4586409DB66DC9D05965E1DBEBFF663E01425AA86015D36BD527CFC289486A1905D32552CB1D8B78CBC1D420E60B6B4406A0E8D9F2A706C68ED68EE0F46EC394BFF5F4C568046AA1A8C66619BEA32C85EBFECA00A1CD4A751F42CF79DC71A48D8F9642C0E998CEA267F5441DAC725FD1B56BB83E34633F34550DDFB70D1F30B810D918773978E32E6E588A9935649C55819FA8457C8EE80AD6609917F46958E440206A63E28F5972F0AB05FA886FA0F19A0A504FE791F6542F20B0BF7D9D188032F557A652EEEAFB84E0BA10F251EE63F0243933C0BA99FAE6839469F2CF2B85F11E13ADAA7AA4B71C4F557B25003D6572A1BAF167285065661362DF826575E25363C540B2E8E3A5A9A8F7D3C1F39F7A3C7CA56814A9CA66CB84D0BCB83786CA8C066B29B8E9C1406D9B6E2CA8D8ABD5AA4C8E4820835E13BF97C9B69BC252841E4743F3B8470DEFA7DBF06D35B107B63BC9CB8AA9315B4601BC88FB733677878AA5FBD9C304C7910BEC2BA1FF0C3DAE0D1B0CE77E19EDCA8B08649F76CF122DD138ED4A4CF5D7AD493A5886849AD537A6BB50AD17F79900D94D2181356C52B42C76EE9CB59051B8174A87FCCC99132720A46CEBE64CD82BF222A06A23D53EC0C7B79018F516ED88FC67DA7BCCE931F208F8DF9F189C228B374DB7B342552A662B1F50AAFEA83E83EA5D6B4C4F0AC058F66EA325CF591B671406D9D64541B2C867BE36249228459D95F768C439B16C0CF4DD7A408FA0055D4F14D4A46A45F677CE0F689108A7ECA4F078C769D65DD40A1C6E63E5FD5A2F8CDF3FA175AB9DDD2CC7F12C7B3ECDBB91553293EB984D054F148CF340E9DF285934092382895756103E555393B7F958432BE09EA9FF411B0F0F91395960EA5630C4C259CD61D685702E592A0AE4DB36B789006E89801C7454FE1232ADEEB7C196C9C8C02067C6FD74FEF3BCFE5836686559B6BF0B1DF137802482799CD1D2C3D8152F98FCC714305983EF64F53A5E0A2BCA97DF8112D7DE30C9AE0889AF3B71F0638A1E45A1A16890AA83BEFD5A0E090F83BE58C9B5B236DBA85A5F22A3BA552A77D3BCBBFFD2ADDD046C18EECDC5B7DACD5FD12AFBE99FB419BF8719DAACE7EAD25DB87B3E720EF22BC7E839BFAA8919EAF92F912B1DA24C3F3AD8CF922F5CDB63149D12FAF0178FEB975BD4B0D5F0391BC483D7DB8D5C4A94A0BE0456E3C7D5A5C109F69DAE9E73200C149CDAF6C3596AC263B16050DC7876E5B9B79969BABC69519C8AF036C9AC4C3A10203E336D94A52719A12BE361F5392091869BE0BF55A2FAB3E9BFF967C503DEBF47A3CD19076F505AE52FD09A730A1F98C22E01092C9253A9BB5122163C37EF19BC273E482AC4E39BDE93FFA75242D51046B8EE494DC3DB9829021BFDB4F998B4E0A837B0C0A2F8B7FD4BC955A73A5472C8685E40E271800D7FF7D13DE708DB45C0CD69031B564357BF43543971B1D4D5296553462B60A18BD038A3216C8F87E98FDF76C258A40C11A60A581EEAC11A8C978EDEAE9AC0BAD2A3D8DE015F38CB256BFDCA3DD29BB8C5A39E8E015C02F7E6AB0AC4A71C577B08E02DCA6395389A502F1187D2AFDD03DC5677EDA719BD4A76A38C03C8B290BAC63A549949440834DFE5976EF33B3B709DDEBA4B1A7E70EA0CF4F6E12AF009C661CB833DC694F485B3EFE3EC5C9892DE0C9FF33F6EE66A47073A7E7D2F499562E607FC1167EABD5AAE42F13DD653A17229382815BC79FFFE14845E5A6C2AF811D5BEF866CBDE2E0AE11E3CE85520C53EDA81C13D74F6E053A6E2C69C1F0F59BD94117546C279FE32EBEE38A7C05989D9F7FDB26497FDE158476ED5BD744063B10A8B999D49345CD6F469C2CEF94A32D0BF8A6C47ADD2C0449D1CD828F1656031E5494B87FA2567B238C7E1A43931634647DB83F4CC16E77150F9EF5EC0AEF01A4703FE133259936645EAF314F71740DA37162E9E448BC75ED52AF964F5D827BBA8413C912056CAACFB1367D7E1B17EF44D1FCB72419B6B11B4044FBE307B223DDAA0AA3ACD0C1BCC773928A3D139C00B39C5673EC02C5DED821818AADC119C7EBE8A938AAC07A36ECF3823CA6BF62CD439EF5120CAC039791B32919709C4FB3843A3285318058D16EF5C704FBEFFC6D2CF2341DFE324A990E2D87FB53D70B3B0418DA0E330DD53621E61D373827FA84E58BDC5AB7F360991A8436B60686F46D075A7E728FBDC70E8ACFD020EA9C46BD77F929E62E6708F452BA9865B0CD17F0034DD85A34C46B0A26E4B8950021E047B478D1465BC37818955588D08F7F6DE47C2595CE38BD8ABCF01884ABE3A6FF54EAB10B11A2198D7B1E8788456E1F32A841BF52A60CE399FC889C20DD06CF09CE381514A94A6C78C9A270DAD5570A1A46693ACCC19852E8CAC68C5FBC51EDB34C95FA425DC7F79955B3D2E9B4689E4FA2F1CE506602EE7A1FC4B8F6C26B3E53E1FF19A5F49B2AE2AFFEA2E191CCF4D6010BDC6350BDF2803FED9497512EE4EB1BBC980CFFD4E7D01D9BBAC7D08CC4A49B2D38CA4B4AE08D09D012F208B0B9145DA2CFEA860219C2FE490B93648BDE489A82DCC32F22AD372DE197D0FB3BF98B1F0EF85FA814D3DD433E46C1BB023A0B9D6BE134AF1AF6C602103AB7A25028DD8597F96AFF1261EFE49142B4101F38547E0D4D8141F595D428097C2CFF90107656B88DE369098BE01264A556CB7B9D1DBE500000000000000000000000000000000000000000000000000040A10141A1E
+
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 69
+  Inner Content Type = Handshake (22)
+    Finished, Length=48
+      verify_data (len=48): 81E1E905A09B207912988D4F52C4C91ED6FC061239A72A852BD2E10D80FC7226A45D4D15660D45F298A180A0DDDE9A03
+
+---
+Certificate chain
+ 0 s:CN=subject
+   i:CN=PQ Index mTLS CA
+   a:PKEY: RSA, 2048 (bit); sigalg: sha256WithRSAEncryption
+   v:NotBefore: Jan  1 16:22:11 2027 GMT; NotAfter: Dec 29 16:22:11 2036 GMT
+ 1 s:CN=PQ Index mTLS CA
+   i:CN=PQ Index mTLS CA
+   a:PKEY: RSA, 2048 (bit); sigalg: sha256WithRSAEncryption
+   v:NotBefore: Jan  1 16:22:11 2027 GMT; NotAfter: Dec 29 16:22:11 2036 GMT
+---
+Server certificate
+-----BEGIN CERTIFICATE-----
+MIIDVDCCAjygAwIBAgIRAP9orqKFyAgI17O2zjwHc5owDQYJKoZIhvcNAQELBQAw
+GzEZMBcGA1UEAwwQUFEgSW5kZXggbVRMUyBDQTAeFw0yNzAxMDExNjIyMTFaFw0z
+NjEyMjkxNjIyMTFaMBIxEDAOBgNVBAMMB3N1YmplY3QwggEiMA0GCSqGSIb3DQEB
+AQUAA4IBDwAwggEKAoIBAQCS80KY4zrURx4KIfYLoukYeyRMUKx9bCOSjbtEyILb
+k9SqGtUy2zHsrnv1f0sXPbDIMCGetGWJPtB7w8JVLRp+irgM2xUMapOiN77FH5jp
+MWWXzOT+GB0S/jbXBjSCzCLqPe6pVelNSB8kYQMWnc5lNYa6Feo8drddakI/w+vt
+EwBmIhPXk+SSuRP9GXLGKmYGz45Q8SPsA2NqOPKADLZyNKQyJyY0GEBGACeYTt8g
+POihv3Dliq2INmUEmdlATipYkltvA6FM6XULuRxuODOAFGwixDTr5ZWtcVDIQLme
+8OQ4n11Us8fanWbFGYjucx1mkytq6bHsKDWDpnTwcxlZAgMBAAGjgZswgZgwDAYD
+VR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCBaAwEwYDVR0lBAwwCgYIKwYBBQUHAwEw
+IwYDVR0RBBwwGoIHc3ViamVjdIIJbG9jYWxob3N0hwR/AAABMB0GA1UdDgQWBBQT
+u84INyJVZsy+lS8a/OkOBi7YsDAfBgNVHSMEGDAWgBTDrKbI6p8oZNRgyuRphd7A
+plVetjANBgkqhkiG9w0BAQsFAAOCAQEARYeJHr5Y3E0DLX6D0xK99KqnyXc6Rkqf
+q/VUxFq5sASmVVMFOh+zGegaO4q4J9ED0ulhU/nNUPG7Nq5OZd1g2D18/lCmSvxO
+nuPp+Iahb6I+kkxJxTqfYShlUau9OWzfT81fZHhU19bwrVKlNBEcTXr2LDWfusf+
+xfIbMFx/MZAvmYHSV62ts5A1TGgV83PFCzXWOGlZfEbde+sQLruH8+K9v7bTJHGe
+SNCih1lVLw3pJgHyKuuBakPzMaiBkcSbTQgx0jUwhfPvC1iVE0pKvxoCfSVv1XoL
+ftYa3cMb03I276DqCftdntYvW/Bc5gDgFWroAmI8LA8VkJy2bmdCuQ==
+-----END CERTIFICATE-----
+subject=CN=subject
+issuer=CN=PQ Index mTLS CA
+---
+Acceptable client certificate CA names
+CN=PQ Index mTLS CA
+Requested Signature Algorithms: id-ml-dsa-65:id-ml-dsa-87:id-ml-dsa-44:ECDSA+SHA256:ECDSA+SHA384:ECDSA+SHA512:ed25519:ed448:ecdsa_brainpoolP256r1_sha256:ecdsa_brainpoolP384r1_sha384:ecdsa_brainpoolP512r1_sha512:rsa_pss_pss_sha256:rsa_pss_pss_sha384:rsa_pss_pss_sha512:RSA-PSS+SHA256:RSA-PSS+SHA384:RSA-PSS+SHA512:RSA+SHA256:RSA+SHA384:RSA+SHA512
+Shared Requested Signature Algorithms: id-ml-dsa-65:id-ml-dsa-87:id-ml-dsa-44:ECDSA+SHA256:ECDSA+SHA384:ECDSA+SHA512:ed25519:ed448:ecdsa_brainpoolP256r1_sha256:ecdsa_brainpoolP384r1_sha384:ecdsa_brainpoolP512r1_sha512:rsa_pss_pss_sha256:rsa_pss_pss_sha384:rsa_pss_pss_sha512:RSA-PSS+SHA256:RSA-PSS+SHA384:RSA-PSS+SHA512:RSA+SHA256:RSA+SHA384:RSA+SHA512
+Peer signing digest: SHA256
+Peer signature type: rsa_pss_rsae_sha256
+Negotiated TLS1.3 group: X25519MLKEM768
+---
+SSL handshake has read 3437 bytes and written 8237 bytes
+Verification: OK
+---
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+Server public key is 2048 bit
+This TLS version forbids renegotiation.
+No ALPN negotiated
+Early data was not sent
+Verify return code: 0 (ok)
+---
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 69
+  Inner Content Type = ApplicationData (23)
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 2794
+  Inner Content Type = Handshake (22)
+    NewSessionTicket, Length=2773
+        ticket_lifetime_hint=300
+        ticket_age_add=3686126324
+        ticket_nonce (len=8): 0000000000000000
+        ticket (len=2752): F490ACA3BE80BE9D996C7017C49875DB75D8D38FBE11432F7A145D21C17FCF68BBF5C78AE7FBFD74CD4F588D87D2CB36EE8A247EC8C700ADD1B481820C8628E2F488A47E684392AA2032531AE4EFCB09DAB3A58C547261E32E98A62BAC6D440813B4C2D9F37661D891B0A43C5850937C3820DD861594BFEC2D4EB560CF32C984D3EF1AF65BB45BBA80121363617B850A7A974C440245AF250E421598BBFA59F3EFCBF0AD4379F429E03628F76551B975619BFEF80F006528A3B4BDF0981C2A90A0A17DAFE795E28BBB1ED4B12FE184FE763C276E92C2224E81CBCE6812C238B8D8EDBCD90CCD2B71661317B67FE4C40A763EC7F44A85B71F4F9C42563244456239FCA74A405EDD6D61CCB6279F81E87DE940AC95622C8B3892FE8CA4C89EC59FD01863E5CE80DF5D448C6E40AAAA371D521FA029853B98E5F80DA584E6CDB71566DEE67518FB7B970D9C34E47B44D07058D5378D46726DEF16A234B50825269117143D08036B9D0C57A939C27F7C546BA925ACA0BA210210E2C99FB19748A56B708AC704B259C8F655333A63E1E40C37B0D0FC12C2AAD44A8D6BD043C9A4BD7A352219BAC768D2FB2873D223EFA88AB6877BF7C67A426F158173781004A6ADDB1B588E8092B0FABEE98131A33FB615FC1B5B2AC6AA2A7CEB66DDDA0E87CAF56CC015968CC36F1ACA55D6CE6CFD53D8224BAAE4673B0D0655EA1118D30CB8271EB7A8B478BCA97ADE39F578D7133A63BF67D914BF775B7264BEC34B985CBC57BA280C77DEDDE5B7125CB06745284E9096F41F3673B942191C3529018F371017099C0D8650683BF83AB893ADF9A532E522DFC831BB05CEC9766CC023334E06568F9218985F87DE05623C00EEE663D19395ADED1287A0A1243D64D0F11DC2B9C8B883A1F6F170C5A0BB7DDBBB290C7CF9D665A7EF9FA117E6DE4BE95D6A13C8B43CD82E83B65325B931DB7867C31EEA8291E4201F8F0B616AA16D919751513C2314CA371F0A63E5A51D0A6BD0C22A9426C5EC548F0B481CD713FAC9746279B790834BDE6A1D3C36CB2D4EC8ECC71A8BE29916C0B72584E8C0A0420541C1B849FB9E4DE5D81BB7CC603D671BDE8728150C6D5866DEC4317744B2719FC344C891DB13A301805A639A151EEAF64B855EF836EB21F1DC2ACEAD3AD43757305A49BBAF80846C5691F6ECE9D1414B1DE3CA1E721318D44DC56E3AC9032823919DA9FAC0B8B21B0F6D3E16B180633206198C7FFE7BD22382BD911B2819FC5064967F89864C34758BEBB83A369B7C3C8B567BA05C1D23C032BF9918CEC21BDF2CB4BEE7419D7C89C65487AF21EA9BE0CC14D637848EAE7DF0FE0DD37AE35C0FECF60282BD01EEED05C4B8433479C85CAA87363DE7CB8379D5E3A7DBEAB05FF5830BF06693720B70F551D23B2DB294C8F5655D985266453722228D5DF32BF45F4EBA4F9682BA73AFEF83EAB6A61124D683FB10A14D9ED3026CD1B692B47A81B4A077419E3C5B90066692070E8E485E8664FAD18AD5007F5EAC9449806784A06C590DAEEB81B21DF8F6D46640E5C6C653A3C43E277D24D9D18A77BA59700B83638C0CC77D6564C5738B4CBB44E5CD2694302EBD3FDB302055DFAFA0E39D1671E619AB7C0997D8AC2AFB562EBD2BDEA61E0347F9A192742AB1C4F799E1C04845020AF19A23C04E39421D5124A3A6410D279EE7C11AB652E9677E6B776FEA28E1B5ABAE4807B7D8A8269C43BCD304906F800D0A3BF533B14B97E697AD17A077931E243468E9101072C730694DA020A4616AB12ED9E3E1693B3FE30A057958970F489D9EC03B76704553090587888A49E6969D350B8EBA75F249CA9491FFC4C32B65B0C15A40A9789D9F6336352C9B7919C67268999369201E5D1A80E116D07F6F9585CC7BF4FD994E42AFF67638EFF648B3829447389C53642D891712A7651568487DF189940967F4941F8CA435FE4ACEF1B3FCE44C070E48D9C3085A8B8AA6003DDF99AF6101A9AB3CDD502DB7BCABD407AB61889DBC65EA4CE81AB9A4F79FF633B659287CD0624B67470072C92AEF2FD5106D72400EA405A90C6BA0035B1D48D35B8D8744596889990F8372740927959A4F005049748998BE2FE7D2DDAC0B122575FE8E7BF2678D4ED08F1916F772863D7E12F059EFB2E680A8F86EEBFD371BF77E1FFA4F577445A90382A3A17702D75938967F099C9E34FED999A528D062FCC56BC5B559CA3B2A07F90E328DF1B2FEE066C14129E70184FA2D222649130F41078AED809FD5329A56627595356011E46C59CCD14EAB2C531A04C4B018BEF4E08994471AD92E136852EB8F186D04811A34CAC5C9CA167626587376F636D22790EFC41013E9E24FFF808B9ECD2D37C1EE983794B8C6B60CBB722830742CE8C29B33E8112A5E5F182FF81FDEB620C38FFD0F83CB474EB1489D0A914F3F8AE2F979B300981E1644C6DD4D95DC231CD88A3757519D619EBA3CAEA68DAE9AFC814C45B37141C96BBCF18D4B092286C49D203597FAB7D2143CD28706F6DAB65775FF90C9333BC70B12D0A7A61DAD1A8487341D8514F3DF1D9959D53CE76861085E4A182C18A8C503BE6A83F93C2C49480EA7830D84A3E19F53FD41426D4B82EE90A5B9FD7198161B72C909B48AFF42EA576A046702FA9E09AB224DB30596E9CFB933D214DC8497BB0D988869FF7FE307B1EFE54AC047F0554E8CB49DB381D1A3531B501EEEA964D021EDD03BF2D76F4269FDA5DBB47A5AB6D9FD88457914B60D8AA10E0C58BD5C7C0C63DE769347BAB84194B065EF57E3DE039E937D19D11489AA3810CF2D63FB06C03A1CE0F3BEAC63F1397D8E9881E24F16143EFCBE34E598293F6E99A0096CA762F38B43ECE2A1F3E2A8365FBAB736D4D06002FB9CEA881334ABF86D196B37B3F88EC4E38D08A6A7517DBF8C7F2726FE83FF801D4FF5EB9C36A452A2D2C33A7E7951CD56D5BC855491293E4D487D5ED5FD566813A3425C3FB8423C9DD0E93F56DCF13466CD645FC45B0BE50B5ECF4DBA9DC146F30A8C9217EABA6B09685641FB6D5D2930F7C81F6B0E9E00FCB34277A6833D2FB036C9BD374CAF2CFA674C56754BCC357EE846A9611F91DDF9F458C6A364C6594AFA49031D2363E635E6A05462A886B6054A2179C67F70B40DAEFEA83A3B12728FCC3EE03391175927935A5F2DE1C07867B00DCB45AF2BCFCE5184998CE067DA54285012F0325B2D3A7D7A48E9C02973D9AF67E59BEA4FE447A43544D3D5CBE93F95BF3718C5FCF10ED722AFCD8EAB81167AB43EEA9AE4C6C286E593A0D2BC2D9CDC1FB39C14A0258EF07FAA0203E330D9E16729402337F259BC3EB949DFCFBA53458CE001A8143969ACB36D6B059AF389645C8D7A493016239758D23C260165BF5CE5C9B90D4738E222BAA5ED8FD6886FC23134F92E1AF0FEAB5D45C977A34AFF8588946E337F8C7247654B93B023A3AADADB6AF97620CEEB75369ED80BA4297C8296DB5F3E22C549E38FE7E72CDA140F1D373847BC4709A22B3061A08F6CFAECBD90EC8077AFADB3BD82C3DCA29C0B3486B1E9B902417C3CE829F2F67942F1B8927B77A09FF1A14DDC847CCF78652842E5F20C394361B6AFCAC10CD43F33AE1A712DC2250A8BD2FC0ADFE353D7A68BEAE264BA81748FF6CEA20E74755D88D97E6B1AB6097581CD0137457EF13B8C628F01FEA4CB1CD5E0AD41D23F1F978AA0EC348DCC8E702CD351E37742547F999BC936FE589EEFF5D1F4CA763831F6232BBA256808D19C721D24A1757932E341848E15E2CA2FCB4B5263983157AEE1B2AECC3FDF6B8B6F8390E3B2DE3BE50089BB086897A91603755B7457020CE9661F47513C205DEF4F8294FC3959560925F741C026BF4D3B425C696B04D05A7F16698C0C17182E672AE277841F338C4F562E
+        No extensions
+
+---
+Post-Handshake New Session Ticket arrived:
+SSL-Session:
+    Protocol  : TLSv1.3
+    Cipher    : TLS_AES_256_GCM_SHA384
+    Session-ID: E8D1A2452604EAD100274094DF755E54736A3A71383B059F326D93AE6EA55C0F
+    Session-ID-ctx: 
+    Resumption PSK: AAD957DCF6E15765D5070412E48FDDE9F17B8489D643012C9E7D93A6515724D60F5AF59A781EF824D96FA79527C1659C
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    TLS session ticket lifetime hint: 300 (seconds)
+    TLS session ticket:
+    0000 - f4 90 ac a3 be 80 be 9d-99 6c 70 17 c4 98 75 db   .........lp...u.
+    0010 - 75 d8 d3 8f be 11 43 2f-7a 14 5d 21 c1 7f cf 68   u.....C/z.]!...h
+    0020 - bb f5 c7 8a e7 fb fd 74-cd 4f 58 8d 87 d2 cb 36   .......t.OX....6
+    0030 - ee 8a 24 7e c8 c7 00 ad-d1 b4 81 82 0c 86 28 e2   ..$~..........(.
+    0040 - f4 88 a4 7e 68 43 92 aa-20 32 53 1a e4 ef cb 09   ...~hC.. 2S.....
+    0050 - da b3 a5 8c 54 72 61 e3-2e 98 a6 2b ac 6d 44 08   ....Tra....+.mD.
+    0060 - 13 b4 c2 d9 f3 76 61 d8-91 b0 a4 3c 58 50 93 7c   .....va....<XP.|
+    0070 - 38 20 dd 86 15 94 bf ec-2d 4e b5 60 cf 32 c9 84   8 ......-N.`.2..
+    0080 - d3 ef 1a f6 5b b4 5b ba-80 12 13 63 61 7b 85 0a   ....[.[....ca{..
+    0090 - 7a 97 4c 44 02 45 af 25-0e 42 15 98 bb fa 59 f3   z.LD.E.%.B....Y.
+    00a0 - ef cb f0 ad 43 79 f4 29-e0 36 28 f7 65 51 b9 75   ....Cy.).6(.eQ.u
+    00b0 - 61 9b fe f8 0f 00 65 28-a3 b4 bd f0 98 1c 2a 90   a.....e(......*.
+    00c0 - a0 a1 7d af e7 95 e2 8b-bb 1e d4 b1 2f e1 84 fe   ..}........./...
+    00d0 - 76 3c 27 6e 92 c2 22 4e-81 cb ce 68 12 c2 38 b8   v<'n.."N...h..8.
+    00e0 - d8 ed bc d9 0c cd 2b 71-66 13 17 b6 7f e4 c4 0a   ......+qf.......
+    00f0 - 76 3e c7 f4 4a 85 b7 1f-4f 9c 42 56 32 44 45 62   v>..J...O.BV2DEb
+    0100 - 39 fc a7 4a 40 5e dd 6d-61 cc b6 27 9f 81 e8 7d   9..J@^.ma..'...}
+    0110 - e9 40 ac 95 62 2c 8b 38-92 fe 8c a4 c8 9e c5 9f   .@..b,.8........
+    0120 - d0 18 63 e5 ce 80 df 5d-44 8c 6e 40 aa aa 37 1d   ..c....]D.n@..7.
+    0130 - 52 1f a0 29 85 3b 98 e5-f8 0d a5 84 e6 cd b7 15   R..).;..........
+    0140 - 66 de e6 75 18 fb 7b 97-0d 9c 34 e4 7b 44 d0 70   f..u..{...4.{D.p
+    0150 - 58 d5 37 8d 46 72 6d ef-16 a2 34 b5 08 25 26 91   X.7.Frm...4..%&.
+    0160 - 17 14 3d 08 03 6b 9d 0c-57 a9 39 c2 7f 7c 54 6b   ..=..k..W.9..|Tk
+    0170 - a9 25 ac a0 ba 21 02 10-e2 c9 9f b1 97 48 a5 6b   .%...!.......H.k
+    0180 - 70 8a c7 04 b2 59 c8 f6-55 33 3a 63 e1 e4 0c 37   p....Y..U3:c...7
+    0190 - b0 d0 fc 12 c2 aa d4 4a-8d 6b d0 43 c9 a4 bd 7a   .......J.k.C...z
+    01a0 - 35 22 19 ba c7 68 d2 fb-28 73 d2 23 ef a8 8a b6   5"...h..(s.#....
+    01b0 - 87 7b f7 c6 7a 42 6f 15-81 73 78 10 04 a6 ad db   .{..zBo..sx.....
+    01c0 - 1b 58 8e 80 92 b0 fa be-e9 81 31 a3 3f b6 15 fc   .X........1.?...
+    01d0 - 1b 5b 2a c6 aa 2a 7c eb-66 dd da 0e 87 ca f5 6c   .[*..*|.f......l
+    01e0 - c0 15 96 8c c3 6f 1a ca-55 d6 ce 6c fd 53 d8 22   .....o..U..l.S."
+    01f0 - 4b aa e4 67 3b 0d 06 55-ea 11 18 d3 0c b8 27 1e   K..g;..U......'.
+    0200 - b7 a8 b4 78 bc a9 7a de-39 f5 78 d7 13 3a 63 bf   ...x..z.9.x..:c.
+    0210 - 67 d9 14 bf 77 5b 72 64-be c3 4b 98 5c bc 57 ba   g...w[rd..K.\.W.
+    0220 - 28 0c 77 de dd e5 b7 12-5c b0 67 45 28 4e 90 96   (.w.....\.gE(N..
+    0230 - f4 1f 36 73 b9 42 19 1c-35 29 01 8f 37 10 17 09   ..6s.B..5)..7...
+    0240 - 9c 0d 86 50 68 3b f8 3a-b8 93 ad f9 a5 32 e5 22   ...Ph;.:.....2."
+    0250 - df c8 31 bb 05 ce c9 76-6c c0 23 33 4e 06 56 8f   ..1....vl.#3N.V.
+    0260 - 92 18 98 5f 87 de 05 62-3c 00 ee e6 63 d1 93 95   ..._...b<...c...
+    0270 - ad ed 12 87 a0 a1 24 3d-64 d0 f1 1d c2 b9 c8 b8   ......$=d.......
+    0280 - 83 a1 f6 f1 70 c5 a0 bb-7d db bb 29 0c 7c f9 d6   ....p...}..).|..
+    0290 - 65 a7 ef 9f a1 17 e6 de-4b e9 5d 6a 13 c8 b4 3c   e.......K.]j...<
+    02a0 - d8 2e 83 b6 53 25 b9 31-db 78 67 c3 1e ea 82 91   ....S%.1.xg.....
+    02b0 - e4 20 1f 8f 0b 61 6a a1-6d 91 97 51 51 3c 23 14   . ...aj.m..QQ<#.
+    02c0 - ca 37 1f 0a 63 e5 a5 1d-0a 6b d0 c2 2a 94 26 c5   .7..c....k..*.&.
+    02d0 - ec 54 8f 0b 48 1c d7 13-fa c9 74 62 79 b7 90 83   .T..H.....tby...
+    02e0 - 4b de 6a 1d 3c 36 cb 2d-4e c8 ec c7 1a 8b e2 99   K.j.<6.-N.......
+    02f0 - 16 c0 b7 25 84 e8 c0 a0-42 05 41 c1 b8 49 fb 9e   ...%....B.A..I..
+    0300 - 4d e5 d8 1b b7 cc 60 3d-67 1b de 87 28 15 0c 6d   M.....`=g...(..m
+    0310 - 58 66 de c4 31 77 44 b2-71 9f c3 44 c8 91 db 13   Xf..1wD.q..D....
+    0320 - a3 01 80 5a 63 9a 15 1e-ea f6 4b 85 5e f8 36 eb   ...Zc.....K.^.6.
+    0330 - 21 f1 dc 2a ce ad 3a d4-37 57 30 5a 49 bb af 80   !..*..:.7W0ZI...
+    0340 - 84 6c 56 91 f6 ec e9 d1-41 4b 1d e3 ca 1e 72 13   .lV.....AK....r.
+    0350 - 18 d4 4d c5 6e 3a c9 03-28 23 91 9d a9 fa c0 b8   ..M.n:..(#......
+    0360 - b2 1b 0f 6d 3e 16 b1 80-63 32 06 19 8c 7f fe 7b   ...m>...c2.....{
+    0370 - d2 23 82 bd 91 1b 28 19-fc 50 64 96 7f 89 86 4c   .#....(..Pd....L
+    0380 - 34 75 8b eb b8 3a 36 9b-7c 3c 8b 56 7b a0 5c 1d   4u...:6.|<.V{.\.
+    0390 - 23 c0 32 bf 99 18 ce c2-1b df 2c b4 be e7 41 9d   #.2.......,...A.
+    03a0 - 7c 89 c6 54 87 af 21 ea-9b e0 cc 14 d6 37 84 8e   |..T..!......7..
+    03b0 - ae 7d f0 fe 0d d3 7a e3-5c 0f ec f6 02 82 bd 01   .}....z.\.......
+    03c0 - ee ed 05 c4 b8 43 34 79-c8 5c aa 87 36 3d e7 cb   .....C4y.\..6=..
+    03d0 - 83 79 d5 e3 a7 db ea b0-5f f5 83 0b f0 66 93 72   .y......_....f.r
+    03e0 - 0b 70 f5 51 d2 3b 2d b2-94 c8 f5 65 5d 98 52 66   .p.Q.;-....e].Rf
+    03f0 - 45 37 22 22 8d 5d f3 2b-f4 5f 4e ba 4f 96 82 ba   E7"".].+._N.O...
+    0400 - 73 af ef 83 ea b6 a6 11-24 d6 83 fb 10 a1 4d 9e   s.......$.....M.
+    0410 - d3 02 6c d1 b6 92 b4 7a-81 b4 a0 77 41 9e 3c 5b   ..l....z...wA.<[
+    0420 - 90 06 66 92 07 0e 8e 48-5e 86 64 fa d1 8a d5 00   ..f....H^.d.....
+    0430 - 7f 5e ac 94 49 80 67 84-a0 6c 59 0d ae eb 81 b2   .^..I.g..lY.....
+    0440 - 1d f8 f6 d4 66 40 e5 c6-c6 53 a3 c4 3e 27 7d 24   ....f@...S..>'}$
+    0450 - d9 d1 8a 77 ba 59 70 0b-83 63 8c 0c c7 7d 65 64   ...w.Yp..c...}ed
+    0460 - c5 73 8b 4c bb 44 e5 cd-26 94 30 2e bd 3f db 30   .s.L.D..&.0..?.0
+    0470 - 20 55 df af a0 e3 9d 16-71 e6 19 ab 7c 09 97 d8    U......q...|...
+    0480 - ac 2a fb 56 2e bd 2b de-a6 1e 03 47 f9 a1 92 74   .*.V..+....G...t
+    0490 - 2a b1 c4 f7 99 e1 c0 48-45 02 0a f1 9a 23 c0 4e   *......HE....#.N
+    04a0 - 39 42 1d 51 24 a3 a6 41-0d 27 9e e7 c1 1a b6 52   9B.Q$..A.'.....R
+    04b0 - e9 67 7e 6b 77 6f ea 28-e1 b5 ab ae 48 07 b7 d8   .g~kwo.(....H...
+    04c0 - a8 26 9c 43 bc d3 04 90-6f 80 0d 0a 3b f5 33 b1   .&.C....o...;.3.
+    04d0 - 4b 97 e6 97 ad 17 a0 77-93 1e 24 34 68 e9 10 10   K......w..$4h...
+    04e0 - 72 c7 30 69 4d a0 20 a4-61 6a b1 2e d9 e3 e1 69   r.0iM. .aj.....i
+    04f0 - 3b 3f e3 0a 05 79 58 97-0f 48 9d 9e c0 3b 76 70   ;?...yX..H...;vp
+    0500 - 45 53 09 05 87 88 8a 49-e6 96 9d 35 0b 8e ba 75   ES.....I...5...u
+    0510 - f2 49 ca 94 91 ff c4 c3-2b 65 b0 c1 5a 40 a9 78   .I......+e..Z@.x
+    0520 - 9d 9f 63 36 35 2c 9b 79-19 c6 72 68 99 93 69 20   ..c65,.y..rh..i 
+    0530 - 1e 5d 1a 80 e1 16 d0 7f-6f 95 85 cc 7b f4 fd 99   .]......o...{...
+    0540 - 4e 42 af f6 76 38 ef f6-48 b3 82 94 47 38 9c 53   NB..v8..H...G8.S
+    0550 - 64 2d 89 17 12 a7 65 15-68 48 7d f1 89 94 09 67   d-....e.hH}....g
+    0560 - f4 94 1f 8c a4 35 fe 4a-ce f1 b3 fc e4 4c 07 0e   .....5.J.....L..
+    0570 - 48 d9 c3 08 5a 8b 8a a6-00 3d df 99 af 61 01 a9   H...Z....=...a..
+    0580 - ab 3c dd 50 2d b7 bc ab-d4 07 ab 61 88 9d bc 65   .<.P-......a...e
+    0590 - ea 4c e8 1a b9 a4 f7 9f-f6 33 b6 59 28 7c d0 62   .L.......3.Y(|.b
+    05a0 - 4b 67 47 00 72 c9 2a ef-2f d5 10 6d 72 40 0e a4   KgG.r.*./..mr@..
+    05b0 - 05 a9 0c 6b a0 03 5b 1d-48 d3 5b 8d 87 44 59 68   ...k..[.H.[..DYh
+    05c0 - 89 99 0f 83 72 74 09 27-95 9a 4f 00 50 49 74 89   ....rt.'..O.PIt.
+    05d0 - 98 be 2f e7 d2 dd ac 0b-12 25 75 fe 8e 7b f2 67   ../......%u..{.g
+    05e0 - 8d 4e d0 8f 19 16 f7 72-86 3d 7e 12 f0 59 ef b2   .N.....r.=~..Y..
+    05f0 - e6 80 a8 f8 6e eb fd 37-1b f7 7e 1f fa 4f 57 74   ....n..7..~..OWt
+    0600 - 45 a9 03 82 a3 a1 77 02-d7 59 38 96 7f 09 9c 9e   E.....w..Y8.....
+    0610 - 34 fe d9 99 a5 28 d0 62-fc c5 6b c5 b5 59 ca 3b   4....(.b..k..Y.;
+    0620 - 2a 07 f9 0e 32 8d f1 b2-fe e0 66 c1 41 29 e7 01   *...2.....f.A)..
+    0630 - 84 fa 2d 22 26 49 13 0f-41 07 8a ed 80 9f d5 32   ..-"&I..A......2
+    0640 - 9a 56 62 75 95 35 60 11-e4 6c 59 cc d1 4e ab 2c   .Vbu.5`..lY..N.,
+    0650 - 53 1a 04 c4 b0 18 be f4-e0 89 94 47 1a d9 2e 13   S..........G....
+    0660 - 68 52 eb 8f 18 6d 04 81-1a 34 ca c5 c9 ca 16 76   hR...m...4.....v
+    0670 - 26 58 73 76 f6 36 d2 27-90 ef c4 10 13 e9 e2 4f   &Xsv.6.'.......O
+    0680 - ff 80 8b 9e cd 2d 37 c1-ee 98 37 94 b8 c6 b6 0c   .....-7...7.....
+    0690 - bb 72 28 30 74 2c e8 c2-9b 33 e8 11 2a 5e 5f 18   .r(0t,...3..*^_.
+    06a0 - 2f f8 1f de b6 20 c3 8f-fd 0f 83 cb 47 4e b1 48   /.... ......GN.H
+    06b0 - 9d 0a 91 4f 3f 8a e2 f9-79 b3 00 98 1e 16 44 c6   ...O?...y.....D.
+    06c0 - dd 4d 95 dc 23 1c d8 8a-37 57 51 9d 61 9e ba 3c   .M..#...7WQ.a..<
+    06d0 - ae a6 8d ae 9a fc 81 4c-45 b3 71 41 c9 6b bc f1   .......LE.qA.k..
+    06e0 - 8d 4b 09 22 86 c4 9d 20-35 97 fa b7 d2 14 3c d2   .K."... 5.....<.
+    06f0 - 87 06 f6 da b6 57 75 ff-90 c9 33 3b c7 0b 12 d0   .....Wu...3;....
+    0700 - a7 a6 1d ad 1a 84 87 34-1d 85 14 f3 df 1d 99 59   .......4.......Y
+    0710 - d5 3c e7 68 61 08 5e 4a-18 2c 18 a8 c5 03 be 6a   .<.ha.^J.,.....j
+    0720 - 83 f9 3c 2c 49 48 0e a7-83 0d 84 a3 e1 9f 53 fd   ..<,IH........S.
+    0730 - 41 42 6d 4b 82 ee 90 a5-b9 fd 71 98 16 1b 72 c9   ABmK......q...r.
+    0740 - 09 b4 8a ff 42 ea 57 6a-04 67 02 fa 9e 09 ab 22   ....B.Wj.g....."
+    0750 - 4d b3 05 96 e9 cf b9 33-d2 14 dc 84 97 bb 0d 98   M......3........
+    0760 - 88 69 ff 7f e3 07 b1 ef-e5 4a c0 47 f0 55 4e 8c   .i.......J.G.UN.
+    0770 - b4 9d b3 81 d1 a3 53 1b-50 1e ee a9 64 d0 21 ed   ......S.P...d.!.
+    0780 - d0 3b f2 d7 6f 42 69 fd-a5 db b4 7a 5a b6 d9 fd   .;..oBi....zZ...
+    0790 - 88 45 79 14 b6 0d 8a a1-0e 0c 58 bd 5c 7c 0c 63   .Ey.......X.\|.c
+    07a0 - de 76 93 47 ba b8 41 94-b0 65 ef 57 e3 de 03 9e   .v.G..A..e.W....
+    07b0 - 93 7d 19 d1 14 89 aa 38-10 cf 2d 63 fb 06 c0 3a   .}.....8..-c...:
+    07c0 - 1c e0 f3 be ac 63 f1 39-7d 8e 98 81 e2 4f 16 14   .....c.9}....O..
+    07d0 - 3e fc be 34 e5 98 29 3f-6e 99 a0 09 6c a7 62 f3   >..4..)?n...l.b.
+    07e0 - 8b 43 ec e2 a1 f3 e2 a8-36 5f ba b7 36 d4 d0 60   .C......6_..6..`
+    07f0 - 02 fb 9c ea 88 13 34 ab-f8 6d 19 6b 37 b3 f8 8e   ......4..m.k7...
+    0800 - c4 e3 8d 08 a6 a7 51 7d-bf 8c 7f 27 26 fe 83 ff   ......Q}...'&...
+    0810 - 80 1d 4f f5 eb 9c 36 a4-52 a2 d2 c3 3a 7e 79 51   ..O...6.R...:~yQ
+    0820 - cd 56 d5 bc 85 54 91 29-3e 4d 48 7d 5e d5 fd 56   .V...T.)>MH}^..V
+    0830 - 68 13 a3 42 5c 3f b8 42-3c 9d d0 e9 3f 56 dc f1   h..B\?.B<...?V..
+    0840 - 34 66 cd 64 5f c4 5b 0b-e5 0b 5e cf 4d ba 9d c1   4f.d_.[...^.M...
+    0850 - 46 f3 0a 8c 92 17 ea ba-6b 09 68 56 41 fb 6d 5d   F.......k.hVA.m]
+    0860 - 29 30 f7 c8 1f 6b 0e 9e-00 fc b3 42 77 a6 83 3d   )0...k.....Bw..=
+    0870 - 2f b0 36 c9 bd 37 4c af-2c fa 67 4c 56 75 4b cc   /.6..7L.,.gLVuK.
+    0880 - 35 7e e8 46 a9 61 1f 91-dd f9 f4 58 c6 a3 64 c6   5~.F.a.....X..d.
+    0890 - 59 4a fa 49 03 1d 23 63-e6 35 e6 a0 54 62 a8 86   YJ.I..#c.5..Tb..
+    08a0 - b6 05 4a 21 79 c6 7f 70-b4 0d ae fe a8 3a 3b 12   ..J!y..p.....:;.
+    08b0 - 72 8f cc 3e e0 33 91 17-59 27 93 5a 5f 2d e1 c0   r..>.3..Y'.Z_-..
+    08c0 - 78 67 b0 0d cb 45 af 2b-cf ce 51 84 99 8c e0 67   xg...E.+..Q....g
+    08d0 - da 54 28 50 12 f0 32 5b-2d 3a 7d 7a 48 e9 c0 29   .T(P..2[-:}zH..)
+    08e0 - 73 d9 af 67 e5 9b ea 4f-e4 47 a4 35 44 d3 d5 cb   s..g...O.G.5D...
+    08f0 - e9 3f 95 bf 37 18 c5 fc-f1 0e d7 22 af cd 8e ab   .?..7......"....
+    0900 - 81 16 7a b4 3e ea 9a e4-c6 c2 86 e5 93 a0 d2 bc   ..z.>...........
+    0910 - 2d 9c dc 1f b3 9c 14 a0-25 8e f0 7f aa 02 03 e3   -.......%.......
+    0920 - 30 d9 e1 67 29 40 23 37-f2 59 bc 3e b9 49 df cf   0..g)@#7.Y.>.I..
+    0930 - ba 53 45 8c e0 01 a8 14-39 69 ac b3 6d 6b 05 9a   .SE.....9i..mk..
+    0940 - f3 89 64 5c 8d 7a 49 30-16 23 97 58 d2 3c 26 01   ..d\.zI0.#.X.<&.
+    0950 - 65 bf 5c e5 c9 b9 0d 47-38 e2 22 ba a5 ed 8f d6   e.\....G8.".....
+    0960 - 88 6f c2 31 34 f9 2e 1a-f0 fe ab 5d 45 c9 77 a3   .o.14......]E.w.
+    0970 - 4a ff 85 88 94 6e 33 7f-8c 72 47 65 4b 93 b0 23   J....n3..rGeK..#
+    0980 - a3 aa da db 6a f9 76 20-ce eb 75 36 9e d8 0b a4   ....j.v ..u6....
+    0990 - 29 7c 82 96 db 5f 3e 22-c5 49 e3 8f e7 e7 2c da   )|..._>".I....,.
+    09a0 - 14 0f 1d 37 38 47 bc 47-09 a2 2b 30 61 a0 8f 6c   ...78G.G..+0a..l
+    09b0 - fa ec bd 90 ec 80 77 af-ad b3 bd 82 c3 dc a2 9c   ......w.........
+    09c0 - 0b 34 86 b1 e9 b9 02 41-7c 3c e8 29 f2 f6 79 42   .4.....A|<.)..yB
+    09d0 - f1 b8 92 7b 77 a0 9f f1-a1 4d dc 84 7c cf 78 65   ...{w....M..|.xe
+    09e0 - 28 42 e5 f2 0c 39 43 61-b6 af ca c1 0c d4 3f 33   (B...9Ca......?3
+    09f0 - ae 1a 71 2d c2 25 0a 8b-d2 fc 0a df e3 53 d7 a6   ..q-.%.......S..
+    0a00 - 8b ea e2 64 ba 81 74 8f-f6 ce a2 0e 74 75 5d 88   ...d..t.....tu].
+    0a10 - d9 7e 6b 1a b6 09 75 81-cd 01 37 45 7e f1 3b 8c   .~k...u...7E~.;.
+    0a20 - 62 8f 01 fe a4 cb 1c d5-e0 ad 41 d2 3f 1f 97 8a   b.........A.?...
+    0a30 - a0 ec 34 8d cc 8e 70 2c-d3 51 e3 77 42 54 7f 99   ..4...p,.Q.wBT..
+    0a40 - 9b c9 36 fe 58 9e ef f5-d1 f4 ca 76 38 31 f6 23   ..6.X......v81.#
+    0a50 - 2b ba 25 68 08 d1 9c 72-1d 24 a1 75 79 32 e3 41   +.%h...r.$.uy2.A
+    0a60 - 84 8e 15 e2 ca 2f cb 4b-52 63 98 31 57 ae e1 b2   ...../.KRc.1W...
+    0a70 - ae cc 3f df 6b 8b 6f 83-90 e3 b2 de 3b e5 00 89   ..?.k.o.....;...
+    0a80 - bb 08 68 97 a9 16 03 75-5b 74 57 02 0c e9 66 1f   ..h....u[tW...f.
+    0a90 - 47 51 3c 20 5d ef 4f 82-94 fc 39 59 56 09 25 f7   GQ< ].O...9YV.%.
+    0aa0 - 41 c0 26 bf 4d 3b 42 5c-69 6b 04 d0 5a 7f 16 69   A.&.M;B\ik..Z..i
+    0ab0 - 8c 0c 17 18 2e 67 2a e2-77 84 1f 33 8c 4f 56 2e   .....g*.w..3.OV.
+
+    Start Time: 1798908826
+    Timeout   : 7200 (sec)
+    Verify return code: 0 (ok)
+    Extended master secret: no
+    Max Early Data: 0
+---
+read R BLOCK
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 2778
+  Inner Content Type = Handshake (22)
+    NewSessionTicket, Length=2757
+        ticket_lifetime_hint=300
+        ticket_age_add=1718408391
+        ticket_nonce (len=8): 0000000000000001
+        ticket (len=2736): F490ACA3BE80BE9D996C7017C49875DBE8A83FD555C130B92D9BF82AF5A3C0D7E593AAF8AF3EE386D33E0DCAE20BA70DFAC334BB4AB06C1C08465583BF4E50C117F60EBA4FCE226D1A3439E1989E6C9DE208D18D9F58A784A2279D90CF11951891A1374E67BFF9F6878D307DFA09A1F135BC9035B8F5A924FAA4D06F94099981F34B5E746ED4CC567EBAA70D3518F197E4169B3A2BD59A4D98B0447DAE2A8844B17C9E2B82FD54D88CBA3AAF8794CFB54EECDCBD225675DB3FF29DF5E96C586BD279F80F8AC3EC75131883E764EC5D70256CFCA99130FD96431F0F5914D42A55561AAE21C7C9BCF1A81D57884584EB83BC228C259636A915D69F48EDC9344D547B99B3FEBDD2AAEBD1DB7164C3A503F6CA8BDFBC138FF89072EE1B271179C2011743194B654E30694396D4751C94F3913F8D6E2FF57381BB3CD3E4ED64CB9303C84B887437274495A895AD3AC9F495A8C542F3E4FE10A2050518D50F3A55BB4F37617908D8F3DDAD0828C31E84620BB86FCA890D9E9F895D53F14DBBE47DCED050FDDA2999199033E65F6F30F0F041E54342648989AE91263662313439A2202B797E593E7BFC61D6170AC982F586ABBABB53C2EF173986F77682C89C45AFF4A482841117E95A908C818F62CD22C9C9FA5D7DED9D9987EECDE5EF9FD79BDE97E221D6A43E886DB260E30F8D9DB3A1F50ADECC066DE3B8B1E14B5BEBC638061A7A8C3B84560AFB90D6726D83CB0FDA7308AFE8B15F271BA92034FBB1A0F570F81E3986BCCC830D8E27F1ABFDD5168DF88E9C7AEBEC01932AF4CB3B87C0EE555DC96965CCD90DCFF926D5FCD6105DC584198A217ED886DBDF12C9CF20F039B98F1E9B6F2846F748AC9F311951051A455D4A93B7F3B664F3869DBE9AA5A843A62ED8F41BAD672F716E3171B1A4E72956216BB394B4E5C1176B7DE28528227CBE3B21E7C38094D54613FFFC41AB8BA1171C9DAB0EA592359D7CD38C74609E949A0B71AEB6E478D34203BDCACAE22D929BFA11C407420C9921212DB51FCF8E26D8FFAC8656BD10192F3DDCC69082EDC846B14427B4B662AD9238ACBE32C8591B4050A329D18C059B34453B822901AD5A8E7F6E28F63A106C5833996C7F285259F18E3F67E67E6D2802AA6BFE3FD957331A195ADB6AD856A2F04F30895FC9741B15128535E23B2D87B8C3EE98779B54EBF182F5FC44F799F816DA71099D3014EFE11CCFDC5F25122B3AA6EF672E286D22292362EF14932FE3D1398DDEC0CA61BE2EADB08C7E6E5C5B0C24D87230065AD6FB82C4BAAB6B42BD658CA7103F2CA419D661C4227FC798001A5455F21709A7CA2564738A3EDCB73EAE925F63D57A32AFCE62741348EB8E52650DD279C7B61F017D49ABB4F5C1C15E4B5437E1F862F142B63F19467A6A0112777D5BABC6CE72234374805B1059745D27C243ADFA9657B89684097668A2AB0FC0316584EBD26D4CEC4C2FB133A8BACFB6AA2A2600E5E84ADF8CC05F46CCD325659F36DF818F1D4FF02181B1A510E9D05543CD241818E38F92048428CE5677E88468C5D4AEAE9A9010DBACD117EA42C8536EBA0B9B7C0529CB395DF91DF17D79E892459BDB2DAAEBA576F800B6DA0D5926F44711CC6A362BC7F4A40128ACE8740EAF456AB3515C2C1A09FF74A68A652D500ADC62C69599A1070229EE88D9170BB162E66B6F0AA89178463D65C2B74DBCCAF23329FA3E80C9F532E1F39D2C4498DE14B10DB82B19D6550F70ED12F71B5C3BE1430231B7B26546D81BA408A694862BAD4B630AFA6EF122F29D4AF337FD0B183956994913D12ADAA3264711EF3B386566B11CFB3E26D8335B602FD7D7E3070B508EA1EC42A127D53DCB0EE67C2B88DF36936CDBDA1265B837781ECAAFBE0A26C039A8C6776C46FBEF4BE5DC8CE597A017DE911E6BB549BCD02EE3CEFE02B31801395FE1073B7183E9A61A4415BE260CFDB4C4C4CBF5A3F8C82EFAD1A2B3818F5899B21C8D438B587C0D7470D62A9D7BA72F3AF5D59C7033A0EF46F3C956181771F1DBDCD652E3BC87DA926F5A070AAB76279533D22659F852366A4692A8D75CDB928A24C2DCAD6E24B7715B6662608D6CBF8FF9FAA5521CB01189ED211A7AEB193EFE4E7C191794F15CE0B9AA56E6AE47B3F94437E423CA8311C7A4B99CD2CF27B17663EFB9B8817F83FE23C81CC23061F68BFF6CAEC309FEC2C74D67F3A39EA0C116D72FD1B1BA62983A5B2B803B0631AA6608CF7CD856994F889F986276138AF2BFBF71C49BA1FEE570A4CAAB01B2E77410BA6A82D17670A915426D514EB4B77D7CC43155D0A6CBB162BD7CC59AD0635012B377BE29C2C2B7C86E20132A5ECA5890EA97416381C1034D8D531465573F6659EADB683AF2D3788914146CA361A8C1C1D12618DF5F81DCC80B4362E2BBF22FCC2DD12045BEF408AD4FE0FA2178A8C7A127A5A54D83EC58A8E6088B0FA0073B63FDE8504A77B693BD601C10C99AFD4C15AF4C04943E9CE265AEBA523976D3A2614B1FB761F4E0C0C60EDEF4E20B1B8FAFD72B2223FE1B909FC8B76A3AD0905D7AEA1B51A0CD3317532A2A852440C3B594D3991157D6F7E6E126192AD3BB1E8ECA63AEDD80DF38FE0B086DBAA38654500D35C0C8DA9923A875AD222262CEA751E7193909FA458257A2629ADBF9F1CB27364BD98FFD6A018B8A9DE8CCBE955C90CA14BCEE16E6AE52471AD76147CAEEE481DEBFC52FC62BBA4C72B549FBF002FF993B089F6FAAEE5296B39AE03D43504510A5D219D219E7B04CD2E77A3AFF729AF1DC26E124DF6CE455442AAFD5125D83DE327214261ACF7FF1FD68A5FE9D65732EC613B14C6412BA7341BA60D6B3ABE2B05F6F643DDE2447F18CC132BB199D565433D7D195A5458796243F9F9987A4612CC00A0557AA49FA15AEB2472216829FD2897B2D57922C7BF127D5671050DF85A188A6122671E4E1F05F206D039C0276D7436D8E2DA6C20C9AF13ED57449AFA3026FFF586E289DF7D916E0F3D00EEC6C63A332EA9B27B1562A215D5FEC32BA865AF234EC06A4E90A030EB047A898A4FDE966F16B63FE7C618686751899BDD5402D30573F46DFC7212A083964BD2EDB38309D0175A27FFAB849037F24C5A9EBEA80E5BDD62207896CFDA49F8F66AC05CE0D68E0BDA139B70DB9DC2D59FAB060D74E49AB8211FC17C6982130643088A1BB27E67C18ABA9A8991A5CA2E33AFF76C3EA9A7062C06B1544150FD7D81C2FD09EA50E6510C06B181795F8D900EBDBE13E4E020AA4C7BD448F549FCDA73966111B897E249A2CE54E4EE86581C175FD3F1ED1B6A834DEBD515AFD144BC316BAD139BDFF11319D1DF1DA4E5BAA6FA5255F4107FEBC39738EB5B8B980C20099911E99ECFB2CB2EA96A4CEAE2ADE2972B79FC31B310C2E7AE6122530DD983FCB4DE11F9F5BFE14A1C6653C84DBF2CD69A65A92C7932F00D46789465CDD984043DD430994E2FA6AB87EA34A7E5F16C4B386A4B55F1B0D7CC197E43F436E04313D4EADFD380B310977E7AE1EC6BFBE01FFD9204889F1DF01095213BD6B1B799740C85C6CAC8D4D8DFC003064A07B84161F3FFA3FD4E45FD21365B131B3690611F35DB1276AF2C28BF22DEE7CE8234D24E619D80C6133F11CA03D26CA9979A436595B9068C7233A1E495D92E46CFE9207E6D29010F372A9C13238A721B5D981D7FA091F38BF4690091155CBB8937B3A73A2496087828DA946C904CD77C4B713E31DB1CAE656DF4415EFD73D5C1DE3DD2EFC657CE2A558B39603D4ADEF53F0D6BDCF874C9D0BAD9424398CB923E2EA10F27F55224CBDEC9C4C302154ED28AF52895DCA999A5C78A0A3D93CC2A2229A1F8F764DEC4D2ACF8D5DBBD6C27618BBA2ACC2E2E7932B0E5A98139164FA
+        No extensions
+
+---
+Post-Handshake New Session Ticket arrived:
+SSL-Session:
+    Protocol  : TLSv1.3
+    Cipher    : TLS_AES_256_GCM_SHA384
+    Session-ID: 899E877D4B20900F7B87E2819EFA87EBB9F1BDE732437D748C0392CF99E54336
+    Session-ID-ctx: 
+    Resumption PSK: DB78E2AD42F51D10DDA7A6404DC1923EF8EA0288C7B433001ABD31BB05A24804C16C2193F6112DF7E4B128159B76B75A
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    TLS session ticket lifetime hint: 300 (seconds)
+    TLS session ticket:
+    0000 - f4 90 ac a3 be 80 be 9d-99 6c 70 17 c4 98 75 db   .........lp...u.
+    0010 - e8 a8 3f d5 55 c1 30 b9-2d 9b f8 2a f5 a3 c0 d7   ..?.U.0.-..*....
+    0020 - e5 93 aa f8 af 3e e3 86-d3 3e 0d ca e2 0b a7 0d   .....>...>......
+    0030 - fa c3 34 bb 4a b0 6c 1c-08 46 55 83 bf 4e 50 c1   ..4.J.l..FU..NP.
+    0040 - 17 f6 0e ba 4f ce 22 6d-1a 34 39 e1 98 9e 6c 9d   ....O."m.49...l.
+    0050 - e2 08 d1 8d 9f 58 a7 84-a2 27 9d 90 cf 11 95 18   .....X...'......
+    0060 - 91 a1 37 4e 67 bf f9 f6-87 8d 30 7d fa 09 a1 f1   ..7Ng.....0}....
+    0070 - 35 bc 90 35 b8 f5 a9 24-fa a4 d0 6f 94 09 99 81   5..5...$...o....
+    0080 - f3 4b 5e 74 6e d4 cc 56-7e ba a7 0d 35 18 f1 97   .K^tn..V~...5...
+    0090 - e4 16 9b 3a 2b d5 9a 4d-98 b0 44 7d ae 2a 88 44   ...:+..M..D}.*.D
+    00a0 - b1 7c 9e 2b 82 fd 54 d8-8c ba 3a af 87 94 cf b5   .|.+..T...:.....
+    00b0 - 4e ec dc bd 22 56 75 db-3f f2 9d f5 e9 6c 58 6b   N..."Vu.?....lXk
+    00c0 - d2 79 f8 0f 8a c3 ec 75-13 18 83 e7 64 ec 5d 70   .y.....u....d.]p
+    00d0 - 25 6c fc a9 91 30 fd 96-43 1f 0f 59 14 d4 2a 55   %l...0..C..Y..*U
+    00e0 - 56 1a ae 21 c7 c9 bc f1-a8 1d 57 88 45 84 eb 83   V..!......W.E...
+    00f0 - bc 22 8c 25 96 36 a9 15-d6 9f 48 ed c9 34 4d 54   .".%.6....H..4MT
+    0100 - 7b 99 b3 fe bd d2 aa eb-d1 db 71 64 c3 a5 03 f6   {.........qd....
+    0110 - ca 8b df bc 13 8f f8 90-72 ee 1b 27 11 79 c2 01   ........r..'.y..
+    0120 - 17 43 19 4b 65 4e 30 69-43 96 d4 75 1c 94 f3 91   .C.KeN0iC..u....
+    0130 - 3f 8d 6e 2f f5 73 81 bb-3c d3 e4 ed 64 cb 93 03   ?.n/.s..<...d...
+    0140 - c8 4b 88 74 37 27 44 95-a8 95 ad 3a c9 f4 95 a8   .K.t7'D....:....
+    0150 - c5 42 f3 e4 fe 10 a2 05-05 18 d5 0f 3a 55 bb 4f   .B..........:U.O
+    0160 - 37 61 79 08 d8 f3 dd ad-08 28 c3 1e 84 62 0b b8   7ay......(...b..
+    0170 - 6f ca 89 0d 9e 9f 89 5d-53 f1 4d bb e4 7d ce d0   o......]S.M..}..
+    0180 - 50 fd da 29 99 19 90 33-e6 5f 6f 30 f0 f0 41 e5   P..)...3._o0..A.
+    0190 - 43 42 64 89 89 ae 91 26-36 62 31 34 39 a2 20 2b   CBd....&6b149. +
+    01a0 - 79 7e 59 3e 7b fc 61 d6-17 0a c9 82 f5 86 ab ba   y~Y>{.a.........
+    01b0 - bb 53 c2 ef 17 39 86 f7-76 82 c8 9c 45 af f4 a4   .S...9..v...E...
+    01c0 - 82 84 11 17 e9 5a 90 8c-81 8f 62 cd 22 c9 c9 fa   .....Z....b."...
+    01d0 - 5d 7d ed 9d 99 87 ee cd-e5 ef 9f d7 9b de 97 e2   ]}..............
+    01e0 - 21 d6 a4 3e 88 6d b2 60-e3 0f 8d 9d b3 a1 f5 0a   !..>.m.`........
+    01f0 - de cc 06 6d e3 b8 b1 e1-4b 5b eb c6 38 06 1a 7a   ...m....K[..8..z
+    0200 - 8c 3b 84 56 0a fb 90 d6-72 6d 83 cb 0f da 73 08   .;.V....rm....s.
+    0210 - af e8 b1 5f 27 1b a9 20-34 fb b1 a0 f5 70 f8 1e   ..._'.. 4....p..
+    0220 - 39 86 bc cc 83 0d 8e 27-f1 ab fd d5 16 8d f8 8e   9......'........
+    0230 - 9c 7a eb ec 01 93 2a f4-cb 3b 87 c0 ee 55 5d c9   .z....*..;...U].
+    0240 - 69 65 cc d9 0d cf f9 26-d5 fc d6 10 5d c5 84 19   ie.....&....]...
+    0250 - 8a 21 7e d8 86 db df 12-c9 cf 20 f0 39 b9 8f 1e   .!~....... .9...
+    0260 - 9b 6f 28 46 f7 48 ac 9f-31 19 51 05 1a 45 5d 4a   .o(F.H..1.Q..E]J
+    0270 - 93 b7 f3 b6 64 f3 86 9d-be 9a a5 a8 43 a6 2e d8   ....d.......C...
+    0280 - f4 1b ad 67 2f 71 6e 31-71 b1 a4 e7 29 56 21 6b   ...g/qn1q...)V!k
+    0290 - b3 94 b4 e5 c1 17 6b 7d-e2 85 28 22 7c be 3b 21   ......k}..("|.;!
+    02a0 - e7 c3 80 94 d5 46 13 ff-fc 41 ab 8b a1 17 1c 9d   .....F...A......
+    02b0 - ab 0e a5 92 35 9d 7c d3-8c 74 60 9e 94 9a 0b 71   ....5.|..t`....q
+    02c0 - ae b6 e4 78 d3 42 03 bd-ca ca e2 2d 92 9b fa 11   ...x.B.....-....
+    02d0 - c4 07 42 0c 99 21 21 2d-b5 1f cf 8e 26 d8 ff ac   ..B..!!-....&...
+    02e0 - 86 56 bd 10 19 2f 3d dc-c6 90 82 ed c8 46 b1 44   .V.../=......F.D
+    02f0 - 27 b4 b6 62 ad 92 38 ac-be 32 c8 59 1b 40 50 a3   '..b..8..2.Y.@P.
+    0300 - 29 d1 8c 05 9b 34 45 3b-82 29 01 ad 5a 8e 7f 6e   )....4E;.)..Z..n
+    0310 - 28 f6 3a 10 6c 58 33 99-6c 7f 28 52 59 f1 8e 3f   (.:.lX3.l.(RY..?
+    0320 - 67 e6 7e 6d 28 02 aa 6b-fe 3f d9 57 33 1a 19 5a   g.~m(..k.?.W3..Z
+    0330 - db 6a d8 56 a2 f0 4f 30-89 5f c9 74 1b 15 12 85   .j.V..O0._.t....
+    0340 - 35 e2 3b 2d 87 b8 c3 ee-98 77 9b 54 eb f1 82 f5   5.;-.....w.T....
+    0350 - fc 44 f7 99 f8 16 da 71-09 9d 30 14 ef e1 1c cf   .D.....q..0.....
+    0360 - dc 5f 25 12 2b 3a a6 ef-67 2e 28 6d 22 29 23 62   ._%.+:..g.(m")#b
+    0370 - ef 14 93 2f e3 d1 39 8d-de c0 ca 61 be 2e ad b0   .../..9....a....
+    0380 - 8c 7e 6e 5c 5b 0c 24 d8-72 30 06 5a d6 fb 82 c4   .~n\[.$.r0.Z....
+    0390 - ba ab 6b 42 bd 65 8c a7-10 3f 2c a4 19 d6 61 c4   ..kB.e...?,...a.
+    03a0 - 22 7f c7 98 00 1a 54 55-f2 17 09 a7 ca 25 64 73   ".....TU.....%ds
+    03b0 - 8a 3e dc b7 3e ae 92 5f-63 d5 7a 32 af ce 62 74   .>..>.._c.z2..bt
+    03c0 - 13 48 eb 8e 52 65 0d d2-79 c7 b6 1f 01 7d 49 ab   .H..Re..y....}I.
+    03d0 - b4 f5 c1 c1 5e 4b 54 37-e1 f8 62 f1 42 b6 3f 19   ....^KT7..b.B.?.
+    03e0 - 46 7a 6a 01 12 77 7d 5b-ab c6 ce 72 23 43 74 80   Fzj..w}[...r#Ct.
+    03f0 - 5b 10 59 74 5d 27 c2 43-ad fa 96 57 b8 96 84 09   [.Yt]'.C...W....
+    0400 - 76 68 a2 ab 0f c0 31 65-84 eb d2 6d 4c ec 4c 2f   vh....1e...mL.L/
+    0410 - b1 33 a8 ba cf b6 aa 2a-26 00 e5 e8 4a df 8c c0   .3.....*&...J...
+    0420 - 5f 46 cc d3 25 65 9f 36-df 81 8f 1d 4f f0 21 81   _F..%e.6....O.!.
+    0430 - b1 a5 10 e9 d0 55 43 cd-24 18 18 e3 8f 92 04 84   .....UC.$.......
+    0440 - 28 ce 56 77 e8 84 68 c5-d4 ae ae 9a 90 10 db ac   (.Vw..h.........
+    0450 - d1 17 ea 42 c8 53 6e ba-0b 9b 7c 05 29 cb 39 5d   ...B.Sn...|.).9]
+    0460 - f9 1d f1 7d 79 e8 92 45-9b db 2d aa eb a5 76 f8   ...}y..E..-...v.
+    0470 - 00 b6 da 0d 59 26 f4 47-11 cc 6a 36 2b c7 f4 a4   ....Y&.G..j6+...
+    0480 - 01 28 ac e8 74 0e af 45-6a b3 51 5c 2c 1a 09 ff   .(..t..Ej.Q\,...
+    0490 - 74 a6 8a 65 2d 50 0a dc-62 c6 95 99 a1 07 02 29   t..e-P..b......)
+    04a0 - ee 88 d9 17 0b b1 62 e6-6b 6f 0a a8 91 78 46 3d   ......b.ko...xF=
+    04b0 - 65 c2 b7 4d bc ca f2 33-29 fa 3e 80 c9 f5 32 e1   e..M...3).>...2.
+    04c0 - f3 9d 2c 44 98 de 14 b1-0d b8 2b 19 d6 55 0f 70   ..,D......+..U.p
+    04d0 - ed 12 f7 1b 5c 3b e1 43-02 31 b7 b2 65 46 d8 1b   ....\;.C.1..eF..
+    04e0 - a4 08 a6 94 86 2b ad 4b-63 0a fa 6e f1 22 f2 9d   .....+.Kc..n."..
+    04f0 - 4a f3 37 fd 0b 18 39 56-99 49 13 d1 2a da a3 26   J.7...9V.I..*..&
+    0500 - 47 11 ef 3b 38 65 66 b1-1c fb 3e 26 d8 33 5b 60   G..;8ef...>&.3[`
+    0510 - 2f d7 d7 e3 07 0b 50 8e-a1 ec 42 a1 27 d5 3d cb   /.....P...B.'.=.
+    0520 - 0e e6 7c 2b 88 df 36 93-6c db da 12 65 b8 37 78   ..|+..6.l...e.7x
+    0530 - 1e ca af be 0a 26 c0 39-a8 c6 77 6c 46 fb ef 4b   .....&.9..wlF..K
+    0540 - e5 dc 8c e5 97 a0 17 de-91 1e 6b b5 49 bc d0 2e   ..........k.I...
+    0550 - e3 ce fe 02 b3 18 01 39-5f e1 07 3b 71 83 e9 a6   .......9_..;q...
+    0560 - 1a 44 15 be 26 0c fd b4-c4 c4 cb f5 a3 f8 c8 2e   .D..&...........
+    0570 - fa d1 a2 b3 81 8f 58 99-b2 1c 8d 43 8b 58 7c 0d   ......X....C.X|.
+    0580 - 74 70 d6 2a 9d 7b a7 2f-3a f5 d5 9c 70 33 a0 ef   tp.*.{./:...p3..
+    0590 - 46 f3 c9 56 18 17 71 f1-db dc d6 52 e3 bc 87 da   F..V..q....R....
+    05a0 - 92 6f 5a 07 0a ab 76 27-95 33 d2 26 59 f8 52 36   .oZ...v'.3.&Y.R6
+    05b0 - 6a 46 92 a8 d7 5c db 92-8a 24 c2 dc ad 6e 24 b7   jF...\...$...n$.
+    05c0 - 71 5b 66 62 60 8d 6c bf-8f f9 fa a5 52 1c b0 11   q[fb`.l.....R...
+    05d0 - 89 ed 21 1a 7a eb 19 3e-fe 4e 7c 19 17 94 f1 5c   ..!.z..>.N|....\
+    05e0 - e0 b9 aa 56 e6 ae 47 b3-f9 44 37 e4 23 ca 83 11   ...V..G..D7.#...
+    05f0 - c7 a4 b9 9c d2 cf 27 b1-76 63 ef b9 b8 81 7f 83   ......'.vc......
+    0600 - fe 23 c8 1c c2 30 61 f6-8b ff 6c ae c3 09 fe c2   .#...0a...l.....
+    0610 - c7 4d 67 f3 a3 9e a0 c1-16 d7 2f d1 b1 ba 62 98   .Mg......./...b.
+    0620 - 3a 5b 2b 80 3b 06 31 aa-66 08 cf 7c d8 56 99 4f   :[+.;.1.f..|.V.O
+    0630 - 88 9f 98 62 76 13 8a f2-bf bf 71 c4 9b a1 fe e5   ...bv.....q.....
+    0640 - 70 a4 ca ab 01 b2 e7 74-10 ba 6a 82 d1 76 70 a9   p......t..j..vp.
+    0650 - 15 42 6d 51 4e b4 b7 7d-7c c4 31 55 d0 a6 cb b1   .BmQN..}|.1U....
+    0660 - 62 bd 7c c5 9a d0 63 50-12 b3 77 be 29 c2 c2 b7   b.|...cP..w.)...
+    0670 - c8 6e 20 13 2a 5e ca 58-90 ea 97 41 63 81 c1 03   .n .*^.X...Ac...
+    0680 - 4d 8d 53 14 65 57 3f 66-59 ea db 68 3a f2 d3 78   M.S.eW?fY..h:..x
+    0690 - 89 14 14 6c a3 61 a8 c1-c1 d1 26 18 df 5f 81 dc   ...l.a....&.._..
+    06a0 - c8 0b 43 62 e2 bb f2 2f-cc 2d d1 20 45 be f4 08   ..Cb.../.-. E...
+    06b0 - ad 4f e0 fa 21 78 a8 c7-a1 27 a5 a5 4d 83 ec 58   .O..!x...'..M..X
+    06c0 - a8 e6 08 8b 0f a0 07 3b-63 fd e8 50 4a 77 b6 93   .......;c..PJw..
+    06d0 - bd 60 1c 10 c9 9a fd 4c-15 af 4c 04 94 3e 9c e2   .`.....L..L..>..
+    06e0 - 65 ae ba 52 39 76 d3 a2-61 4b 1f b7 61 f4 e0 c0   e..R9v..aK..a...
+    06f0 - c6 0e de f4 e2 0b 1b 8f-af d7 2b 22 23 fe 1b 90   ..........+"#...
+    0700 - 9f c8 b7 6a 3a d0 90 5d-7a ea 1b 51 a0 cd 33 17   ...j:..]z..Q..3.
+    0710 - 53 2a 2a 85 24 40 c3 b5-94 d3 99 11 57 d6 f7 e6   S**.$@......W...
+    0720 - e1 26 19 2a d3 bb 1e 8e-ca 63 ae dd 80 df 38 fe   .&.*.....c....8.
+    0730 - 0b 08 6d ba a3 86 54 50-0d 35 c0 c8 da 99 23 a8   ..m...TP.5....#.
+    0740 - 75 ad 22 22 62 ce a7 51-e7 19 39 09 fa 45 82 57   u.""b..Q..9..E.W
+    0750 - a2 62 9a db f9 f1 cb 27-36 4b d9 8f fd 6a 01 8b   .b.....'6K...j..
+    0760 - 8a 9d e8 cc be 95 5c 90-ca 14 bc ee 16 e6 ae 52   ......\........R
+    0770 - 47 1a d7 61 47 ca ee e4-81 de bf c5 2f c6 2b ba   G..aG......./.+.
+    0780 - 4c 72 b5 49 fb f0 02 ff-99 3b 08 9f 6f aa ee 52   Lr.I.....;..o..R
+    0790 - 96 b3 9a e0 3d 43 50 45-10 a5 d2 19 d2 19 e7 b0   ....=CPE........
+    07a0 - 4c d2 e7 7a 3a ff 72 9a-f1 dc 26 e1 24 df 6c e4   L..z:.r...&.$.l.
+    07b0 - 55 44 2a af d5 12 5d 83-de 32 72 14 26 1a cf 7f   UD*...]..2r.&...
+    07c0 - f1 fd 68 a5 fe 9d 65 73-2e c6 13 b1 4c 64 12 ba   ..h...es....Ld..
+    07d0 - 73 41 ba 60 d6 b3 ab e2-b0 5f 6f 64 3d de 24 47   sA.`....._od=.$G
+    07e0 - f1 8c c1 32 bb 19 9d 56-54 33 d7 d1 95 a5 45 87   ...2...VT3....E.
+    07f0 - 96 24 3f 9f 99 87 a4 61-2c c0 0a 05 57 aa 49 fa   .$?....a,...W.I.
+    0800 - 15 ae b2 47 22 16 82 9f-d2 89 7b 2d 57 92 2c 7b   ...G".....{-W.,{
+    0810 - f1 27 d5 67 10 50 df 85-a1 88 a6 12 26 71 e4 e1   .'.g.P......&q..
+    0820 - f0 5f 20 6d 03 9c 02 76-d7 43 6d 8e 2d a6 c2 0c   ._ m...v.Cm.-...
+    0830 - 9a f1 3e d5 74 49 af a3-02 6f ff 58 6e 28 9d f7   ..>.tI...o.Xn(..
+    0840 - d9 16 e0 f3 d0 0e ec 6c-63 a3 32 ea 9b 27 b1 56   .......lc.2..'.V
+    0850 - 2a 21 5d 5f ec 32 ba 86-5a f2 34 ec 06 a4 e9 0a   *!]_.2..Z.4.....
+    0860 - 03 0e b0 47 a8 98 a4 fd-e9 66 f1 6b 63 fe 7c 61   ...G.....f.kc.|a
+    0870 - 86 86 75 18 99 bd d5 40-2d 30 57 3f 46 df c7 21   ..u....@-0W?F..!
+    0880 - 2a 08 39 64 bd 2e db 38-30 9d 01 75 a2 7f fa b8   *.9d...80..u....
+    0890 - 49 03 7f 24 c5 a9 eb ea-80 e5 bd d6 22 07 89 6c   I..$........"..l
+    08a0 - fd a4 9f 8f 66 ac 05 ce-0d 68 e0 bd a1 39 b7 0d   ....f....h...9..
+    08b0 - b9 dc 2d 59 fa b0 60 d7-4e 49 ab 82 11 fc 17 c6   ..-Y..`.NI......
+    08c0 - 98 21 30 64 30 88 a1 bb-27 e6 7c 18 ab a9 a8 99   .!0d0...'.|.....
+    08d0 - 1a 5c a2 e3 3a ff 76 c3-ea 9a 70 62 c0 6b 15 44   .\..:.v...pb.k.D
+    08e0 - 15 0f d7 d8 1c 2f d0 9e-a5 0e 65 10 c0 6b 18 17   ...../....e..k..
+    08f0 - 95 f8 d9 00 eb db e1 3e-4e 02 0a a4 c7 bd 44 8f   .......>N.....D.
+    0900 - 54 9f cd a7 39 66 11 1b-89 7e 24 9a 2c e5 4e 4e   T...9f...~$.,.NN
+    0910 - e8 65 81 c1 75 fd 3f 1e-d1 b6 a8 34 de bd 51 5a   .e..u.?....4..QZ
+    0920 - fd 14 4b c3 16 ba d1 39-bd ff 11 31 9d 1d f1 da   ..K....9...1....
+    0930 - 4e 5b aa 6f a5 25 5f 41-07 fe bc 39 73 8e b5 b8   N[.o.%_A...9s...
+    0940 - b9 80 c2 00 99 91 1e 99-ec fb 2c b2 ea 96 a4 ce   ..........,.....
+    0950 - ae 2a de 29 72 b7 9f c3-1b 31 0c 2e 7a e6 12 25   .*.)r....1..z..%
+    0960 - 30 dd 98 3f cb 4d e1 1f-9f 5b fe 14 a1 c6 65 3c   0..?.M...[....e<
+    0970 - 84 db f2 cd 69 a6 5a 92-c7 93 2f 00 d4 67 89 46   ....i.Z.../..g.F
+    0980 - 5c dd 98 40 43 dd 43 09-94 e2 fa 6a b8 7e a3 4a   \..@C.C....j.~.J
+    0990 - 7e 5f 16 c4 b3 86 a4 b5-5f 1b 0d 7c c1 97 e4 3f   ~_......_..|...?
+    09a0 - 43 6e 04 31 3d 4e ad fd-38 0b 31 09 77 e7 ae 1e   Cn.1=N..8.1.w...
+    09b0 - c6 bf be 01 ff d9 20 48-89 f1 df 01 09 52 13 bd   ...... H.....R..
+    09c0 - 6b 1b 79 97 40 c8 5c 6c-ac 8d 4d 8d fc 00 30 64   k.y.@.\l..M...0d
+    09d0 - a0 7b 84 16 1f 3f fa 3f-d4 e4 5f d2 13 65 b1 31   .{...?.?.._..e.1
+    09e0 - b3 69 06 11 f3 5d b1 27-6a f2 c2 8b f2 2d ee 7c   .i...].'j....-.|
+    09f0 - e8 23 4d 24 e6 19 d8 0c-61 33 f1 1c a0 3d 26 ca   .#M$....a3...=&.
+    0a00 - 99 79 a4 36 59 5b 90 68-c7 23 3a 1e 49 5d 92 e4   .y.6Y[.h.#:.I]..
+    0a10 - 6c fe 92 07 e6 d2 90 10-f3 72 a9 c1 32 38 a7 21   l........r..28.!
+    0a20 - b5 d9 81 d7 fa 09 1f 38-bf 46 90 09 11 55 cb b8   .......8.F...U..
+    0a30 - 93 7b 3a 73 a2 49 60 87-82 8d a9 46 c9 04 cd 77   .{:s.I`....F...w
+    0a40 - c4 b7 13 e3 1d b1 ca e6-56 df 44 15 ef d7 3d 5c   ........V.D...=\
+    0a50 - 1d e3 dd 2e fc 65 7c e2-a5 58 b3 96 03 d4 ad ef   .....e|..X......
+    0a60 - 53 f0 d6 bd cf 87 4c 9d-0b ad 94 24 39 8c b9 23   S.....L....$9..#
+    0a70 - e2 ea 10 f2 7f 55 22 4c-bd ec 9c 4c 30 21 54 ed   .....U"L...L0!T.
+    0a80 - 28 af 52 89 5d ca 99 9a-5c 78 a0 a3 d9 3c c2 a2   (.R.]...\x...<..
+HTTP/1.1 200 OK
+Date: Sat, 02 Jan 2027 16:53:46 GMT
+Server: Apache/2.4.72 (Unix) OpenSSL/3.5.10
+Last-Modified: Sun, 06 Dec 2026 21:25:29 GMT
+ETag: "bf-661fdbf938440"
+Accept-Ranges: bytes
+Content-Length: 191
+Connection: close
+Content-Type: text/html
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+<title>It works! Apache httpd</title>
+</head>
+<body>
+<p>It works!</p>
+</body>
+</html>
+    0a90 - 22 9a 1f 8f 76 4d ec 4d-2a cf 8d 5d bb d6 c2 76   "...vM.M*..]...v
+    0aa0 - 18 bb a2 ac c2 e2 e7 93-2b 0e 5a 98 13 91 64 fa   ........+.Z...d.
+
+    Start Time: 1798908826
+    Timeout   : 7200 (sec)
+    Verify return code: 0 (ok)
+    Extended master secret: no
+    Max Early Data: 0
+---
+read R BLOCK
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 468
+  Inner Content Type = ApplicationData (23)
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 19
+  Inner Content Type = Alert (21)
+    Level=warning(1), description=close notify(0)
+
+closed
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 19
+  Inner Content Type = Alert (21)
+    Level=warning(1), description=close notify(0)
+

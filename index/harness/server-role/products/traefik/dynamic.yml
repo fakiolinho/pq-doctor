@@ -1,0 +1,17 @@
+tls:
+  certificates:
+    - certFile: /harness/tls/tls.crt
+      keyFile: /harness/tls/tls.key
+http:
+  routers:
+    catchall:
+      rule: "PathPrefix(`/`)"
+      entryPoints:
+        - websecure
+      service: noop
+      tls: {}
+  services:
+    noop:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:1"

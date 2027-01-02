@@ -15,7 +15,7 @@ Machine-readable metadata is in
 Concept DOI (all versions): https://doi.org/10.5281/zenodo.25815052
 
 > Fakiolas, M. (2026). *pq-doctor: post-quantum readiness audit, layer by layer*
-> (Version 0.65.4) [Computer software]. HelloWorld PC.
+> (Version 0.66.0) [Computer software]. HelloWorld PC.
 > https://doi.org/10.5281/zenodo.25815052
 
 ```bibtex
@@ -23,7 +23,7 @@ Concept DOI (all versions): https://doi.org/10.5281/zenodo.25815052
   author = {Fakiolas, Marios},
   title = {pq-doctor: post-quantum readiness audit, layer by layer},
   year = {2026},
-  version = {0.65.4},
+  version = {0.66.0},
   publisher = {HelloWorld PC},
   url = {https://github.com/fakiolinho/pq-doctor},
   doi = {10.5281/zenodo.25815052},

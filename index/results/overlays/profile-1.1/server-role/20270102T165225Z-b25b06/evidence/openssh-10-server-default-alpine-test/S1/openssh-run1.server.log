@@ -1,0 +1,44 @@
+debug1: Forked child 27.
+debug1: Set /proc/self/oom_score_adj to 0
+debug1: rexec start in 8 out 8 newsock 8 config_s 9/10
+debug1: sshd-session version OpenSSH_10.6, OpenSSL 3.5.10 1 Dec 2026
+debug1: network sockets: 7, 7
+Connection from 172.27.0.4 port 46584 on 172.27.0.7 port 22 rdomain ""
+debug1: mm_answer_state: config len 3588
+debug1: sshd-auth version OpenSSH_10.6, OpenSSL 3.5.10 1 Dec 2026 [preauth]
+debug1: permanently_set_uid: 22/22 [preauth]
+debug1: list_hostkey_types: rsa-sha2-512,rsa-sha2-256,ecdsa-sha2-nistp256,ssh-ed25519,ssh-mldsa44-ed25519 [preauth]
+debug1: Local version string SSH-2.0-OpenSSH_10.6 [preauth]
+debug1: Remote protocol version 2.0, remote software version OpenSSH_10.6 [preauth]
+debug1: compat_banner: match: OpenSSH_10.6 pat OpenSSH* compat 0x04000000 [preauth]
+debug1: SSH2_MSG_KEXINIT sent [preauth]
+debug1: SSH2_MSG_KEXINIT received [preauth]
+debug1: kex: algorithm: mlkem768x25519-sha256 [preauth]
+debug1: kex: host key algorithm: ssh-ed25519 [preauth]
+debug1: kex: client->server cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none [preauth]
+debug1: kex: server->client cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none [preauth]
+debug1: expecting SSH2_MSG_KEX_ECDH_INIT [preauth]
+debug1: SSH2_MSG_KEX_ECDH_INIT received [preauth]
+debug1: mm_answer_sign: hostkey ssh-ed25519 index 2
+debug1: ssh_packet_send2_wrapped: resetting send seqnr 3 [preauth]
+debug1: rekey out after 134217728 blocks [preauth]
+debug1: SSH2_MSG_NEWKEYS sent [preauth]
+debug1: Sending SSH2_MSG_EXT_INFO [preauth]
+debug1: expecting SSH2_MSG_NEWKEYS [preauth]
+debug1: ssh_packet_read_poll2: resetting read seqnr 3 [preauth]
+debug1: SSH2_MSG_NEWKEYS received [preauth]
+debug1: rekey in after 134217728 blocks [preauth]
+debug1: KEX done [preauth]
+debug1: SSH2_MSG_EXT_INFO received [preauth]
+debug1: kex_ext_info_check_ver: ext-info-in-auth@openssh.com=<0> [preauth]
+debug1: userauth-request for user root service ssh-connection method none [preauth]
+debug1: attempt 0 failures 0 [preauth]
+debug1: kex_server_update_ext_info: Sending SSH2_MSG_EXT_INFO [preauth]
+Connection closed by authenticating user root 172.27.0.4 port 46584 [preauth]
+debug1: monitor_read_log: child log fd closed
+debug1: mm_reap: child exited with status 255
+debug1: do_cleanup
+debug1: Killing privsep child 28
+debug1: child_close: enter
+debug1: child_reap: preauth child 27 for connection from 172.27.0.4 to 172.27.0.7 exited with status 255
+srclimit_penalise: ipv4: new 172.27.0.4/32 deferred penalty of 1.000 seconds for penalty: connections without attempting authentication

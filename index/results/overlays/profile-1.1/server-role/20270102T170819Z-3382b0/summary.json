@@ -1,0 +1,882 @@
+{
+  "run_id": "20270102T170819Z-3382b0",
+  "harness_commit": "bed94121a",
+  "profile_version": "1.2",
+  "level_rule": "shared index_profile.compute_profile_levels",
+  "workers": 2,
+  "rows": 5,
+  "selected_rows": [
+    "caddy/2.11/server/default/alpine",
+    "traefik/3.8/server/default/alpine",
+    "envoy/1.40/server/default/ubuntu2204",
+    "tomcat/11.0/server/default/temurin-noble",
+    "openlitespeed/1.9.6/server/default/lsphp84"
+  ],
+  "cells_total": 115,
+  "rows_ok": 5,
+  "rows_failed": 0,
+  "failures": [],
+  "repair_queue": "",
+  "result_counts_per_check": {
+    "K1": {
+      "pass": 5
+    },
+    "K2": {
+      "pass": 5
+    },
+    "K3": {
+      "fail": 1,
+      "not_tested": 4
+    },
+    "K4": {
+      "not_tested": 3,
+      "pass": 2
+    },
+    "A1": {
+      "not_applicable": 5
+    },
+    "A2": {
+      "not_applicable": 5
+    },
+    "A3": {
+      "not_applicable": 5
+    },
+    "A4": {
+      "fail": 2,
+      "pass": 3
+    },
+    "A5": {
+      "fail": 3,
+      "pass": 2
+    },
+    "A6": {
+      "fail": 2,
+      "pass": 3
+    },
+    "R1": {
+      "fail": 1,
+      "not_applicable": 2,
+      "pass": 2
+    },
+    "C1": {
+      "pass": 5
+    },
+    "C2": {
+      "not_tested": 5
+    },
+    "C3": {
+      "not_tested": 5
+    },
+    "C4": {
+      "not_applicable": 5
+    },
+    "C5": {
+      "pass": 5
+    },
+    "C6": {
+      "not_applicable": 5
+    },
+    "S1": {
+      "not_applicable": 5
+    },
+    "S2": {
+      "not_applicable": 5
+    },
+    "S3": {
+      "not_applicable": 5
+    },
+    "M1": {
+      "not_applicable": 5
+    },
+    "M2": {
+      "not_tested": 5
+    },
+    "M3": {
+      "not_applicable": 5
+    }
+  },
+  "level_results": {
+    "caddy/2.11/server/default/alpine": {
+      "levels": {
+        "1": "incomplete",
+        "2": "not_evaluated"
+      },
+      "higher_parameter_sets": "not_tested",
+      "row_provenance": {
+        "harness_commit": "bed94121a",
+        "run_id": "20270102T170819Z-3382b0",
+        "row": "caddy/2.11/server/default/alpine",
+        "product_id": "caddy",
+        "judging_date": "2027-01-02",
+        "subject_image_ref": "docker.io/library/caddy:2.11.9",
+        "subject_image_digest": "sha256:6e5bf6e6409f03049c41cf4b4c29fbd27b21c8551a900bdbceef3c3a5890b9df",
+        "product_version": "2.11.9",
+        "product_version_raw": "v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=",
+        "product_version_command": "caddy version",
+        "tls_library": "Go crypto/tls",
+        "tls_library_version": "1.27.3",
+        "tls_library_raw": "go1.27.3",
+        "tls_library_command": "caddy build-info 2>/dev/null | grep -oE 'go1\\.[0-9.]+' | head -1 || caddy version",
+        "reference_peer_image_digests": {
+          "openssl": "sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2",
+          "go": "sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07",
+          "openssh": "sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56"
+        },
+        "reference_peer_versions": {
+          "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+          "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07; go1.27.5; module go 1.27; DefaultGODEBUG: none]",
+          "openssh": "OpenSSH 10.6p2 [pq-sr-build-5f8718a10b20 sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56]"
+        },
+        "catalog_version": "0.1.0",
+        "nist_catalog_version": "0.1.0",
+        "reference_peer_build_info": {
+          "binary": "reference_client-1e196f50049ed920",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/reference_client: go1.27.5\n\tpath\tpq-server-role-reference-client\n\tmod\tpq-server-role-reference-client\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "attempt_proxy_build_info": {
+          "binary": "attempt_proxy-34733df488961f83",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/attempt_proxy: go1.27.5\n\tpath\tpq-server-role-attempt-proxy\n\tmod\tpq-server-role-attempt-proxy\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "source": "measured",
+        "protocol": "tls",
+        "config_label": "harness_tls",
+        "config_hash": "634c89381e33d2b245a39b469f6c0e0880e9eb25ad66ca57c1e995d0b2fdc020",
+        "config_files": {
+          "/etc/caddy/Caddyfile": "66177d46fa761acb07208065db9b0274cb1b12c02ac43b9bfc9857b698b1ccfe",
+          "index/harness/server-role/products/caddy/Caddyfile": "53784aae501a22248b08107e387bb6fc4a170d380f791fa8e9f87482cd02e839",
+          "index/harness/server-role/products/caddy/enable-tls.sh": "efcdda63f688a9362490ffdcdcfea4de90f7f21ccf9ab465733c1f5da4a3101a",
+          "index/harness/server-role/products/caddy/mtls.caddyfile": "de09e68bff00b1f81fb31347e3501c12a05a6479e15c580e667d4c360d77bfe4"
+        },
+        "check_definition_hashes": {
+          "K1": "791c9c2f2eb1c87edf853456763ad86f96108acd0434540b855db5ba502e7b58",
+          "K2": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+          "K3": "846aae695d37bb60be448de7fcb880eb4e27a39230cd9dbeb30fd2f413351ae6",
+          "K4": "cf261efa87c024297d0385f0e1d8fdf5b441421bfc5abb0a33b8876ed6fd13b9",
+          "A1": "7f489e0c82b6fc071841808c18d83203ac360cba43e82868f26923c58211031e",
+          "A2": "2f6813be9bfeafa8ce5156b23968d891840873399f5a2b93dfda43709acd820a",
+          "A3": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+          "A4": "dcf8a8a276bc4584223e2bc1af5d6953860ca0e4963e171a22a83b2e49f2a479",
+          "A5": "b88c53fbfd43818d786390e22e37b11c9b117936aeb7617595468ecb8b8904a5",
+          "A6": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+          "R1": "178136e5f69f94eeddc9d93ab1e26797356d959dcc353213da2980a6e2eb8c22",
+          "C1": "9f73f72363489ed5e7730017b17fd5ca4791edbcaf395b48a47a4c5510e6428b",
+          "C2": "8bc356eedfa2c76f1ded73e2a242fa7a3223b3ff84495c85915900f938ee424d",
+          "C3": "ce4d926946f018b1c1308736d10afcbf0554f1152aa955d6ec57efdfe0bc3583",
+          "C4": "4ac20eb7af2fbcf8e72124ed08c46f3de0f897cb7612c400147d55694dd9b919",
+          "C5": "410daed0f4380ed2f4ed9073c89027242bf1730b57d85c5c0a62380789429c21",
+          "C6": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354",
+          "S1": "aae5c0f3e48838ce8f2099b1ae74529792dd20c36b51d5d81350f0c91a4db908",
+          "S2": "3954446a9f163067f8af47c210fd13e2944287c86f03cedaa35b877d5462f679",
+          "S3": "ad002662e8f9fbe03ccf132d5adaff8ba9c78933e98b20e1329c280d4a365a2f",
+          "M1": "23de2541bf8ebcab54f840c82b025013fa542ec3ad212a01a208b4888157fa32",
+          "M2": "8a45e13671adb2f16dfff61e0705c026beb733ae07e173929e4481d4eb6bbabc",
+          "M3": "47e03e26f428d7ba7518a92aaea43cef219b577f54ad9a1a192c32a8ff39483a"
+        },
+        "fixtures_hashes": {
+          "K1": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "K2": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "K3": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "K4": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "A1": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "A2": "405d0362b747082d4d7d44d4364da734bc190e1c50c972c03a8eb6ccef90f2d6",
+          "A3": "fe63fac06f1ff6e20b5d8beafc6cbf7b8711e027eb9a3ae5e484730ed74760e1",
+          "A4": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "A5": "23b2014c0f08aa70d6397f4b5f1e8de6c0776ad5f6cf463af96918ce860dd2b0",
+          "A6": "00e9af891c34c33bcd7553cbe56050203918788406a4fac6f2e511cd636db606",
+          "R1": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "C1": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "C2": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "C3": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "C4": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "C5": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "C6": "d64dbd3119de2fbe825564340d344e3f9501f11f7bfb93088a50ee6335b7c840",
+          "S1": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "S2": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "S3": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "M1": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "M2": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc",
+          "M3": "1c20151c8907a40b345b19af660937155b437d311da564987313ac0e5f480ddc"
+        },
+        "row_cache_key": "59f8ae4b54ec029af101838def1a9849672f1a8b6437c81b09ed2d9c1b8b17a2",
+        "reuse_key": "59f8ae4b54ec029af101838def1a9849672f1a8b6437c81b09ed2d9c1b8b17a2"
+      }
+    },
+    "traefik/3.8/server/default/alpine": {
+      "levels": {
+        "1": "incomplete",
+        "2": "not_evaluated"
+      },
+      "higher_parameter_sets": "pass",
+      "row_provenance": {
+        "harness_commit": "bed94121a",
+        "run_id": "20270102T170819Z-3382b0",
+        "row": "traefik/3.8/server/default/alpine",
+        "product_id": "traefik",
+        "judging_date": "2027-01-02",
+        "subject_image_ref": "docker.io/library/traefik:v3.8.3",
+        "subject_image_digest": "sha256:83ccea2277a4ea7bd1428e2444b4aed771702bb0f0bc1cf5f19d4eeeaf74ac33",
+        "product_version": "3.8.3",
+        "product_version_raw": "Version:      3.8.3\nCodename:     salers\nGo version:   go1.27.5\nBuilt:        2026-12-17T14:07:56Z\nOS/Arch:      linux/arm64",
+        "product_version_command": "traefik version",
+        "tls_library": "Go crypto/tls",
+        "tls_library_version": "1.27.5",
+        "tls_library_raw": "go1.27.5",
+        "tls_library_command": "traefik version 2>/dev/null | grep -oE 'go1\\.[0-9.]+' | head -1",
+        "reference_peer_image_digests": {
+          "openssl": "sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2",
+          "go": "sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07",
+          "openssh": "sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56"
+        },
+        "reference_peer_versions": {
+          "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+          "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07; go1.27.5; module go 1.27; DefaultGODEBUG: none]",
+          "openssh": "OpenSSH 10.6p2 [pq-sr-build-5f8718a10b20 sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56]"
+        },
+        "catalog_version": "0.1.0",
+        "nist_catalog_version": "0.1.0",
+        "reference_peer_build_info": {
+          "binary": "reference_client-1e196f50049ed920",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/reference_client: go1.27.5\n\tpath\tpq-server-role-reference-client\n\tmod\tpq-server-role-reference-client\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "attempt_proxy_build_info": {
+          "binary": "attempt_proxy-34733df488961f83",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/attempt_proxy: go1.27.5\n\tpath\tpq-server-role-attempt-proxy\n\tmod\tpq-server-role-attempt-proxy\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "source": "measured",
+        "protocol": "tls",
+        "config_label": "harness_tls",
+        "config_hash": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+        "config_files": {
+          "index/harness/server-role/products/traefik/dynamic.yml": "a9a3f90fa1c7d2e06140983bc5d0da3edcfcf6d7cb839a71b8eda4860d3605d0",
+          "index/harness/server-role/products/traefik/enable-tls.sh": "4156b81d10ddd30a64cd174bebc9084287ee1564008765c9e13e863b3e7e7cbd",
+          "index/harness/server-role/products/traefik/mtls-dynamic.yml": "4db827be0850eae7db4e16d9efb4e46f760b5cd169d68f26f593869397b8169d",
+          "index/harness/server-role/products/traefik/mtls-traefik.yml": "6ff73b5feb169a9a735463609ac5321255e068f05cf30da4308dc6e7121616f7",
+          "index/harness/server-role/products/traefik/traefik.yml": "3b2141a0f50bf0f21098d75bbc364aee97762d705c272c94ef08d1a7da0f79a7"
+        },
+        "check_definition_hashes": {
+          "K1": "791c9c2f2eb1c87edf853456763ad86f96108acd0434540b855db5ba502e7b58",
+          "K2": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+          "K3": "846aae695d37bb60be448de7fcb880eb4e27a39230cd9dbeb30fd2f413351ae6",
+          "K4": "cf261efa87c024297d0385f0e1d8fdf5b441421bfc5abb0a33b8876ed6fd13b9",
+          "A1": "7f489e0c82b6fc071841808c18d83203ac360cba43e82868f26923c58211031e",
+          "A2": "2f6813be9bfeafa8ce5156b23968d891840873399f5a2b93dfda43709acd820a",
+          "A3": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+          "A4": "dcf8a8a276bc4584223e2bc1af5d6953860ca0e4963e171a22a83b2e49f2a479",
+          "A5": "b88c53fbfd43818d786390e22e37b11c9b117936aeb7617595468ecb8b8904a5",
+          "A6": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+          "R1": "178136e5f69f94eeddc9d93ab1e26797356d959dcc353213da2980a6e2eb8c22",
+          "C1": "9f73f72363489ed5e7730017b17fd5ca4791edbcaf395b48a47a4c5510e6428b",
+          "C2": "8bc356eedfa2c76f1ded73e2a242fa7a3223b3ff84495c85915900f938ee424d",
+          "C3": "ce4d926946f018b1c1308736d10afcbf0554f1152aa955d6ec57efdfe0bc3583",
+          "C4": "4ac20eb7af2fbcf8e72124ed08c46f3de0f897cb7612c400147d55694dd9b919",
+          "C5": "410daed0f4380ed2f4ed9073c89027242bf1730b57d85c5c0a62380789429c21",
+          "C6": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354",
+          "S1": "aae5c0f3e48838ce8f2099b1ae74529792dd20c36b51d5d81350f0c91a4db908",
+          "S2": "3954446a9f163067f8af47c210fd13e2944287c86f03cedaa35b877d5462f679",
+          "S3": "ad002662e8f9fbe03ccf132d5adaff8ba9c78933e98b20e1329c280d4a365a2f",
+          "M1": "23de2541bf8ebcab54f840c82b025013fa542ec3ad212a01a208b4888157fa32",
+          "M2": "8a45e13671adb2f16dfff61e0705c026beb733ae07e173929e4481d4eb6bbabc",
+          "M3": "47e03e26f428d7ba7518a92aaea43cef219b577f54ad9a1a192c32a8ff39483a"
+        },
+        "fixtures_hashes": {
+          "K1": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "K2": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "K3": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "K4": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "A1": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "A2": "6d262a30b86ad5847c79055ab572eabc6869a6d86d849f8816369cc204344f77",
+          "A3": "21e05a9449b98c398d3f67381b98a23c081102106ce710e5e3c2a367c2a95788",
+          "A4": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "A5": "34ce773ac83373bef16437cfdd9d6a411429a1ee256aaa5def2d83d29c4d0fdd",
+          "A6": "fcd63738e10f004dabf43a5a4ddd470450d782abc909d3a61052aa7abe08c521",
+          "R1": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "C1": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "C2": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "C3": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "C4": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "C5": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "C6": "e50794ee2e6213098c942c6ad47d67c25b624d66cb30072316a4802373117a97",
+          "S1": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "S2": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "S3": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "M1": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "M2": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c",
+          "M3": "067d6e918b10cda182f276389e8b1205585b028a37b00ac2beca133bbac97a3c"
+        },
+        "row_cache_key": "d96c92163f563fd070ab3409e6812125a086cd5ad453872b35409f19e1ea2431",
+        "reuse_key": "d96c92163f563fd070ab3409e6812125a086cd5ad453872b35409f19e1ea2431"
+      }
+    },
+    "envoy/1.40/server/default/ubuntu2204": {
+      "levels": {
+        "1": "incomplete",
+        "2": "not_evaluated"
+      },
+      "higher_parameter_sets": "not_tested",
+      "row_provenance": {
+        "harness_commit": "bed94121a",
+        "run_id": "20270102T170819Z-3382b0",
+        "row": "envoy/1.40/server/default/ubuntu2204",
+        "product_id": "envoy",
+        "judging_date": "2027-01-02",
+        "subject_image_ref": "docker.io/envoyproxy/envoy:v1.40.2",
+        "subject_image_digest": "sha256:d8ba86a34e4021198c018f5c763895ab581ab4125eb373cfec0126fcb992793e",
+        "product_version": "b2d89e0ae53916f28770771fbdd49c5c99c5c5a2/1.40.2/Clean/RELEASE/BoringSSL",
+        "product_version_raw": "envoy  version: b2d89e0ae53916f28770771fbdd49c5c99c5c5a2/1.40.2/Clean/RELEASE/BoringSSL",
+        "product_version_command": "envoy --version",
+        "tls_library": "BoringSSL",
+        "tls_library_version": "1.40.2",
+        "tls_library_raw": "1.40.2 (Envoy build b2d89e0ae53916f28770771fbdd49c5c99c5c5a2)",
+        "tls_library_command": "envoy --version 2>&1 | sed -n 's|^envoy[[:space:]]*version:[[:space:]]*\\([^/]*\\)/\\([^/]*\\)/.*|\\2 (Envoy build \\1)|p' | head -1",
+        "reference_peer_image_digests": {
+          "openssl": "sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2",
+          "go": "sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07",
+          "openssh": "sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56"
+        },
+        "reference_peer_versions": {
+          "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+          "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07; go1.27.5; module go 1.27; DefaultGODEBUG: none]",
+          "openssh": "OpenSSH 10.6p2 [pq-sr-build-5f8718a10b20 sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56]"
+        },
+        "catalog_version": "0.1.0",
+        "nist_catalog_version": "0.1.0",
+        "reference_peer_build_info": {
+          "binary": "reference_client-1e196f50049ed920",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/reference_client: go1.27.5\n\tpath\tpq-server-role-reference-client\n\tmod\tpq-server-role-reference-client\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "attempt_proxy_build_info": {
+          "binary": "attempt_proxy-34733df488961f83",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/attempt_proxy: go1.27.5\n\tpath\tpq-server-role-attempt-proxy\n\tmod\tpq-server-role-attempt-proxy\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "source": "measured",
+        "protocol": "tls",
+        "config_label": "harness_tls",
+        "config_hash": "1b8ce13194d163bdf9453b9e7b852e29686725a9adea66544b2a42848e40ad4c",
+        "config_files": {
+          "/etc/envoy/envoy.yaml": "af814045ead8391340ac542a01fd33347a9b6fb42c05a73cb288325f6b05438e",
+          "index/harness/server-role/products/envoy/enable-tls.sh": "76ca419c6d6d41512808d91ce305d17ec44a2393f1374bdc65356e9820a21c5b",
+          "index/harness/server-role/products/envoy/envoy.yaml": "9b33eae9abeff3233589961823c6d8489155c4ff2003e38bae1e3e3e12ffed75",
+          "index/harness/server-role/products/envoy/mtls.yaml": "55780bdedcf0e940136a42d77e60e74747d4b20286f8ac0d712964dc00f8f27e"
+        },
+        "check_definition_hashes": {
+          "K1": "791c9c2f2eb1c87edf853456763ad86f96108acd0434540b855db5ba502e7b58",
+          "K2": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+          "K3": "846aae695d37bb60be448de7fcb880eb4e27a39230cd9dbeb30fd2f413351ae6",
+          "K4": "cf261efa87c024297d0385f0e1d8fdf5b441421bfc5abb0a33b8876ed6fd13b9",
+          "A1": "7f489e0c82b6fc071841808c18d83203ac360cba43e82868f26923c58211031e",
+          "A2": "2f6813be9bfeafa8ce5156b23968d891840873399f5a2b93dfda43709acd820a",
+          "A3": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+          "A4": "dcf8a8a276bc4584223e2bc1af5d6953860ca0e4963e171a22a83b2e49f2a479",
+          "A5": "b88c53fbfd43818d786390e22e37b11c9b117936aeb7617595468ecb8b8904a5",
+          "A6": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+          "R1": "178136e5f69f94eeddc9d93ab1e26797356d959dcc353213da2980a6e2eb8c22",
+          "C1": "9f73f72363489ed5e7730017b17fd5ca4791edbcaf395b48a47a4c5510e6428b",
+          "C2": "8bc356eedfa2c76f1ded73e2a242fa7a3223b3ff84495c85915900f938ee424d",
+          "C3": "ce4d926946f018b1c1308736d10afcbf0554f1152aa955d6ec57efdfe0bc3583",
+          "C4": "4ac20eb7af2fbcf8e72124ed08c46f3de0f897cb7612c400147d55694dd9b919",
+          "C5": "410daed0f4380ed2f4ed9073c89027242bf1730b57d85c5c0a62380789429c21",
+          "C6": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354",
+          "S1": "aae5c0f3e48838ce8f2099b1ae74529792dd20c36b51d5d81350f0c91a4db908",
+          "S2": "3954446a9f163067f8af47c210fd13e2944287c86f03cedaa35b877d5462f679",
+          "S3": "ad002662e8f9fbe03ccf132d5adaff8ba9c78933e98b20e1329c280d4a365a2f",
+          "M1": "23de2541bf8ebcab54f840c82b025013fa542ec3ad212a01a208b4888157fa32",
+          "M2": "8a45e13671adb2f16dfff61e0705c026beb733ae07e173929e4481d4eb6bbabc",
+          "M3": "47e03e26f428d7ba7518a92aaea43cef219b577f54ad9a1a192c32a8ff39483a"
+        },
+        "fixtures_hashes": {
+          "K1": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "K2": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "K3": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "K4": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "A1": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "A2": "eb9e940b9704478c6b96adc1024d759582d0b593fc3dd3a82cc90c330a5c352a",
+          "A3": "ae81022a38b8030df11c091f5ec1c9e85e40ac9db9ba5d6b2f4a45ac808068ea",
+          "A4": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "A5": "71b4197fa48f592785a7e4eec1e6cb18dcebca0fbba7ce233195e6278b5b1e4e",
+          "A6": "e06448decfa0e3525fbf42b306989e571ac5b73af4d8d52430c95bd399622387",
+          "R1": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "C1": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "C2": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "C3": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "C4": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "C5": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "C6": "8629049d0e02e80c797a0904a53bddb20de87857d5441606a27d8e5520d6a10e",
+          "S1": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "S2": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "S3": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "M1": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "M2": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986",
+          "M3": "311dd0a36f49530b462983d6b044461a8912f6781af1acff580c36bc8fd2f986"
+        },
+        "row_cache_key": "caa7beb809f37a94d4993d5fc1c48fe8da87dcd7ac7c474683232a8b28351fbc",
+        "reuse_key": "caa7beb809f37a94d4993d5fc1c48fe8da87dcd7ac7c474683232a8b28351fbc"
+      }
+    },
+    "tomcat/11.0/server/default/temurin-noble": {
+      "levels": {
+        "1": "fail",
+        "2": "not_evaluated"
+      },
+      "higher_parameter_sets": "pass",
+      "row_provenance": {
+        "harness_commit": "bed94121a",
+        "run_id": "20270102T170819Z-3382b0",
+        "row": "tomcat/11.0/server/default/temurin-noble",
+        "product_id": "tomcat",
+        "judging_date": "2027-01-02",
+        "subject_image_ref": "docker.io/library/tomcat:11.0.30-jdk25-temurin-noble",
+        "subject_image_digest": "sha256:5fa1914fc4e3a9c7828de38ba573048a120a053ba6f06c549a48e98df9d1e6f8",
+        "product_version": "11.0.30",
+        "product_version_raw": "Server version: Apache Tomcat/11.0.30",
+        "product_version_command": "/usr/local/tomcat/bin/version.sh 2>&1 | grep 'Server version' | head -1",
+        "tls_library": "SunJSSE",
+        "tls_library_version": "25.0.5",
+        "tls_library_raw": "25.0.5.1",
+        "tls_library_command": "java -version 2>&1 | sed -n 's/.*version \"\\([^\"]*\\)\".*/\\1/p' | head -1",
+        "reference_peer_image_digests": {
+          "openssl": "sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2",
+          "go": "sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07",
+          "openssh": "sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56"
+        },
+        "reference_peer_versions": {
+          "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+          "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07; go1.27.5; module go 1.27; DefaultGODEBUG: none]",
+          "openssh": "OpenSSH 10.6p2 [pq-sr-build-5f8718a10b20 sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56]"
+        },
+        "catalog_version": "0.1.0",
+        "nist_catalog_version": "0.1.0",
+        "reference_peer_build_info": {
+          "binary": "reference_client-1e196f50049ed920",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/reference_client: go1.27.5\n\tpath\tpq-server-role-reference-client\n\tmod\tpq-server-role-reference-client\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "attempt_proxy_build_info": {
+          "binary": "attempt_proxy-34733df488961f83",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/attempt_proxy: go1.27.5\n\tpath\tpq-server-role-attempt-proxy\n\tmod\tpq-server-role-attempt-proxy\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "source": "measured",
+        "protocol": "tls",
+        "config_label": "harness_tls",
+        "config_hash": "ae05c4640a44e9dbea91ee0e5dda8a21e2e8a992246c96adad674da521a39db0",
+        "config_files": {
+          "/usr/local/tomcat/conf/server.xml": "e5a951708e88609f1f2ba093944b358d204c651147c1e4db575b0d9306139482",
+          "index/harness/server-role/products/tomcat/enable-tls.sh": "7237b89704f075ceadd91961d86e7a76d3b61922dff3de3a904bd93fab85fb21",
+          "index/harness/server-role/products/tomcat/mtls-server.xml": "bb8f9c0479085d06301ad48f5beb3863d5f9d1b0d39394d235328c97689c90b8",
+          "index/harness/server-role/products/tomcat/server.xml": "b592a853186f600fd2694da8026eab4a04c10c8f01448d534a31015d580f7c46"
+        },
+        "check_definition_hashes": {
+          "K1": "791c9c2f2eb1c87edf853456763ad86f96108acd0434540b855db5ba502e7b58",
+          "K2": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+          "K3": "846aae695d37bb60be448de7fcb880eb4e27a39230cd9dbeb30fd2f413351ae6",
+          "K4": "cf261efa87c024297d0385f0e1d8fdf5b441421bfc5abb0a33b8876ed6fd13b9",
+          "A1": "7f489e0c82b6fc071841808c18d83203ac360cba43e82868f26923c58211031e",
+          "A2": "2f6813be9bfeafa8ce5156b23968d891840873399f5a2b93dfda43709acd820a",
+          "A3": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+          "A4": "dcf8a8a276bc4584223e2bc1af5d6953860ca0e4963e171a22a83b2e49f2a479",
+          "A5": "b88c53fbfd43818d786390e22e37b11c9b117936aeb7617595468ecb8b8904a5",
+          "A6": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+          "R1": "178136e5f69f94eeddc9d93ab1e26797356d959dcc353213da2980a6e2eb8c22",
+          "C1": "9f73f72363489ed5e7730017b17fd5ca4791edbcaf395b48a47a4c5510e6428b",
+          "C2": "8bc356eedfa2c76f1ded73e2a242fa7a3223b3ff84495c85915900f938ee424d",
+          "C3": "ce4d926946f018b1c1308736d10afcbf0554f1152aa955d6ec57efdfe0bc3583",
+          "C4": "4ac20eb7af2fbcf8e72124ed08c46f3de0f897cb7612c400147d55694dd9b919",
+          "C5": "410daed0f4380ed2f4ed9073c89027242bf1730b57d85c5c0a62380789429c21",
+          "C6": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354",
+          "S1": "aae5c0f3e48838ce8f2099b1ae74529792dd20c36b51d5d81350f0c91a4db908",
+          "S2": "3954446a9f163067f8af47c210fd13e2944287c86f03cedaa35b877d5462f679",
+          "S3": "ad002662e8f9fbe03ccf132d5adaff8ba9c78933e98b20e1329c280d4a365a2f",
+          "M1": "23de2541bf8ebcab54f840c82b025013fa542ec3ad212a01a208b4888157fa32",
+          "M2": "8a45e13671adb2f16dfff61e0705c026beb733ae07e173929e4481d4eb6bbabc",
+          "M3": "47e03e26f428d7ba7518a92aaea43cef219b577f54ad9a1a192c32a8ff39483a"
+        },
+        "fixtures_hashes": {
+          "K1": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "K2": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "K3": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "K4": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "A1": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "A2": "ee64d2f8628133b65e60828403697f855e797bb517d2babe6529de769b4c5f6e",
+          "A3": "0e85cf78a18bba2c7953d8d7b62bf5d2e743aee5a4727a08dc1b4eb40dba8d80",
+          "A4": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "A5": "8787e0610f5df67f76455bdb8fa8a575800046debeb096cb75347aa080d33c33",
+          "A6": "d3a2c0211bf7d8b8714937fbe02a6f99308d8e1ce126a4702835716dbaea63e3",
+          "R1": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "C1": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "C2": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "C3": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "C4": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "C5": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "C6": "7d7877d02972f6d82f9bdae8d1ebaa3a92917330eb8719566937d66287279d56",
+          "S1": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "S2": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "S3": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "M1": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "M2": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475",
+          "M3": "b90d7e18d2cf647d4f46c9d6cef5073bb59623c34dd5a3621fee19372e641475"
+        },
+        "row_cache_key": "bb27d39de718bed285265f014cc338ede131d734a652917b1b001cba9237d95e",
+        "reuse_key": "bb27d39de718bed285265f014cc338ede131d734a652917b1b001cba9237d95e"
+      }
+    },
+    "openlitespeed/1.9.6/server/default/lsphp84": {
+      "levels": {
+        "1": "incomplete",
+        "2": "not_evaluated"
+      },
+      "higher_parameter_sets": "not_tested",
+      "row_provenance": {
+        "harness_commit": "bed94121a",
+        "run_id": "20270102T170819Z-3382b0",
+        "row": "openlitespeed/1.9.6/server/default/lsphp84",
+        "product_id": "openlitespeed",
+        "judging_date": "2027-01-02",
+        "subject_image_ref": "docker.io/litespeedtech/openlitespeed:1.9.6-lsphp84",
+        "subject_image_digest": "sha256:3bc545d074b25ff2dc9f37fac2a85411a67515f2482d2b62cf3eebe75c0ef7bb",
+        "product_version": "1.9.6",
+        "product_version_raw": "LiteSpeed/1.9.6 Open (BUILD built: Fri Dec 18 16:32:44 UTC 2026) \n\tmodule versions:\n\tlsquic 4.12.1\n\tmodgzip 1.1\n\tcache 1.66\n\tmod_security 1.5 (with libmodsecurity v3.0.18)",
+        "product_version_command": "/usr/local/lsws/bin/lshttpd -v",
+        "tls_library": "OpenSSL",
+        "tls_library_version": "3.5.5",
+        "tls_library_raw": "3.5.5",
+        "tls_library_command": "openssl version 2>/dev/null | awk '{print $2}'",
+        "reference_peer_image_digests": {
+          "openssl": "sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2",
+          "go": "sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07",
+          "openssh": "sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56"
+        },
+        "reference_peer_versions": {
+          "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+          "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07; go1.27.5; module go 1.27; DefaultGODEBUG: none]",
+          "openssh": "OpenSSH 10.6p2 [pq-sr-build-5f8718a10b20 sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56]"
+        },
+        "catalog_version": "0.1.0",
+        "nist_catalog_version": "0.1.0",
+        "reference_peer_build_info": {
+          "binary": "reference_client-1e196f50049ed920",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/reference_client: go1.27.5\n\tpath\tpq-server-role-reference-client\n\tmod\tpq-server-role-reference-client\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "attempt_proxy_build_info": {
+          "binary": "attempt_proxy-34733df488961f83",
+          "go_version": "go1.27.5",
+          "module_go": "1.27",
+          "default_godebug": "none",
+          "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+          "go_version_m": "/out/attempt_proxy: go1.27.5\n\tpath\tpq-server-role-attempt-proxy\n\tmod\tpq-server-role-attempt-proxy\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+        },
+        "source": "measured",
+        "protocol": "tls",
+        "config_label": "harness_tls",
+        "config_hash": "11571c027011a2dd51fc308433a51abb31ebf3066e8815b7a4328bbcde31f4e3",
+        "config_files": {
+          "/usr/local/lsws/conf/httpd_config.conf": "609032bc4476cf51276a74269e534ce198179e1891571cf953769fe62236b6bf",
+          "index/harness/server-role/products/openlitespeed/default.conf": "b5a46d3088cdc9ae69de7cde946520f2ba4301871180d1cc80934f61ec8772be",
+          "index/harness/server-role/products/openlitespeed/docker.conf": "32935709c031bf3029670389fe51b24b9c914ee4eca43428a6764c38211f6b24",
+          "index/harness/server-role/products/openlitespeed/enable-tls.sh": "89b5ca8dcdd9a6e809a31b64b25bd2c1496c351e09b1d4c3da8a2fe44085b813",
+          "index/harness/server-role/products/openlitespeed/mtls-docker.conf": "59f7ae4a7cdefbb548ab946bd30a7551895047bec06132c3770a180b97491d21",
+          "index/harness/server-role/products/openlitespeed/mtls-httpd_config.conf": "48597a57be03636b2afed8d6828eed9eedaab3171f71d0bf1234da0b4c3d8493"
+        },
+        "check_definition_hashes": {
+          "K1": "791c9c2f2eb1c87edf853456763ad86f96108acd0434540b855db5ba502e7b58",
+          "K2": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+          "K3": "846aae695d37bb60be448de7fcb880eb4e27a39230cd9dbeb30fd2f413351ae6",
+          "K4": "cf261efa87c024297d0385f0e1d8fdf5b441421bfc5abb0a33b8876ed6fd13b9",
+          "A1": "7f489e0c82b6fc071841808c18d83203ac360cba43e82868f26923c58211031e",
+          "A2": "2f6813be9bfeafa8ce5156b23968d891840873399f5a2b93dfda43709acd820a",
+          "A3": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+          "A4": "dcf8a8a276bc4584223e2bc1af5d6953860ca0e4963e171a22a83b2e49f2a479",
+          "A5": "b88c53fbfd43818d786390e22e37b11c9b117936aeb7617595468ecb8b8904a5",
+          "A6": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+          "R1": "178136e5f69f94eeddc9d93ab1e26797356d959dcc353213da2980a6e2eb8c22",
+          "C1": "9f73f72363489ed5e7730017b17fd5ca4791edbcaf395b48a47a4c5510e6428b",
+          "C2": "8bc356eedfa2c76f1ded73e2a242fa7a3223b3ff84495c85915900f938ee424d",
+          "C3": "ce4d926946f018b1c1308736d10afcbf0554f1152aa955d6ec57efdfe0bc3583",
+          "C4": "4ac20eb7af2fbcf8e72124ed08c46f3de0f897cb7612c400147d55694dd9b919",
+          "C5": "410daed0f4380ed2f4ed9073c89027242bf1730b57d85c5c0a62380789429c21",
+          "C6": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354",
+          "S1": "aae5c0f3e48838ce8f2099b1ae74529792dd20c36b51d5d81350f0c91a4db908",
+          "S2": "3954446a9f163067f8af47c210fd13e2944287c86f03cedaa35b877d5462f679",
+          "S3": "ad002662e8f9fbe03ccf132d5adaff8ba9c78933e98b20e1329c280d4a365a2f",
+          "M1": "23de2541bf8ebcab54f840c82b025013fa542ec3ad212a01a208b4888157fa32",
+          "M2": "8a45e13671adb2f16dfff61e0705c026beb733ae07e173929e4481d4eb6bbabc",
+          "M3": "47e03e26f428d7ba7518a92aaea43cef219b577f54ad9a1a192c32a8ff39483a"
+        },
+        "fixtures_hashes": {
+          "K1": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "K2": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "K3": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "K4": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "A1": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "A2": "13f2d7091a729dd912874657fb8c72bc3993028eda9e7416e54d6aa6e9f27638",
+          "A3": "d8d119f75333729e6dbf73676190b3f3321d61b0bafdd118b417e5242f61d74c",
+          "A4": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "A5": "19abd105b0ba4dcffb728b4239599d8e96ef6fcbc0b96a51c1ad6f2032abc83b",
+          "A6": "a33d1307e6462b7b366f2b6fc50bbf9f801666cfdc9a3212432b013e808d4e5a",
+          "R1": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "C1": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "C2": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "C3": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "C4": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "C5": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "C6": "1c7d711673325157235c250a18c8ca1e3fb69b05a5f7acd58ca6549b5e309db9",
+          "S1": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "S2": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "S3": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "M1": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "M2": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82",
+          "M3": "83a3962fc8da469e0f9326e096b9b6c8721b38da9f0ad26e4228d9c58cf80d82"
+        },
+        "row_cache_key": "ab0bb16fbae4a1c8320904a7cf5cb1fabec36126a624ff86432cc5e76fe39a88",
+        "reuse_key": "ab0bb16fbae4a1c8320904a7cf5cb1fabec36126a624ff86432cc5e76fe39a88"
+      }
+    }
+  },
+  "reference_peer_build_info": {
+    "binary": "reference_client-1e196f50049ed920",
+    "go_version": "go1.27.5",
+    "module_go": "1.27",
+    "default_godebug": "none",
+    "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+    "go_version_m": "/out/reference_client: go1.27.5\n\tpath\tpq-server-role-reference-client\n\tmod\tpq-server-role-reference-client\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+  },
+  "attempt_proxy_build_info": {
+    "binary": "attempt_proxy-34733df488961f83",
+    "go_version": "go1.27.5",
+    "module_go": "1.27",
+    "default_godebug": "none",
+    "summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none",
+    "go_version_m": "/out/attempt_proxy: go1.27.5\n\tpath\tpq-server-role-attempt-proxy\n\tmod\tpq-server-role-attempt-proxy\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+  },
+  "reference_peer_image_digests": {
+    "openssl": "sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2",
+    "go": "sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07",
+    "openssh": "sha256:8dd322752cedc3ee69417fca09f2b434cce2c04371a175a2c57a0fcb43fd9f56"
+  },
+  "gates": {
+    "cells": 0,
+    "values": 0,
+    "missing_reason": 0,
+    "fail_without_capture": 0,
+    "certificate_origin": 0,
+    "attempt_attribution": 0,
+    "not_derived": 0,
+    "evidence_or_source": 0,
+    "key_log_files": 0
+  },
+  "health_gate": {
+    "rows": 5,
+    "checks": {
+      "K1": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 3,
+        "current_pass": 5,
+        "pass_drop_pct": -66.67
+      },
+      "K2": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 5,
+        "pass_drop_pct": 0.0
+      },
+      "K3": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "K4": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 2,
+        "pass_drop_pct": 0.0
+      },
+      "A1": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "A2": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "A3": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "A4": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 3,
+        "current_pass": 3,
+        "pass_drop_pct": 0.0
+      },
+      "A5": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 2,
+        "pass_drop_pct": 0.0
+      },
+      "A6": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 3,
+        "pass_drop_pct": 0.0
+      },
+      "R1": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 2,
+        "pass_drop_pct": 0.0
+      },
+      "C1": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 3,
+        "current_pass": 5,
+        "pass_drop_pct": -66.67
+      },
+      "C2": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "C3": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "C4": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "C5": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 3,
+        "current_pass": 5,
+        "pass_drop_pct": -66.67
+      },
+      "C6": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "S1": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "S2": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "S3": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "M1": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "M2": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      },
+      "M3": {
+        "could_not_test": 0,
+        "could_not_test_pct": 0.0,
+        "baseline_pass": 0,
+        "current_pass": 0,
+        "pass_drop_pct": 0.0
+      }
+    },
+    "violations": [],
+    "passed": true,
+    "consistency": {
+      "cells": 0,
+      "values": 0,
+      "missing_reason": 0,
+      "fail_without_capture": 0,
+      "certificate_origin": 0,
+      "attempt_attribution": 0,
+      "not_derived": 0,
+      "evidence_or_source": 0,
+      "key_log_files": 0
+    }
+  },
+  "controls_passed": true,
+  "controls_failed_checks": [],
+  "completed_at": "2027-01-02T17:11:08Z"
+}
