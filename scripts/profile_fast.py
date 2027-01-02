@@ -15,6 +15,7 @@ import os
 import queue
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -84,6 +85,42 @@ def append_jsonl(path: Path, item: dict[str, Any], lock: threading.Lock | None =
     else:
         with path.open("a", encoding="utf-8") as fh:
             fh.write(line)
+
+
+def write_interrupted_marker(
+    prep: "Prepared",
+    reason: str,
+    *,
+    at_row: int | None = None,
+    violations: list[dict[str, Any]] | None = None,
+) -> None:
+    """Leave a durable trace when a run stops without completing."""
+    payload: dict[str, Any] = {
+        "run_id": prep.run_id,
+        "started_at": getattr(prep, "started_at", now()),
+        "stopped_at": now(),
+        "reason": reason,
+    }
+    if at_row is not None:
+        payload["at_row"] = at_row
+    if violations:
+        payload["violations"] = violations
+    try:
+        write_json(prep.out_dir / "INTERRUPTED.json", payload)
+        lines = [
+            f"# Interrupted run — {payload['run_id']}",
+            "",
+            f"- Run id: `{payload['run_id']}`",
+            f"- Started at (UTC): {payload['started_at']}",
+            f"- Stopped at (UTC): {payload['stopped_at']}",
+            f"- Reason: {reason}",
+        ]
+        if at_row is not None:
+            lines.append(f"- Stopped at row: {at_row}")
+        lines.append("")
+        (prep.out_dir / "INTERRUPTED.md").write_text("\n".join(lines), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def git_commit() -> str:
@@ -180,6 +217,7 @@ class Prepared:
     def __init__(self) -> None:
         self.run_harness_commit = git_commit()
         self.baseline_commit = git_head_commit()
+        self.started_at = now()
         self.run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
         self.out_dir = OVERLAY_DIR / "fast-pass" / self.run_id
         if self.out_dir.exists():
@@ -1260,6 +1298,16 @@ def main() -> int:
         print("Refusing cell reuse and provenance writes. Commit the harness paths and rerun.", flush=True)
         return 3
     prep = Prepared()
+
+    def _stop_on_signal(signum: int, _frame: Any) -> None:
+        write_interrupted_marker(prep, f"stopped by signal {signum}")
+        raise SystemExit(3)
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _stop_on_signal)
+        except (OSError, ValueError):
+            pass
     resource_stop, resource_thread, resource_state = start_resource_sampler(prep.out_dir)
     os.environ["PQ_HARNESS_COMMIT"] = prep.run_harness_commit
     print(f"[start] run_id={prep.run_id} rows={len(rows)} workers={args.workers} harness_commit={prep.run_harness_commit}", flush=True)
@@ -1334,6 +1382,16 @@ def main() -> int:
                         task_queue.task_done()
                     except queue.Empty:
                         break
+                detail = "; ".join(
+                    f"{item.get('check')} {item.get('gate')}: {item.get('detail')}"
+                    for item in health.get("violations") or []
+                ) or "health gate failed"
+                write_interrupted_marker(
+                    prep,
+                    f"health gate STOP at row {len(completed)}: {detail}",
+                    at_row=len(completed),
+                    violations=health.get("violations") or [],
+                )
                 print(f"[health] STOP at row {len(completed)}; no overlay changes or commits", flush=True)
                 break
         now_ts = time.time()
@@ -1440,6 +1498,16 @@ def main() -> int:
         with_resource = dict(resource_state)
         with_resource["finished_at"] = now()
         write_json(prep.out_dir / "resource-summary.json", with_resource)
+        detail = "; ".join(
+            f"{item.get('check')} {item.get('gate')}: {item.get('detail')}"
+            for item in final_health.get("violations") or []
+        ) or "health gate failed"
+        write_interrupted_marker(
+            prep,
+            f"final health gate STOP: {detail}",
+            at_row=len(rows),
+            violations=final_health.get("violations") or [],
+        )
         print(f"[health] STOP at final gate; no overlay changes or commits", flush=True)
         return 3
     wall = time.time() - overall_start
