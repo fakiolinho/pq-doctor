@@ -1,0 +1,35 @@
+attempt_id=a-662cfb6541db4734 proxy_accept client=172.28.0.4:58174 upstream=172.28.0.8:8443 upstream_local=172.28.0.2:48782 client_hello_random=610a1aba9c9de8daa24b175f10e71820af3608958a2edc5c404fc99cb960ca7d client_supported_groups=001d,001e,0017,0018 client_key_share_groups=001d client_signature_algorithms=0807,0808,0603,0503,0403,080b,080a,0809,0806,0805,0804,0601,0501,0401,0603,0503,0403
+attempt_id=a-662cfb6541db4734 proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-662cfb6541db4734 proxy_close
+attempt_id=a-662cfb6541db4734 raw_server_log_begin
+<<< TLS 1.2, RecordHeader [length 0005]
+    16 03 03 01 58
+<<< TLS 1.3, Handshake [length 0158], ClientHello
+    01 00 01 54 03 03 61 0a 1a ba 9c 9d e8 da a2 4b
+    17 5f 10 e7 18 20 af 36 08 95 8a 2e dc 5c 40 4f
+    c9 9c b9 60 ca 7d 20 92 48 7e 7f 78 c0 01 28 9d
+    d1 aa f8 98 c3 c4 90 cd 1c 59 aa 6d a1 eb 4b d6
+    1f b7 9f 0c d2 db e9 00 62 00 ff 13 02 13 01 13
+    03 13 04 13 05 c0 2c c0 30 c0 ad c0 af c0 24 c0
+    28 cc a9 cc a8 c0 2b c0 2f c0 ac c0 ae c0 2e c0
+    32 c0 26 c0 2a c0 2d c0 31 c0 23 c0 27 c0 25 c0
+    29 00 9f 00 a3 00 6b 00 6a 00 9e 00 a2 cc aa 00
+    67 00 40 c0 0a c0 14 c0 05 c0 0f c0 09 c0 13 c0
+    04 c0 0e 00 39 00 38 00 33 00 32 01 00 00 a9 00
+    33 00 26 00 24 00 1d 00 20 05 08 2e b2 e1 92 82
+    46 8e 42 0d 07 2f 0f e1 13 7f b2 9c b5 31 82 4e
+    44 2e 7e e0 3b fb b9 53 20 00 0b 00 02 01 00 00
+    00 00 0c 00 0a 00 00 07 73 75 62 6a 65 63 74 00
+    2b 00 05 04 03 04 03 03 00 0a 00 0a 00 08 00 1d
+    00 1e 00 17 00 18 00 32 00 26 00 24 08 07 08 08
+    06 03 05 03 04 03 08 0b 08 0a 08 09 08 06 08 05
+    08 04 06 01 05 01 04 01 06 03 05 03 04 03 02 01
+    00 0d 00 24 00 22 08 07 08 08 06 03 05 03 04 03
+    08 0b 08 0a 08 09 08 06 08 05 08 04 06 01 05 01
+    04 01 06 03 05 03 04 03
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+28BDA48EFFFF0000:error:0A000065:SSL routines:final_key_share:no suitable key share:ssl/statem/extensions.c:1411:
+attempt_id=a-662cfb6541db4734 raw_server_log_end
