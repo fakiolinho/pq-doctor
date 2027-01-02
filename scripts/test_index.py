@@ -1576,6 +1576,51 @@ class IndexTests(unittest.TestCase):
         self.assertTrue(violations["fail_without_capture"])
         self.assertTrue(violations["missing_reason"])
         self.assertTrue(violations["attempt_attribution"])
+        self.assertTrue(violations["evidence_or_source"])
+
+    def test_evidence_or_source_gate_rejects_empty_evidence_without_snapshot_source(self):
+        import profile_1_1_overlay as overlay
+
+        bad = {
+            "row/empty": {
+                "checks": {
+                    "K1": {"result": "pass", "evidence": []},
+                }
+            }
+        }
+        violations = overlay.consistency_gate_violations(bad, [])
+        self.assertEqual(len(violations["evidence_or_source"]), 1)
+        self.assertEqual(violations["evidence_or_source"][0]["check"], "K1")
+
+        with_evidence = {
+            "row/evidence": {
+                "checks": {
+                    "K1": {"result": "pass", "evidence": ["index/results/raw/2026-12-30/example.json"]},
+                }
+            }
+        }
+        self.assertEqual(overlay.consistency_gate_violations(with_evidence, [])["evidence_or_source"], [])
+
+        snapshot = {
+            "row/snapshot": {
+                "checks": {
+                    "K1": {
+                        "result": "pass", "evidence": [],
+                        "source": "snapshot", "measured_at": "2026-12-30T13:36:47Z",
+                    },
+                }
+            }
+        }
+        self.assertEqual(overlay.consistency_gate_violations(snapshot, [])["evidence_or_source"], [])
+
+        missing_date = {
+            "row/snapshot-no-date": {
+                "checks": {
+                    "K1": {"result": "pass", "evidence": [], "source": "snapshot"},
+                }
+            }
+        }
+        self.assertEqual(len(overlay.consistency_gate_violations(missing_date, [])["evidence_or_source"]), 1)
 
     def test_health_and_dirty_gates_can_fail(self):
         from unittest import mock
