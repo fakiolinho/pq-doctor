@@ -1661,34 +1661,15 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             detail = f"no composite ML-DSA SSH host key offered: {', '.join(str(x) for x in (row.get('ssh_host_keys') or [])) or 'no host keys captured'}"
         payload["reason"] = (detail.splitlines()[0] if detail else "profile evidence recorded failure without captured detail")[:400]
     # note: R1 result also records alert_sender/alert_name per attempt in measurement runs.
-    # Levels unchanged: level 1 K1-K4, level 2 A1-A6; groups C/S/M sit beside.
-    levels: dict[str, str] = {}
-    for level in ("1", "2"):
-        applicable_ids = []
-        for item in checks_def:
-            if str(item.get("level")) != level:
-                continue
-            if not applies(item, role, protocol) or not transport:
-                continue
-            if item["id"] in ("A1", "A2", "A3") and role != "client":
-                continue
-            if item["id"] == "A4" and role != "server":
-                continue
-            applicable_ids.append(str(item["id"]))
-        values = [checks.get(cid, {}).get("result") for cid in applicable_ids]
-        if not values:
-            levels[level] = "incomplete"
-        elif any(v == "fail" for v in values):
-            levels[level] = "fail"
-        elif all(v == "pass" for v in values):
-            levels[level] = "pass"
-        else:
-            levels[level] = "incomplete"
+    # Levels come from the shared rule defined in checks.yaml.
+    level_result = index_profile.compute_profile_levels(
+        checks, role=role, protocol=protocol, checks_def=checks_def,
+    )
     out = {
         "key": row["key"],
         "profile_version": PROFILE_VERSION,
         "checks": checks,
-        "levels": levels,
+        "levels": level_result["levels"],
         "protocol": protocol,
         "role": role,
     }

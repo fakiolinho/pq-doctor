@@ -1,4 +1,12 @@
-profile_version: '1.1'
+profile_version: '1.2'
+levels:
+  '1':
+    checks: [K1, K2, K3]
+  '2':
+    checks: [A1, A2, A3, A4, A5, A6]
+    requires: '1'
+level_values: [pass, fail, incomplete, not_evaluated]
+reported_separately: [K4]
 result_values:
 - pass
 - fail
@@ -57,7 +65,7 @@ checks:
   applies_to: both
   protocols:
   - tls
-  pass_condition: Hybrid in supported_groups with only a classical key share leads to HelloRetryRequest and then the hybrid.
+  pass_condition: Hybrid in supported_groups with only a classical key share leads to HelloRetryRequest and then the hybrid. K3 applies only when a retry onto a post-quantum group can be triggered, which requires the client to offer a post-quantum group without sending its key share.
   required_evidence: Stored handshake trace showing hybrid in supported_groups, classical-only key_share, HelloRetryRequest, then hybrid ServerHello.
   source_fields:
   - retry_handshake
@@ -65,7 +73,7 @@ checks:
   dated: false
   measurable_now: true
 - id: K4
-  level: '1'
+  level: higher_parameter_sets
   group: K
   title: Higher parameter sets
   applies_to: both
