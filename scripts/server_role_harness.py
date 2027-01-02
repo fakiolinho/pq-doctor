@@ -17,12 +17,14 @@ from __future__ import annotations
 import argparse
 import base64
 import concurrent.futures
+import fcntl
 import hashlib
 import json
 import os
 import queue
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -74,6 +76,10 @@ MLDSA_DIRS = {
 MTLS_DIR = ROOT / "index" / "harness" / "tls" / "mtls"
 UNTRUSTED_DIR = SERVER_ROLE_DIR / "fixtures" / "untrusted-ca"
 SMOKE_PRODUCTS = ("nginx", "apache-httpd", "haproxy", "postgresql", "openssh")
+BATCH_S1_PRODUCTS = ("caddy", "traefik", "envoy", "tomcat", "openlitespeed")
+BATCH_S2_PRODUCTS = ("mysql", "mariadb", "redis", "valkey", "mongodb")
+SUPPORTED_PRODUCTS = SMOKE_PRODUCTS + BATCH_S1_PRODUCTS + BATCH_S2_PRODUCTS
+RUN_LOCK_PATH = RUNS_DIR / ".run.lock"
 CHECK_IDS = (
     "K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1",
     "C1", "C2", "C3", "C4", "C5", "C6", "S1", "S2", "S3", "M1", "M2", "M3",
@@ -133,6 +139,83 @@ SIG_CANON = {
     "rsa_pss_rsae_sha384": "RSA_PSS_SHA384",
     "rsa_pss_rsae_sha512": "RSA_PSS_SHA512",
 }
+
+PRODUCT_PORTS = {
+    "nginx": 443, "apache-httpd": 443, "haproxy": 443, "postgresql": 5432,
+    "openssh": 22, "caddy": 443, "traefik": 443, "envoy": 443,
+    "tomcat": 8443, "openlitespeed": 8443, "mysql": 3306, "mariadb": 3306,
+    "redis": 6379, "valkey": 6379, "mongodb": 27017,
+}
+PRODUCT_MARKERS = {
+    "nginx": ("start worker process",),
+    "apache-httpd": ("resuming normal operations",),
+    "haproxy": (),
+    "postgresql": ("database system is ready to accept connections",),
+    "openssh": ("Server listening on",),
+    "caddy": ("serving initial configuration", "Caddy serving", "server is listening"),
+    "traefik": ("Configuration loaded", "Starting provider", "Server listening"),
+    "envoy": ("starting main dispatch loop", "all dependencies initialized", "listener_0"),
+    "tomcat": ("Server startup in", "Starting ProtocolHandler"),
+    "openlitespeed": ("litespeed", "listening", "LiteSpeed"),
+    "mysql": ("ready for connections",),
+    "mariadb": ("ready for connections",),
+    "redis": ("Ready to accept connections",),
+    "valkey": ("Ready to accept connections",),
+    "mongodb": ("Waiting for connections",),
+}
+PRODUCT_DEFAULT_CONFIG_PATHS = {
+    "nginx": ["/etc/nginx/nginx.conf", "/etc/nginx/conf.d/default.conf"],
+    "apache-httpd": ["/usr/local/apache2/conf/httpd.conf"],
+    "haproxy": ["/usr/local/etc/haproxy/haproxy.cfg", "/etc/haproxy/haproxy.cfg"],
+    "postgresql": [
+        "/usr/local/share/postgresql/postgresql.conf.sample",
+        "/var/lib/postgresql/data/postgresql.conf",
+        "/tmp/pgdata/postgresql.conf",
+    ],
+    "openssh": ["/etc/ssh/sshd_config"],
+    "caddy": ["/etc/caddy/Caddyfile"],
+    "traefik": ["/etc/traefik/traefik.yml", "/etc/traefik/traefik.toml"],
+    "envoy": ["/etc/envoy/envoy.yaml"],
+    "tomcat": ["/usr/local/tomcat/conf/server.xml"],
+    "openlitespeed": ["/usr/local/lsws/conf/httpd_config.conf"],
+    "mysql": ["/etc/my.cnf", "/etc/mysql/my.cnf"],
+    "mariadb": ["/etc/mysql/my.cnf", "/etc/my.cnf"],
+    "redis": ["/etc/redis/redis.conf", "/usr/local/etc/redis/redis.conf"],
+    "valkey": ["/etc/valkey/valkey.conf", "/etc/redis/redis.conf"],
+    "mongodb": ["/etc/mongod.conf"],
+}
+PRODUCT_MTLS_CONFIG = {
+    "nginx": "mtls.conf",
+    "apache-httpd": "mtls.conf",
+    "haproxy": "mtls.cfg",
+    "caddy": "mtls.caddyfile",
+    "traefik": "mtls-dynamic.yml",
+    "envoy": "mtls.yaml",
+    "tomcat": "mtls-server.xml",
+    "openlitespeed": "mtls-httpd_config.conf",
+}
+PRODUCT_DEFAULT_CONFIG_NAME = {
+    "nginx": "default.conf",
+    "apache-httpd": "default.conf",
+    "haproxy": "default.cfg",
+    "caddy": "Caddyfile",
+    "traefik": "traefik.yml",
+    "envoy": "envoy.yaml",
+    "tomcat": "server.xml",
+    "openlitespeed": "httpd_config.conf",
+    "postgresql": "no-op.conf",
+}
+GROUP_OVERRIDE_PATTERNS = (
+    r"(?i)\bssl_ecdh_curve\b",
+    r"(?i)\bssl[-_]default[-_]bind[-_]curves\b",
+    r"(?i)\bSSLOpenSSLConfCmd\s+Groups\b",
+    r"(?i)\b(?:Groups|Curves|NamedGroup|named_group|supported_groups|tls_groups|ssl_groups|curvePreferences|CurvePreferences)\b",
+    r"(?i)\b(?:KexAlgorithms|kexalgorithms|KexAlgorithms|kex_algorithms)\b",
+    r"(?i)\b(?:MLKEM1024|SecP384r1MLKEM1024|X25519MLKEM768|SecP256r1MLKEM768)\b",
+    r"(?i)(?:^|\s)-groups\s+",
+    r"(?i)(?:^|\s)--groups\s+",
+)
+K_CHECKS = ("K1", "K2", "K3", "K4")
 
 _CACHE = Path(os.environ.get("PQ_SERVER_ROLE_CACHE", "/tmp/pq-server-role-cache"))
 _LOCK = threading.Lock()
@@ -222,6 +305,496 @@ def image_digest(ref: str) -> str:
     return proc.stdout.strip() or resolved
 
 
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def canonical_json(data: Any) -> str:
+    return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def sha256_json(data: Any) -> str:
+    return sha256_text(canonical_json(data))
+
+
+def tree_hash(directories: list[Path]) -> str:
+    entries: list[tuple[str, str]] = []
+    for directory in directories:
+        if not directory.exists():
+            continue
+        for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+            try:
+                rel_path = str(path.resolve().relative_to(ROOT))
+            except ValueError:
+                rel_path = str(path)
+            entries.append((rel_path, sha256_file(path)))
+    return sha256_json(entries)
+
+
+def harness_product_files(product_id: str) -> dict[str, str]:
+    directory = SERVER_ROLE_DIR / "products" / product_id
+    out: dict[str, str] = {}
+    if not directory.is_dir():
+        return out
+    for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+        out[rel(path)] = sha256_file(path)
+    return out
+
+
+def harness_config_texts(product_id: str) -> dict[str, str]:
+    directory = SERVER_ROLE_DIR / "products" / product_id
+    out: dict[str, str] = {}
+    if not directory.is_dir():
+        return out
+    for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+        try:
+            out[rel(path)] = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+    return out
+
+
+def find_group_overrides(config_texts: dict[str, str]) -> list[dict[str, str]]:
+    """Return harness config lines that pin TLS/SSH group lists."""
+    hits: list[dict[str, str]] = []
+    for path, text in sorted(config_texts.items()):
+        for lineno, line in enumerate(str(text or "").splitlines(), start=1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if any(re.search(pattern, line) for pattern in GROUP_OVERRIDE_PATTERNS):
+                hits.append({"file": path, "line": lineno, "text": stripped[:300]})
+    return hits
+
+
+def assert_k_default_groups(check_id: str, config_texts: dict[str, str]) -> None:
+    """K checks must run on the product's own default group list, never a harness list."""
+    if check_id not in K_CHECKS:
+        return
+    overrides = find_group_overrides(config_texts)
+    if overrides:
+        detail = "; ".join(f"{item['file']}:{item['line']}: {item['text']}" for item in overrides[:5])
+        raise RuntimeError(
+            f"{check_id} must run on the product's default group list, but harness config supplies a group list: {detail}"
+        )
+
+
+def parse_product_version(raw: str) -> str:
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    patterns = (
+        r"nginx version:\s*nginx/(\S+)",
+        r"Server version:\s*Apache/(\S+)",
+        r"HAProxy version\s+(\S+)",
+        r"postgres\s*\(PostgreSQL\)\s*(\S+)",
+        r"OpenSSH_(\S+)",
+        r"Apache Tomcat/(\S+)",
+        r"LiteSpeed/(\S+)",
+        r"Version:\s*(\S+)",
+        r"version:\s*(\S+)",
+        r"\bVer\s+(\S+)",
+        r"\bv=(\S+)",
+        r"db version v(\S+)",
+        r"\bv(\d+\.\d+(?:\.\d+)?)\b",
+        r"\b(\d+\.\d+(?:\.\d+)?)\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            return match.group(1).strip().rstrip(",")
+    return text.splitlines()[0].strip()[:200]
+
+
+def parse_tls_library_version(raw: str, library: str = "") -> str:
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    patterns = (
+        r"OpenSSL\s+([0-9][^\s]*)",
+        r"OpenSSH_([^\s]+)",
+        r"\bgo(1\.[0-9]+(?:\.[0-9]+)?)\b",
+        r"BoringSSL(?:\s+([0-9][^\s]*))?",
+        r"SunJSSE(?:\s+([0-9][^\s]*))?",
+        r"version\s+\"([^\"]+)\"",
+        r"\b([0-9]+\.[0-9]+(?:\.[0-9]+)?)\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            value = match.group(1) if match.groups() else ""
+            if value:
+                return value.strip()
+    return text.splitlines()[0].strip()[:200]
+
+
+def _docker_probe(image: str, command: str, timeout: int = 90) -> dict[str, Any]:
+    if not command.strip():
+        return {"command": command, "returncode": None, "stdout": "", "stderr": "", "output": "", "error": "no command configured"}
+    proc = docker(
+        "run", "--rm", "--network", "none", "--entrypoint", "sh",
+        image, "-c", command,
+        check=False, timeout=timeout,
+    )
+    output = ((proc.stdout or "") + ("\n" if proc.stdout and proc.stderr else "") + (proc.stderr or "")).strip()
+    return {
+        "command": command,
+        "returncode": proc.returncode,
+        "stdout": proc.stdout or "",
+        "stderr": proc.stderr or "",
+        "output": output,
+        "error": "" if proc.returncode == 0 else (output[:500] or f"exit {proc.returncode}"),
+    }
+
+
+def _probe_image_config_files(image: str, paths: list[str]) -> tuple[dict[str, str], dict[str, Any]]:
+    if not paths:
+        return {}, {"command": "", "returncode": 0, "error": ""}
+    quoted = " ".join("'" + p.replace("'", "'\"'\"'") + "'" for p in paths)
+    command = (
+        f"for f in {quoted}; do if [ -f \"$f\" ]; then "
+        "printf 'FILE:%s\\n' \"$f\"; base64 \"$f\" 2>/dev/null | tr -d '\\n'; printf '\\nENDFILE\\n'; fi; done"
+    )
+    proc = docker(
+        "run", "--rm", "--network", "none", "--entrypoint", "sh",
+        image, "-c", command,
+        check=False, timeout=90,
+    )
+    files: dict[str, str] = {}
+    text = proc.stdout or ""
+    for match in re.finditer(r"FILE:([^\n]+)\n([A-Za-z0-9+/=]*)\nENDFILE", text):
+        path = match.group(1).strip()
+        try:
+            data = base64.b64decode(match.group(2) or "")
+        except Exception:  # noqa: BLE001
+            continue
+        files[path] = hashlib.sha256(data).hexdigest()
+    return files, {
+        "command": command,
+        "returncode": proc.returncode,
+        "error": "" if proc.returncode == 0 else ((proc.stderr or proc.stdout or "").strip()[:500] or f"exit {proc.returncode}"),
+    }
+
+
+def probe_product_metadata(ctx: "RunContext", product: dict[str, Any], case: dict[str, Any]) -> dict[str, Any]:
+    product_id = str(product.get("id") or "")
+    image_ref = str(case.get("platform") or "")
+    image = ensure_image(image_ref)
+    cache_key = (product_id, image)
+    lock = getattr(ctx, "_subject_meta_lock", None)
+    cache = getattr(ctx, "subject_meta_cache", None)
+    if lock is not None and cache is not None:
+        with lock:
+            cached = cache.get(cache_key)
+            if isinstance(cached, dict):
+                return dict(cached)
+    digest = image_digest(image)
+    version_cmd = str(product.get("version_command") or "")
+    tls_probe = str(product.get("tls_probe") or "")
+    version_probe = _docker_probe(image, version_cmd)
+    tls_probe_result = _docker_probe(image, tls_probe)
+    default_config_paths = list(PRODUCT_DEFAULT_CONFIG_PATHS.get(product_id, []))
+    default_config_files, config_probe = _probe_image_config_files(image, default_config_paths)
+    library = str(product.get("tls_library") or "")
+    meta = {
+        "product_id": product_id,
+        "subject_image_ref": image_ref,
+        "subject_image_resolved": image,
+        "subject_image_digest": digest,
+        "version_command": version_cmd,
+        "product_version_raw": version_probe.get("output") or "",
+        "product_version": parse_product_version(version_probe.get("output") or ""),
+        "product_version_error": version_probe.get("error") or "",
+        "tls_library": library,
+        "tls_library_command": tls_probe,
+        "tls_library_raw": tls_probe_result.get("output") or "",
+        "tls_library_version": parse_tls_library_version(tls_probe_result.get("output") or "", library),
+        "tls_library_error": tls_probe_result.get("error") or "",
+        "product_default_config_paths": default_config_paths,
+        "product_default_config_files": default_config_files,
+        "product_default_config_probe_error": config_probe.get("error") or "",
+    }
+    if lock is not None and cache is not None:
+        with lock:
+            cache[cache_key] = dict(meta)
+    return meta
+
+
+def server_fixtures_hash(check_id: str, product_id: str) -> str:
+    tls = ROOT / "index" / "harness" / "tls"
+    dirs: list[Path] = []
+    if check_id in ("K1", "K2", "K3", "K4", "C4", "C6", "A1", "C1", "C5"):
+        dirs.append(tls / "reference-classical-p384")
+    elif check_id == "A5":
+        dirs.append(tls / "mtls")
+        dirs.append(UNTRUSTED_DIR)
+    elif check_id == "A3":
+        dirs.append(tls / "mldsa-mixed-p384")
+    elif check_id == "A2":
+        dirs.append(tls / "mldsa")
+    elif check_id == "A6":
+        dirs.extend([tls / "mldsa44", tls / "mldsa", tls / "mldsa87"])
+    dirs.append(SERVER_ROLE_DIR / "products" / product_id)
+    return tree_hash(dirs)
+
+
+def config_label_for(check_id: str, protocol: str) -> str:
+    if protocol == "ssh":
+        return "product_default"
+    if check_id == "A5":
+        return "harness_mtls"
+    if check_id in ("C2", "C3"):
+        return "product_default"
+    return "harness_tls"
+
+
+def cell_config_files(product_id: str, subject_meta: dict[str, Any]) -> dict[str, str]:
+    files = dict(subject_meta.get("product_default_config_files") or {})
+    files.update(harness_product_files(product_id))
+    return dict(sorted(files.items()))
+
+
+def config_hash_for(files: dict[str, str]) -> str:
+    return sha256_json(sorted(files.items()))
+
+
+def server_provenance_base(
+    ctx: "RunContext",
+    row_key: str,
+    product: dict[str, Any],
+    case: dict[str, Any],
+    subject_meta: dict[str, Any],
+) -> dict[str, Any]:
+    product_id = str(product.get("id") or "")
+    base: dict[str, Any] = {
+        "harness_commit": ctx.harness_commit,
+        "run_id": ctx.run_id,
+        "row": row_key,
+        "product_id": product_id,
+        "judging_date": AS_OF,
+        "subject_image_ref": str(case.get("platform") or ""),
+        "subject_image_digest": str(subject_meta.get("subject_image_digest") or ""),
+        "product_version": str(subject_meta.get("product_version") or ""),
+        "product_version_raw": str(subject_meta.get("product_version_raw") or ""),
+        "product_version_command": str(subject_meta.get("version_command") or ""),
+        "tls_library": str(subject_meta.get("tls_library") or ""),
+        "tls_library_version": str(subject_meta.get("tls_library_version") or ""),
+        "tls_library_raw": str(subject_meta.get("tls_library_raw") or ""),
+        "tls_library_command": str(subject_meta.get("tls_library_command") or ""),
+        "reference_peer_image_digests": dict(getattr(ctx, "peer_image_digests", {})),
+        "reference_peer_versions": dict(getattr(ctx, "peer_versions", {})),
+        "catalog_version": ctx.catalog_version,
+        "nist_catalog_version": ctx.catalog_version,
+    }
+    go_build = getattr(ctx, "go_client_build", None)
+    if isinstance(go_build, dict):
+        base["reference_peer_build_info"] = dict(go_build)
+    proxy_build = getattr(ctx, "proxy_build", None)
+    if isinstance(proxy_build, dict):
+        base["attempt_proxy_build_info"] = dict(proxy_build)
+    return base
+
+
+def server_cell_provenance(
+    ctx: "RunContext",
+    row_key: str,
+    check_id: str,
+    product: dict[str, Any],
+    case: dict[str, Any],
+    subject_meta: dict[str, Any],
+    *,
+    source: str = "measured",
+    config_label: str = "",
+    config_files: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    product_id = str(product.get("id") or "")
+    files = dict(config_files or cell_config_files(product_id, subject_meta))
+    label = config_label or "harness_tls"
+    prov = server_provenance_base(ctx, row_key, product, case, subject_meta)
+    prov.update({
+        "source": source,
+        "check": check_id,
+        "config_label": label,
+        "config_hash": config_hash_for(files),
+        "config_files": files,
+        "check_definition_hash": cells.check_definition_hash(check_id),
+        "measurement_hash": cells.measurement_hash(check_id),
+        "fixtures_hash": server_fixtures_hash(check_id, product_id),
+        "group_list_source": "product_default" if check_id in K_CHECKS else "harness_or_product",
+    })
+    key = sha256_json(prov)
+    prov["cell_cache_key"] = key
+    prov["reuse_key"] = key
+    return prov
+
+
+def server_row_provenance(
+    ctx: "RunContext",
+    row_key: str,
+    product: dict[str, Any],
+    case: dict[str, Any],
+    subject_meta: dict[str, Any],
+    *,
+    protocol: str,
+    config_label: str,
+    config_files: dict[str, str],
+) -> dict[str, Any]:
+    prov = server_provenance_base(ctx, row_key, product, case, subject_meta)
+    prov.update({
+        "source": "measured",
+        "protocol": protocol,
+        "config_label": config_label,
+        "config_hash": config_hash_for(config_files),
+        "config_files": config_files,
+        "check_definition_hashes": {cid: cells.check_definition_hash(cid) for cid in CHECK_IDS},
+        "fixtures_hashes": {cid: server_fixtures_hash(cid, str(product.get("id") or "")) for cid in CHECK_IDS},
+    })
+    key = sha256_json(prov)
+    prov["row_cache_key"] = key
+    prov["reuse_key"] = key
+    return prov
+
+
+def is_reusable(payload: Any, expected: dict[str, Any]) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    prov = payload.get("cell_provenance")
+    if not isinstance(prov, dict):
+        return False
+    if prov.get("cell_cache_key") != expected.get("cell_cache_key"):
+        return False
+    for key, value in expected.items():
+        if prov.get(key) != value:
+            return False
+    for path in payload.get("evidence") or []:
+        if str(path) and not (ROOT / str(path)).exists():
+            return False
+    return True
+
+
+def attach_row_provenance(
+    ctx: "RunContext",
+    row_key: str,
+    product: dict[str, Any],
+    case: dict[str, Any],
+    checks: dict[str, dict[str, Any]],
+    subject_meta: dict[str, Any],
+    *,
+    protocol: str,
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    product_id = str(product.get("id") or "")
+    files = cell_config_files(product_id, subject_meta)
+    config_texts = harness_config_texts(product_id)
+    for cid in K_CHECKS:
+        assert_k_default_groups(cid, config_texts)
+    cell_provs: dict[str, dict[str, Any]] = {}
+    for cid, payload in checks.items():
+        if not isinstance(payload, dict):
+            continue
+        label = config_label_for(cid, protocol)
+        source = "measured"
+        existing = payload.get("cell_provenance") if isinstance(payload.get("cell_provenance"), dict) else {}
+        if existing.get("source") in ("not_applicable", "not_tested", "could_not_test_control"):
+            source = str(existing.get("source"))
+        elif str(payload.get("result") or "") == "not_applicable":
+            source = "not_applicable"
+        elif str(payload.get("result") or "") == "not_tested":
+            source = "not_tested"
+        prov = server_cell_provenance(
+            ctx, row_key, cid, product, case, subject_meta,
+            source=source, config_label=label, config_files=files,
+        )
+        payload["cell_provenance"] = prov
+        payload["config_label"] = label
+        payload["config_hash"] = prov["config_hash"]
+        payload["config_files"] = files
+        cell_provs[cid] = prov
+    primary_label = "product_default" if protocol == "ssh" else "harness_tls"
+    row_prov = server_row_provenance(
+        ctx, row_key, product, case, subject_meta,
+        protocol=protocol, config_label=primary_label, config_files=files,
+    )
+    return row_prov, cell_provs
+
+
+def write_interrupted_marker(
+    ctx: "RunContext",
+    reason: str,
+    *,
+    at_row: int | None = None,
+    violations: list[dict[str, Any]] | None = None,
+) -> None:
+    """Leave a durable trace when a run stops without completing; never delete the run dir."""
+    payload: dict[str, Any] = {
+        "run_id": ctx.run_id,
+        "started_at": getattr(ctx, "started_at", now()),
+        "stopped_at": now(),
+        "reason": reason,
+    }
+    if at_row is not None:
+        payload["at_row"] = at_row
+    if violations:
+        payload["violations"] = violations
+    try:
+        write_json(ctx.run_dir / "INTERRUPTED.json", payload)
+        lines = [
+            f"# Interrupted run — {payload['run_id']}",
+            "",
+            f"- Run id: `{payload['run_id']}`",
+            f"- Started at (UTC): {payload['started_at']}",
+            f"- Stopped at (UTC): {payload['stopped_at']}",
+            f"- Reason: {reason}",
+        ]
+        if at_row is not None:
+            lines.append(f"- Stopped at row: {at_row}")
+        lines.append("")
+        (ctx.run_dir / "INTERRUPTED.md").write_text("\n".join(lines), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def append_repair_queue(ctx: "RunContext", row_key: str, command: str, error: str) -> None:
+    path = ctx.run_dir / "repair-queue.json"
+    items: list[dict[str, Any]] = []
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                items = data
+            elif isinstance(data, dict) and isinstance(data.get("items"), list):
+                items = data["items"]
+        except (OSError, json.JSONDecodeError):
+            items = []
+    items.append({"row": row_key, "command": command, "error": error, "at": now()})
+    write_json(path, {"format": "postquantumindex-server-role-repair-queue/1", "run_id": ctx.run_id, "items": items})
+
+
+def acquire_run_lock(ctx: "RunContext") -> None:
+    RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    fh = open(RUN_LOCK_PATH, "a+", encoding="utf-8")
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as exc:
+        fh.close()
+        raise SystemExit(f"another server-role run holds the run lock: {RUN_LOCK_PATH}") from exc
+    fh.seek(0)
+    fh.truncate()
+    fh.write(f"{os.getpid()} {ctx.run_id}\n")
+    fh.flush()
+    ctx.run_lock_fh = fh
+
+
+def release_run_lock(ctx: "RunContext") -> None:
+    fh = getattr(ctx, "run_lock_fh", None)
+    if fh is None:
+        return
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    finally:
+        fh.close()
+        ctx.run_lock_fh = None
+
+
 def go_build_summary_from_text(binary: Path, version_m_text: str) -> dict[str, Any]:
     """Validate a Go module binary's build info the same way as the reference server on main."""
     info = mpc.validate_go_module_build(binary, version_m_text, module_go=GO_MODULE_GO_VERSION)
@@ -268,23 +841,26 @@ def convert_seed_only(source: Path) -> Path:
         if dest.is_file():
             return dest
     ensure_image(OPENSSL_IMAGE)
-    out = Path(tempfile.mkdtemp(prefix="pq-sr-key-"))
-    try:
-        docker(
-            "run", "--rm", "--entrypoint", "sh",
-            "-v", f"{source.parent.resolve()}:/in:ro",
-            "-v", f"{out.resolve()}:/out",
-            OPENSSL_IMAGE, "-c",
-            f"openssl pkey -in /in/{source.name} -provparam ml-dsa.output_formats=seed-only -out /out/{source.name}",
-            timeout=120,
-        )
-        built = out / source.name
-        tmp = dest.with_name(dest.name + f".tmp-{uuid.uuid4().hex[:8]}")
-        shutil.copy2(built, tmp)
-        os.replace(tmp, dest)
-        return dest
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
+    with mpc._cache_build_guard():
+        if dest.is_file():
+            return dest
+        out = Path(tempfile.mkdtemp(prefix="pq-sr-key-"))
+        try:
+            docker(
+                "run", "--rm", "--entrypoint", "sh",
+                "-v", f"{source.parent.resolve()}:/in:ro",
+                "-v", f"{out.resolve()}:/out",
+                OPENSSL_IMAGE, "-c",
+                f"openssl pkey -in /in/{source.name} -provparam ml-dsa.output_formats=seed-only -out /out/{source.name}",
+                timeout=120,
+            )
+            built = out / source.name
+            tmp = dest.with_name(dest.name + f".tmp-{uuid.uuid4().hex[:8]}")
+            shutil.copy2(built, tmp)
+            os.replace(tmp, dest)
+            return dest
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
 
 
 def container_ip(name: str) -> str:
@@ -794,7 +1370,9 @@ def product_script(product_id: str) -> Path:
 
 
 def subject_port(product_id: str) -> int:
-    return {"nginx": 443, "apache-httpd": 443, "haproxy": 443, "postgresql": 5432, "openssh": 22}[product_id]
+    if product_id in PRODUCT_PORTS:
+        return PRODUCT_PORTS[product_id]
+    raise RuntimeError(f"no subject port adapter for product {product_id!r}")
 
 
 def subject_preamble(product_id: str) -> str:
@@ -871,13 +1449,7 @@ def start_subject(
         subject.error = (started.stderr or started.stdout or "").strip()[-1000:]
         subject.start_log = subject.error
         return subject
-    markers = {
-        "nginx": ("start worker process",),
-        "apache-httpd": ("resuming normal operations",),
-        "postgresql": ("database system is ready to accept connections",),
-        "openssh": ("Server listening on",),
-        "haproxy": (),
-    }[product_id]
+    markers = PRODUCT_MARKERS.get(product_id, ())
     deadline = time.time() + 45
     logs = ""
     while time.time() < deadline:
@@ -1828,7 +2400,48 @@ def measure_no_cert(ctx: "RunContext", lab: RowLab, product: dict[str, Any], cas
 
 
 class RunContext:
-    def __init__(self, run_id: str | None = None) -> None:
+    def __init__(self, run_id: str | None = None, *, parent: "RunContext | None" = None, worker_id: int = 0) -> None:
+        self.worker_id = worker_id
+        self.run_lock_fh = None
+        if parent is not None:
+            self.run_id = parent.run_id
+            self.run_dir = parent.run_dir
+            self.evidence_dir = parent.evidence_dir
+            self.cases_dir = parent.cases_dir
+            self.controls_dir = parent.controls_dir
+            self.measurements_dir = parent.measurements_dir
+            self.started_at = parent.started_at
+            self.tmp_dir = Path(tempfile.mkdtemp(prefix=f"pq-server-role-w{worker_id}-"))
+            self.proxy_bin = parent.proxy_bin
+            self.go_client_bin = parent.go_client_bin
+            self.proxy_build = parent.proxy_build
+            self.go_client_build = parent.go_client_build
+            self.openssh_client_image = parent.openssh_client_image
+            self.openssh_server_image = parent.openssh_server_image
+            self.openssl_image = parent.openssl_image
+            self.go_image = parent.go_image
+            self.as_of = parent.as_of
+            self.catalog_version = parent.catalog_version
+            self.harness_commit = parent.harness_commit
+            self._slug_local = threading.local()
+            self.subject_digests = parent.subject_digests
+            self.peer_versions = parent.peer_versions
+            self.peer_image_digests = parent.peer_image_digests
+            self.ssh_key_dir: Path | None = self.tmp_dir / "ssh-keys"
+            self.ssh_key_cache: dict[str, Any] = {}
+            self.network = f"pq-sr-net-{os.getpid()}-w{worker_id}-{uuid.uuid4().hex[:6]}"
+            self.proxy_dir = self.run_dir / "proxy" / f"worker-{worker_id}"
+            self.attempts_dir = self.proxy_dir / "attempts"
+            self.proxy_name = f"pq-sr-{os.getpid()}-w{worker_id}-proxy-{uuid.uuid4().hex[:6]}"
+            self.proxy_ip = ""
+            self.client_containers: dict[str, str] = {}
+            self.controls = parent.controls
+            self.raw_runs = parent.raw_runs
+            self._raw_runs_lock = parent._raw_runs_lock
+            self.subject_meta_cache = parent.subject_meta_cache
+            self._subject_meta_lock = parent._subject_meta_lock
+            self.start_shared()
+            return
         self.run_id = run_id or (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6])
         self.run_dir = RUNS_DIR / self.run_id
         if self.run_dir.exists():
@@ -1840,6 +2453,7 @@ class RunContext:
         self.measurements_dir = self.run_dir / "measurements"
         for path in (self.evidence_dir, self.cases_dir, self.controls_dir, self.measurements_dir):
             path.mkdir(parents=True, exist_ok=True)
+        self.started_at = now()
         self.tmp_dir = Path(tempfile.mkdtemp(prefix="pq-server-role-"))
         self.proxy_bin = build_go_binary(SERVER_ROLE_DIR / "attempt_proxy.go", "attempt_proxy")
         self.go_client_bin = build_go_binary(SERVER_ROLE_DIR / "reference_client.go", "reference_client")
@@ -1857,6 +2471,11 @@ class RunContext:
         openssl_digest = image_digest(self.openssl_image)
         go_digest = image_digest(self.go_image)
         openssh_digest = image_digest(self.openssh_client_image)
+        self.peer_image_digests = {
+            "openssl": openssl_digest,
+            "go": go_digest,
+            "openssh": openssh_digest,
+        }
         self.peer_versions = {
             "openssl": f"{OPENSSL_STACK} [{self.openssl_image} {openssl_digest}]",
             "go": f"{GO_STACK} [{self.go_image} {go_digest}; {self.go_client_build['summary']}]",
@@ -1873,6 +2492,9 @@ class RunContext:
         self.controls: dict[str, Any] = {}
         self.raw_runs: dict[str, dict[str, dict[str, list[dict[str, Any]]]]] = {}
         self._raw_runs_lock = threading.Lock()
+        self.subject_meta_cache: dict[tuple[str, str], dict[str, Any]] = {}
+        self._subject_meta_lock = threading.Lock()
+        acquire_run_lock(self)
         self.start_shared()
 
     def start_shared(self) -> None:
@@ -1883,7 +2505,6 @@ class RunContext:
         if self.ssh_key_dir is not None:
             self.ssh_key_dir.mkdir(parents=True, exist_ok=True)
             os.chmod(self.ssh_key_dir, 0o755)
-        tasks = []
         def start_proxy_container() -> None:
             docker(
                 "run", "-d", "--name", self.proxy_name,
@@ -1897,7 +2518,7 @@ class RunContext:
                 timeout=120,
             )
         def start_client(peer: str) -> None:
-            name = f"pq-sr-{os.getpid()}-client-{peer}-{uuid.uuid4().hex[:6]}"
+            name = f"pq-sr-{os.getpid()}-w{self.worker_id}-client-{peer}-{uuid.uuid4().hex[:6]}"
             args = [
                 "run", "-d", "--name", name,
                 "--network", self.network,
@@ -1940,13 +2561,20 @@ class RunContext:
     def slug(self, value: str) -> None:
         self._slug_local.value = value
 
-    def close(self) -> None:
+    def close_shared(self) -> None:
         for name in list(self.client_containers.values()):
             docker("rm", "-f", name, check=False, timeout=30)
+        self.client_containers.clear()
         if self.proxy_name:
             docker("rm", "-f", self.proxy_name, check=False, timeout=30)
-        docker("network", "rm", "-f", self.network, check=False, timeout=60)
+        if self.network:
+            docker("network", "rm", "-f", self.network, check=False, timeout=60)
+        self.proxy_ip = ""
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
+    def close(self) -> None:
+        self.close_shared()
+        release_run_lock(self)
 
 
 def harness_commit() -> str:
@@ -2172,24 +2800,52 @@ def measure_k2_tls(ctx: "RunContext", lab: RowLab, product, case, row_key: str) 
     )
 
 
-def reason_k4(peer_attempts: dict[str, list[dict[str, Any]]]) -> str:
-    for peer, items in peer_attempts.items():
-        for item in items:
-            if item.get("startup_failure"):
-                return str(item.get("error_text") or "subject server failed to start")
-        for item in items:
-            if item.get("reference_ok"):
-                g = selected_group_of(item)
-                if g not in ("MLKEM1024", "SecP384r1MLKEM1024"):
-                    return f"server negotiated {g or 'no group'} instead of MLKEM1024 or SecP384r1MLKEM1024"
-    detail = first_failure_reason(peer_attempts, {})
-    return f"MLKEM1024/SecP384r1MLKEM1024-only offer was rejected or failed: {detail}"
+K4_GROUPS = ("MLKEM1024", "SecP384r1MLKEM1024")
+
+
+def _is_mlkem1024(value: str) -> bool:
+    return "mlkem1024" in str(value or "").lower().replace("-", "").replace("_", "")
+
+
+def k4_outcome(
+    *,
+    protocol: str,
+    listed: list[str],
+    negotiated: list[str],
+    startup_error: str = "",
+    refusal_detail: str = "",
+) -> tuple[str, str, dict[str, Any]]:
+    """One K4 rule for TLS and SSH, taken from checks.yaml on main.
+
+    Pass only when ML-KEM-1024 is negotiated. A server implementation that does
+    not list/offer an ML-KEM-1024 method is not_tested, never fail. SSH never
+    fails on K4; TLS fails only when the implementation lists the group but
+    refuses to negotiate it.
+    """
+    listed = [str(item) for item in listed if str(item)]
+    negotiated = [str(item) for item in negotiated if str(item)]
+    extra = {
+        "listed_mlkem1024": listed,
+        "negotiated": negotiated,
+        "method": negotiated[0] if negotiated else "",
+    }
+    if startup_error:
+        return "could_not_test", startup_error, extra
+    if not listed:
+        if protocol == "ssh":
+            return "not_tested", "no ML-KEM-1024 key exchange method offered by this implementation", extra
+        return "not_tested", "no ML-KEM-1024 key exchange group offered by this implementation", extra
+    if negotiated and all(_is_mlkem1024(item) for item in negotiated):
+        return "pass", "", extra
+    if protocol == "ssh":
+        chosen = negotiated[0] if negotiated else "unknown"
+        return "not_tested", f"ML-KEM-1024 method offered ({', '.join(listed)}) but default negotiation selected {chosen}", extra
+    detail = refusal_detail or (f"negotiated {negotiated[0]}" if negotiated else "no handshake")
+    return "fail", f"ML-KEM-1024 group listed ({', '.join(listed)}) but not negotiated: {detail}", extra
 
 
 def predicate_k4(run_item: dict[str, Any]) -> bool:
-    return bool(run_item.get("reference_ok")) and selected_group_of(run_item) in (
-        "MLKEM1024", "SecP384r1MLKEM1024"
-    )
+    return bool(run_item.get("reference_ok")) and selected_group_of(run_item) in K4_GROUPS
 
 
 def measure_k4_tls(ctx: "RunContext", lab: RowLab, product, case, row_key: str) -> dict[str, Any]:
@@ -2203,16 +2859,80 @@ def measure_k4_tls(ctx: "RunContext", lab: RowLab, product, case, row_key: str) 
         else:
             runs = run_standard_tls_peer(ctx, lab, product, case, row_key, "K4", peer, mode="k4")
         peer_attempts[peer] = runs
-    chosen = []
-    for items in peer_attempts.values():
-        for item in items:
-            g = selected_group_of(item)
-            if g and g not in chosen:
+    chosen: list[str] = []
+    refusal_evidence: list[dict[str, Any]] = []
+    peer_results: dict[str, str] = {}
+    peer_reasons: dict[str, str] = {}
+    for peer, items in peer_attempts.items():
+        startup = next((str(item.get("error_text") or "subject server failed to start") for item in items if item.get("startup_failure")), "")
+        negotiated = [selected_group_of(item) for item in items if item.get("reference_ok") and selected_group_of(item)]
+        for g in negotiated:
+            if g not in chosen:
                 chosen.append(g)
-    return evaluate_tls_check(
-        ctx, "K4", row_key, peer_attempts, predicate_k4, reason_k4,
-        extra={"chosen_group": chosen[0] if chosen else "", "selected_groups": chosen},
+        listed = [g for g in negotiated if g in K4_GROUPS]
+        detail = ""
+        for item in items:
+            if item.get("startup_failure"):
+                continue
+            if item.get("reference_ok") and selected_group_of(item) in K4_GROUPS:
+                continue
+            alert = first_alert_text(item)
+            detail = alert or str(item.get("error_text") or "handshake failed")
+            refusal_evidence.append({
+                "peer": peer,
+                "attempt": item.get("attempt"),
+                "attempt_id": item.get("attempt_id"),
+                "error": detail,
+                "evidence": evidence_paths_for([item]),
+            })
+            break
+        result, reason, extra = k4_outcome(
+            protocol="tls",
+            listed=listed,
+            negotiated=negotiated,
+            startup_error=startup,
+            refusal_detail=detail,
+        )
+        peer_results[peer] = result
+        if reason:
+            peer_reasons[peer] = reason
+    if any(v == "could_not_test" for v in peer_results.values()):
+        result = "could_not_test"
+        reason = next((peer_reasons.get(p) or next((str(i.get("error_text") or "") for i in peer_attempts[p] if i.get("startup_failure")), "") for p in peer_attempts if peer_results.get(p) == "could_not_test"), "subject server failed to start")
+    elif all(v == "pass" for v in peer_results.values()):
+        result = "pass"
+        reason = ""
+    else:
+        result = "not_tested"
+        reason = next((peer_reasons.get(p) for p in ("openssl", "go") if peer_reasons.get(p)), "no ML-KEM-1024 key exchange group offered by this implementation")
+    peers = []
+    for peer, items in peer_attempts.items():
+        r = peer_results.get(peer, "not_tested")
+        entry: dict[str, Any] = {
+            "stack": peer_stack(peer),
+            "result": r,
+            "evidence": evidence_paths_for(items),
+        }
+        if r != "pass":
+            entry["reason"] = peer_reasons.get(peer) or reason
+        peers.append(entry)
+    payload = make_payload(
+        "K4", row_key, ctx,
+        result=result,
+        peers=peers,
+        runs=peer_attempts,
+        controls_passed=True,
+        reason=reason if result != "pass" else None,
+        extra={
+            "chosen_group": chosen[0] if chosen else "",
+            "selected_groups": chosen,
+            "refusal_evidence": refusal_evidence,
+            "rule": "checks.yaml K4: pass only when ML-KEM-1024 is negotiated; not listed is not_tested, never fail",
+        },
     )
+    if result == "pass":
+        payload.pop("reason", None)
+    return payload
 
 
 def k3_hrr_predicate(item: dict[str, Any]) -> bool:
@@ -3140,7 +3860,7 @@ def a5_rejection_refused(run_item: dict[str, Any]) -> bool:
 
 def measure_a5_tls(ctx: "RunContext", lab: RowLab, product, case, row_key: str) -> dict[str, Any]:
     product_id = str(product["id"])
-    config_name = {"nginx": "mtls.conf", "apache-httpd": "mtls.conf", "haproxy": "mtls.cfg"}.get(product_id, "")
+    config_name = PRODUCT_MTLS_CONFIG.get(product_id, "")
     all_runs: dict[str, list[dict[str, Any]]] = {"openssl": [], "go": []}
     main_items: dict[str, list[dict[str, Any]]] = {}
     control_items: dict[str, list[dict[str, Any]]] = {}
@@ -3746,9 +4466,7 @@ def k4_ssh_outcome(runs: list[dict[str, Any]]) -> tuple[str, str, dict[str, Any]
     """One K4 rule on SSH: pass only when an ML-KEM-1024 kex method is offered and negotiated; never fail."""
     kex_lists = [list((item.get("client_details") or {}).get("server_kex_algorithms") or []) for item in runs]
     all_kex = list(dict.fromkeys(k for lst in kex_lists for k in lst))
-    mlkem1024_offered = [
-        k for k in all_kex if "mlkem1024" in k.lower().replace("-", "").replace("_", "")
-    ]
+    mlkem1024_offered = [k for k in all_kex if _is_mlkem1024(k)]
     negotiated = [str((item.get("client_details") or {}).get("kex_algorithm") or "") for item in runs]
     extra = {
         "ssh_kex": all_kex,
@@ -3763,17 +4481,18 @@ def k4_ssh_outcome(runs: list[dict[str, Any]]) -> tuple[str, str, dict[str, Any]
         return "could_not_test", detail, extra
     if not all_kex:
         return "not_tested", "SSH server kex list not captured", extra
-    if not mlkem1024_offered:
-        return "not_tested", "no ML-KEM-1024 key exchange method offered by this implementation", extra
-    if negotiated and all(item.get("reference_ok") for item in runs) and all(
-        "mlkem1024" in m.lower().replace("-", "").replace("_", "") for m in negotiated
-    ):
-        return "pass", "", extra
     if any(not item.get("reference_ok") for item in runs):
         detail = next((str(item.get("error_text") or "") for item in runs if not item.get("reference_ok") and item.get("error_text")), "handshake failed")
+        if not mlkem1024_offered:
+            return "not_tested", "no ML-KEM-1024 key exchange method offered by this implementation", extra
         return "not_tested", f"ML-KEM-1024 method offered but SSH handshake failed: {detail}", extra
-    chosen = negotiated[0] if negotiated else "unknown"
-    return "not_tested", f"ML-KEM-1024 method offered ({', '.join(mlkem1024_offered)}) but default negotiation selected {chosen}", extra
+    result, reason, outcome_extra = k4_outcome(
+        protocol="ssh",
+        listed=mlkem1024_offered,
+        negotiated=negotiated,
+    )
+    extra.update(outcome_extra)
+    return result, reason, extra
 
 
 def measure_ssh_k4(ctx: "RunContext", lab: RowLab, product, case, row_key: str) -> dict[str, Any]:
@@ -4362,8 +5081,7 @@ def apply_controls(ctx: "RunContext", row_key: str, checks: dict[str, dict[str, 
 def prestart_tls_subjects(ctx: "RunContext", lab: RowLab, product, case, row_key: str) -> None:
     slug = row_key.replace("/", "-")
     product_id = str(product["id"])
-    config_name_by_product = {"nginx": "mtls.conf", "apache-httpd": "mtls.conf", "haproxy": "mtls.cfg"}
-    mtls_config = config_name_by_product.get(product_id, "")
+    mtls_config = PRODUCT_MTLS_CONFIG.get(product_id, "")
     specs: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     def add(check_id: str, peer: str, *, cert_dir: Path = CLASSICAL_DIR, mtls: bool = False, config_name: str = "", label: str = "") -> None:
         key = (check_id, peer, str(cert_dir), bool(mtls), config_name, label)
@@ -4426,6 +5144,8 @@ def measure_row(ctx: "RunContext", product: dict[str, Any], case: dict[str, Any]
     product_id = str(product["id"])
     protocol = "ssh" if product_id == "openssh" else "tls"
     role = "server"
+    subject_meta = probe_product_metadata(ctx, product, case)
+    ctx.subject_digests[row_key] = str(subject_meta.get("subject_image_digest") or "")
     lab = RowLab(ctx, slug)
     checks_def = index_profile.load_checks()
     try:
@@ -4482,6 +5202,9 @@ def measure_row(ctx: "RunContext", product: dict[str, Any], case: dict[str, Any]
         apply_controls(ctx, row_key, checks)
         # Reason gate: every non-pass cell must carry its own non-empty specific reason.
         require_cell_reasons(checks)
+        row_prov, cell_provs = attach_row_provenance(
+            ctx, row_key, product, case, checks, subject_meta, protocol=protocol,
+        )
         level_result = compute_level_result(checks, role, protocol)
         levels = level_result["levels"]
         higher_parameter_sets = level_result["higher_parameter_sets"]
@@ -4498,6 +5221,9 @@ def measure_row(ctx: "RunContext", product: dict[str, Any], case: dict[str, Any]
             "harness": "server-role",
             "run_id": ctx.run_id,
             "measured_at": now(),
+            "row_provenance": row_prov,
+            "config_label": row_prov.get("config_label"),
+            "config_hash": row_prov.get("config_hash"),
         }
         measurement = {
             "format": "postquantumindex-server-role-measurement/1",
@@ -4513,6 +5239,9 @@ def measure_row(ctx: "RunContext", product: dict[str, Any], case: dict[str, Any]
             "checks": checks,
             "levels": levels,
             "higher_parameter_sets": higher_parameter_sets,
+            "row_provenance": row_prov,
+            "cell_provenance": cell_provs,
+            "subject_metadata": subject_meta,
         }
         mpath = ctx.measurements_dir / f"{slug}.json"
         write_once(mpath, json.dumps(measurement, indent=2, sort_keys=False) + "\n")
@@ -5180,6 +5909,7 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
         "certificate_origin": [],
         "attempt_attribution": [],
         "not_derived": [],
+        "evidence_or_source": [],
     }
     expected_run_id = run_id or (ctx.run_id if ctx is not None else "")
     run_root = (RUNS_DIR / expected_run_id) if expected_run_id else None
@@ -5213,6 +5943,16 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
                 violations["not_derived"].append({
                     "row": key, "check": cid, "result": result, "source": prov.get("source"),
                 })
+            if result in ("pass", "fail", "deprecated", "not_in_nist_catalog", "interop_gap"):
+                evidence = [str(item) for item in (payload.get("evidence") or []) if str(item).strip()]
+                snapshot_source = str(prov.get("source") or "") == "snapshot"
+                measured_at = str(payload.get("measured_at") or "").strip()
+                if not evidence and not (snapshot_source and measured_at):
+                    violations["evidence_or_source"].append({
+                        "row": key, "check": cid, "result": result,
+                        "evidence": "none", "source": str(prov.get("source") or ""),
+                        "measured_at": measured_at,
+                    })
             if result == "fail":
                 ev = [str(p) for p in (payload.get("evidence") or [])]
                 existing = [p for p in ev if p and (ROOT / p).is_file()]
@@ -5375,7 +6115,9 @@ def select_smoke_rows(products: list[dict[str, Any]], row_keys: set[str] | None 
     out: list[tuple[dict[str, Any], dict[str, Any], str]] = []
     for product in products:
         pid = str(product.get("id") or "")
-        if pid not in SMOKE_PRODUCTS:
+        if row_keys is None and pid not in SMOKE_PRODUCTS:
+            continue
+        if row_keys is not None and pid not in SUPPORTED_PRODUCTS:
             continue
         cases = [
             c for c in (product.get("cases") or [])
@@ -5406,9 +6148,27 @@ def select_smoke_rows(products: list[dict[str, Any]], row_keys: set[str] | None 
         if row_keys and key not in row_keys:
             continue
         out.append((product, chosen, key))
-    order = {pid: idx for idx, pid in enumerate(SMOKE_PRODUCTS)}
+    order = {pid: idx for idx, pid in enumerate(SMOKE_PRODUCTS + BATCH_S1_PRODUCTS + BATCH_S2_PRODUCTS)}
     out.sort(key=lambda item: order.get(str(item[0].get("id")), 99))
     return out
+
+
+def latest_server_row_key(product: dict[str, Any]) -> str:
+    """Return the row key for the latest stable version of a server product."""
+    cases = [
+        c for c in (product.get("cases") or [])
+        if isinstance(c, dict) and c.get("role") == "server"
+        and c.get("harness") in ("server-tls", "server-ssh")
+        and str(c.get("config") or "default") == "default"
+    ]
+    if not cases:
+        return ""
+    latest_ver = str(lib.latest_version(product) or "")
+    latest_cases = [c for c in cases if str(c.get("version")) == latest_ver]
+    if not latest_cases:
+        latest_cases = cases
+    # Prefer the first variant in the product file (the documented default image).
+    return lib.case_key(product, latest_cases[0])
 
 
 def counts_table(cases: dict[str, dict[str, Any]]) -> dict[str, dict[str, int]]:
@@ -5450,11 +6210,8 @@ def write_case_files(
 
 
 def validate_worker_count(workers: int) -> None:
-    if workers != 1:
-        raise ValueError(
-            "--workers > 1 is not supported: the shared attempt proxy and reference-client "
-            "containers are single-worker; run with --workers 1"
-        )
+    if workers < 1 or workers > 10:
+        raise ValueError("--workers must be between 1 and 10; each worker owns its own proxy and reference-client containers")
 
 
 def current_branch() -> str:
@@ -5557,7 +6314,16 @@ def main() -> int:
     if not selected:
         raise SystemExit("no server rows selected")
     ctx = RunContext(args.run_id or None)
+    worker_ctxs: list[RunContext] = []
     try:
+        def _stop_on_signal(signum: int, _frame: Any) -> None:
+            write_interrupted_marker(ctx, f"stopped by signal {signum}")
+            raise SystemExit(3)
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            try:
+                signal.signal(sig, _stop_on_signal)
+            except (OSError, ValueError):
+                pass
         write_json(ctx.run_dir / "run-meta.json", {
             "format": "postquantumindex-server-role-run/1",
             "run_id": ctx.run_id,
@@ -5567,40 +6333,69 @@ def main() -> int:
             "rows": [key for _, _, key in selected],
             "products": [str(p["id"]) for p, _, _ in selected],
             "reference_peers": ctx.peer_versions,
+            "reference_peer_image_digests": ctx.peer_image_digests,
             "reference_peer_build_info": ctx.go_client_build,
             "attempt_proxy_build_info": ctx.proxy_build,
             "profile_version": "1.2",
             "level_rule": "shared index_profile.compute_profile_levels",
+            "workers": args.workers,
+            "run_lock": rel(RUN_LOCK_PATH),
             "started_at": now(),
         })
-        print(f"[start] run_id={ctx.run_id} rows={len(selected)} harness_commit={ctx.harness_commit}", flush=True)
+        print(f"[start] run_id={ctx.run_id} rows={len(selected)} workers={args.workers} harness_commit={ctx.harness_commit}", flush=True)
         ctx.controls = run_server_controls(ctx)
         print(f"[controls] passed={ctx.controls.get('passed')} checks={len(ctx.controls.get('checks', {}))}", flush=True)
+        ctx.close_shared()
+        n_workers = max(1, min(args.workers, len(selected)))
+        for idx in range(n_workers):
+            worker_ctxs.append(RunContext(parent=ctx, worker_id=idx))
+        worker_queue: queue.Queue[RunContext] = queue.Queue()
+        for wctx in worker_ctxs:
+            worker_queue.put(wctx)
         cases: dict[str, dict[str, Any]] = {}
         failures: list[dict[str, str]] = []
-        if args.workers > 1 and len(selected) > 1:
-            def run_one(item):
-                product, case, key = item
-                return key, measure_row(ctx, product, case, key)
-            with concurrent.futures.ThreadPoolExecutor(max_workers=min(args.workers, len(selected))) as pool:
+        repair_command = "python3 scripts/server_role_harness.py --rows {key} --workers 1"
+
+        def record_row(key: str, entry: dict[str, Any]) -> None:
+            cases[key] = entry
+            bad = [cid for cid, cell in (entry.get("checks") or {}).items() if isinstance(cell, dict) and cell.get("result") == "could_not_test"]
+            if bad:
+                reason = str((entry["checks"][bad[0]] or {}).get("reason") or "could_not_test")
+                append_repair_queue(ctx, key, repair_command.format(key=key), f"{bad[0]}: {reason}")
+            print(f"[row] {key} done", flush=True)
+
+        def run_one(item):
+            product, case, key = item
+            wctx = worker_queue.get()
+            try:
+                return key, measure_row(wctx, product, case, key)
+            finally:
+                worker_queue.put(wctx)
+
+        if n_workers > 1 and len(selected) > 1:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=n_workers) as pool:
                 futs = {pool.submit(run_one, item): item for item in selected}
                 for fut in concurrent.futures.as_completed(futs):
                     product, case, key = futs[fut]
                     try:
                         _key, entry = fut.result()
-                        cases[_key] = entry
-                        print(f"[row] {_key} done", flush=True)
+                        record_row(_key, entry)
                     except Exception as exc:  # noqa: BLE001
                         failures.append({"key": key, "error": repr(exc)})
+                        append_repair_queue(ctx, key, repair_command.format(key=key), repr(exc))
                         print(f"[row] {key} ERROR {exc!r}", flush=True)
         else:
             for product, case, key in selected:
                 try:
-                    entry = measure_row(ctx, product, case, key)
-                    cases[key] = entry
-                    print(f"[row] {key} done", flush=True)
+                    wctx = worker_queue.get()
+                    try:
+                        entry = measure_row(wctx, product, case, key)
+                    finally:
+                        worker_queue.put(wctx)
+                    record_row(key, entry)
                 except Exception as exc:  # noqa: BLE001
                     failures.append({"key": key, "error": repr(exc)})
+                    append_repair_queue(ctx, key, repair_command.format(key=key), repr(exc))
                     print(f"[row] {key} ERROR {exc!r}", flush=True)
         write_case_files(ctx, selected, cases)
         baseline_cases: dict[str, dict[str, Any]] = {}
@@ -5621,27 +6416,32 @@ def main() -> int:
             "evaluations": [{"phase": "final", **health}],
         })
         table = counts_table(cases)
+        repair_path = ctx.run_dir / "repair-queue.json"
         summary = {
             "run_id": ctx.run_id,
             "harness_commit": ctx.harness_commit,
             "profile_version": "1.2",
             "level_rule": "shared index_profile.compute_profile_levels",
+            "workers": n_workers,
             "rows": len(cases),
             "selected_rows": [key for _, _, key in selected],
             "cells_total": len(selected) * len(CHECK_IDS),
             "rows_ok": len(cases),
             "rows_failed": len(failures),
             "failures": failures,
+            "repair_queue": rel(repair_path) if repair_path.is_file() else "",
             "result_counts_per_check": table,
             "level_results": {
                 key: {
                     "levels": cases[key].get("levels"),
                     "higher_parameter_sets": cases[key].get("higher_parameter_sets"),
+                    "row_provenance": cases[key].get("row_provenance"),
                 }
                 for key in [k for _, _, k in selected if k in cases]
             },
             "reference_peer_build_info": ctx.go_client_build,
             "attempt_proxy_build_info": ctx.proxy_build,
+            "reference_peer_image_digests": ctx.peer_image_digests,
             "gates": {name: len(items) for name, items in gate.items()},
             "health_gate": health,
             "controls_passed": bool(ctx.controls.get("passed")),
@@ -5653,19 +6453,36 @@ def main() -> int:
         }
         write_json(ctx.run_dir / "summary.json", summary)
         if not args.skip_report:
-            report = write_track_report(ctx, selected, cases, summary)
+            report = write_track_report(ctx, selected, cases, summary, report_path=ctx.run_dir / "report.md")
             print(f"[report] {rel(report)}", flush=True)
         print(json.dumps(summary, indent=2), flush=True)
+        exit_code = 0
         if failures:
-            return 1
-        if any(gate.values()):
-            return 2
-        if not health.get("passed"):
-            return 3
-        if not ctx.controls.get("passed"):
-            return 4
-        return 0
+            exit_code = 1
+        elif any(gate.values()):
+            exit_code = 2
+        elif not health.get("passed"):
+            exit_code = 3
+        elif not ctx.controls.get("passed"):
+            exit_code = 4
+        if exit_code != 0:
+            write_interrupted_marker(
+                ctx,
+                f"run stopped with exit code {exit_code}",
+                at_row=len(cases),
+                violations=health.get("violations") or [],
+            )
+        return exit_code
+    except BaseException as exc:
+        if not isinstance(exc, SystemExit):
+            write_interrupted_marker(ctx, f"uncaught exception: {exc!r}")
+        raise
     finally:
+        for wctx in worker_ctxs:
+            try:
+                wctx.close()
+            except Exception:  # noqa: BLE001
+                pass
         ctx.close()
 
 

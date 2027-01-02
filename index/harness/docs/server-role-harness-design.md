@@ -24,13 +24,14 @@
 - **K3:** reference client offers `X25519MLKEM768` in `supported_groups` with only
   a classical key share (custom ClientHello), forcing HelloRetryRequest and then a
   hybrid handshake; pass only when HRR is observed and the hybrid is negotiated.
-- **K4:** one rule for TLS and SSH: pass only when the server negotiates a pure
-  ML-KEM-1024 key exchange (`MLKEM1024` or `SecP384r1MLKEM1024` for TLS when
-  offered; an ML-KEM-1024 method in the server's own kex list for SSH). On TLS a
-  server that rejects the offered K4-only handshake is `fail`; on SSH a server
-  whose kex list has no ML-KEM-1024 method is `not_tested` with reason "no
-  ML-KEM-1024 key exchange method offered by this implementation" and never
-  `fail`. A startup failure is `could_not_test`.
+- **K4:** one rule for TLS and SSH, taken from `checks.yaml` on main: pass only
+  when the server negotiates a pure ML-KEM-1024 key exchange (`MLKEM1024` or
+  `SecP384r1MLKEM1024` for TLS when offered; an ML-KEM-1024 method in the
+  server's own kex list for SSH). When the implementation does not list/offer an
+  ML-KEM-1024 method the result is `not_tested` with reason "no ML-KEM-1024 key
+  exchange method offered by this implementation", never `fail`; SSH never
+  fails on K4. A TLS server that lists the group but refuses to negotiate it is
+  `fail` with refusal evidence. A startup failure is `could_not_test`.
 - **A4:** reference client trusts the ML-DSA test chain and validates the server
   CertificateVerify signature algorithm from the handshake; record the exact
   signature and certificate key.
@@ -79,9 +80,11 @@
   settings with the classical P-384 reference certificate. A, C2 and C3
   configurations are stated per check. One fresh subject container is created per
   configuration and reused only across the three repeats. No session resumption:
-  each attempt uses a new client process. The smoke runner is single-worker
-  (`--workers 1`); a shared attempt proxy and reference-client containers cannot
-  safely attribute concurrent rows.
+  each attempt uses a new client process. Each worker owns its own Docker
+  network, attempt proxy and reference-client containers, so `--workers 4` can
+  attribute concurrent rows safely. Every cell records `product_default`,
+  `harness_tls` or `harness_mtls` with the config hash; K checks run on the
+  product's own default group list only.
 - Each check gets a positive control (known-good OpenSSL 3.5 server config) and a
   negative control (feature removed/misconfigured). The committed test for every
   check makes the check fail on its negative control and pass on its positive

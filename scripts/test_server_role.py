@@ -503,9 +503,17 @@ class ServerRoleCheckControlTests(unittest.TestCase):
         self.assertIn("default negotiation selected", reason)
         startup = [{"startup_failure": True, "error_text": "startup failed"}]
         self.assertEqual(h.k4_ssh_outcome(startup)[0], "could_not_test")
+        # One rule for TLS: not listed/not negotiated is not_tested, never fail.
+        result, reason, _ = h.k4_outcome(protocol="tls", listed=[], negotiated=[], refusal_detail="handshake failure")
+        self.assertEqual(result, "not_tested")
+        self.assertIn("no ML-KEM-1024", reason)
+        result, reason, _ = h.k4_outcome(protocol="tls", listed=["MLKEM1024"], negotiated=["MLKEM1024"])
+        self.assertEqual((result, reason), ("pass", ""))
+        result, reason, _ = h.k4_outcome(protocol="tls", listed=["MLKEM1024"], negotiated=["X25519"])
+        self.assertEqual(result, "fail")
         note = (ROOT / "index" / "harness" / "docs" / "server-role-harness-design.md").read_text(encoding="utf-8")
         self.assertIn("one rule for TLS and SSH", note)
-        self.assertIn("never\n  `fail`", note)
+        self.assertIn("never `fail`", note)
 
     def test_mysql_preamble_is_implemented_for_both_reference_clients_and_proxy(self) -> None:
         self.assertEqual(h.subject_preamble("mysql"), "mysql")
@@ -569,10 +577,13 @@ class ServerRoleCheckControlTests(unittest.TestCase):
         self.assertEqual(c3_img["result"], "not_tested")
         self.assertIn("base image", c2_img["reason"])
 
-    def test_single_worker_guard_case_file_aggregation_and_report_levels(self) -> None:
+    def test_worker_count_guard_case_file_aggregation_and_report_levels(self) -> None:
         h.validate_worker_count(1)
+        h.validate_worker_count(4)
         with self.assertRaises(ValueError):
-            h.validate_worker_count(2)
+            h.validate_worker_count(0)
+        with self.assertRaises(ValueError):
+            h.validate_worker_count(11)
         with tempfile.TemporaryDirectory() as tmp:
             ctx = SimpleNamespace(
                 run_id="run123", harness_commit="abc", catalog_version="0.1.0",
@@ -610,6 +621,136 @@ class ServerRoleCheckControlTests(unittest.TestCase):
         # M2 is not measurable now. Therefore all applicable server checks are listed.
         server_applicable = {"K1", "K2", "K3", "K4", "A4", "A5", "A6", "R1", "C1", "C2", "C3", "C5", "S1", "S3"}
         self.assertEqual(covered, server_applicable)
+
+
+class ServerRoleProvenanceAndGateTests(unittest.TestCase):
+    def _ctx(self) -> SimpleNamespace:
+        return SimpleNamespace(
+            harness_commit="abc123",
+            run_id="run-test",
+            catalog_version="0.1.0",
+            peer_versions={"openssl": "OpenSSL 3.5.10 [img sha256:aaa]", "go": "Go 1.27.5 [img sha256:bbb]"},
+            peer_image_digests={"openssl": "sha256:aaa", "go": "sha256:bbb", "openssh": "sha256:ccc"},
+            go_client_build={"summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none"},
+            proxy_build={"summary": "proxy"},
+            raw_runs={},
+            _raw_runs_lock=threading.Lock(),
+            subject_meta_cache={},
+            _subject_meta_lock=threading.Lock(),
+        )
+
+    def _product(self) -> dict:
+        return {"id": "nginx"}
+
+    def _case(self) -> dict:
+        return {"platform": "docker.io/library/nginx:1.31"}
+
+    def _meta(self) -> dict:
+        return {
+            "subject_image_digest": "sha256:ddd",
+            "product_version": "1.31.11",
+            "product_version_raw": "nginx version: nginx/1.31.11",
+            "version_command": "nginx -v 2>&1",
+            "tls_library": "OpenSSL",
+            "tls_library_version": "3.5.10",
+            "tls_library_raw": "OpenSSL 3.5.10 1 Dec 2026",
+            "tls_library_command": "openssl version",
+            "product_default_config_files": {"/etc/nginx/nginx.conf": "a" * 64},
+        }
+
+    def test_provenance_per_row_and_cell_and_reuse_key(self) -> None:
+        ctx = self._ctx()
+        prov = h.server_cell_provenance(
+            ctx, "nginx/1.31/server/default/debian", "K1",
+            self._product(), self._case(), self._meta(),
+            config_label="harness_tls", config_files={"default.conf": "b" * 64},
+        )
+        for field in (
+            "subject_image_digest", "product_version", "tls_library", "tls_library_version",
+            "config_hash", "config_files", "reference_peer_image_digests",
+            "check_definition_hash", "fixtures_hash", "catalog_version", "cell_cache_key",
+        ):
+            self.assertIn(field, prov)
+            self.assertTrue(prov[field], field)
+        self.assertEqual(prov["config_label"], "harness_tls")
+        self.assertEqual(prov["reference_peer_image_digests"]["openssl"], "sha256:aaa")
+        self.assertEqual(prov["catalog_version"], "0.1.0")
+        base_key = prov["cell_cache_key"]
+        changed = dict(prov)
+        changed["subject_image_digest"] = "sha256:other"
+        changed.pop("cell_cache_key", None)
+        changed.pop("reuse_key", None)
+        self.assertNotEqual(h.sha256_json(changed), base_key)
+        self.assertFalse(h.is_reusable({"cell_provenance": prov, "evidence": []}, {**prov, "cell_cache_key": "different"}))
+        row_prov = h.server_row_provenance(
+            ctx, "nginx/1.31/server/default/debian", self._product(), self._case(), self._meta(),
+            protocol="tls", config_label="harness_tls", config_files={"default.conf": "b" * 64},
+        )
+        self.assertIn("row_cache_key", row_prov)
+        self.assertEqual(row_prov["subject_image_digest"], "sha256:ddd")
+
+    def test_every_cell_records_config_label_and_hash(self) -> None:
+        ctx = self._ctx()
+        checks = {cid: minimal_not_applicable() for cid in h.CHECK_IDS}
+        checks["K1"] = {"result": "pass", "evidence": ["x"], "cell_provenance": {"source": "measured"}}
+        checks["A5"] = {"result": "pass", "evidence": ["x"], "cell_provenance": {"source": "measured"}}
+        checks["C2"] = {"result": "not_tested", "reason": "certificate supplied by the harness", "evidence": [], "cell_provenance": {"source": "not_tested"}}
+        row_prov, provs = h.attach_row_provenance(
+            ctx, "nginx/1.31/server/default/debian", self._product(), self._case(),
+            checks, self._meta(), protocol="tls",
+        )
+        self.assertEqual(row_prov["config_label"], "harness_tls")
+        for cid, cell in checks.items():
+            self.assertIn(cell.get("config_label"), ("product_default", "harness_tls", "harness_mtls"), cid)
+            self.assertTrue(cell.get("config_hash"), cid)
+            self.assertTrue(cell.get("cell_provenance", {}).get("config_hash"), cid)
+        self.assertEqual(checks["A5"]["config_label"], "harness_mtls")
+        self.assertEqual(checks["C2"]["config_label"], "product_default")
+        self.assertEqual(checks["K1"]["config_label"], "harness_tls")
+        self.assertEqual(checks["K1"]["cell_provenance"]["group_list_source"], "product_default")
+        ssh_checks = {cid: minimal_not_applicable() for cid in h.CHECK_IDS}
+        ssh_row, _ = h.attach_row_provenance(
+            ctx, "openssh/10/server/default/alpine-test", {"id": "openssh"},
+            {"platform": "dockerfile:index/harness/server-ssh/openssh/Dockerfile"},
+            ssh_checks, self._meta(), protocol="ssh",
+        )
+        self.assertEqual(ssh_row["config_label"], "product_default")
+        self.assertTrue(all(cell["config_label"] == "product_default" for cell in ssh_checks.values()))
+
+    def test_k_check_rejects_harness_supplied_group_list(self) -> None:
+        with self.assertRaises(RuntimeError):
+            h.assert_k_default_groups("K1", {"bad.conf": "ssl_ecdh_curve X25519MLKEM768;"})
+        with self.assertRaises(RuntimeError):
+            h.assert_k_default_groups("K4", {"bad.sh": "exec server --groups MLKEM1024"})
+        h.assert_k_default_groups("A4", {"ok.conf": "ssl_ecdh_curve X25519MLKEM768;"})
+        h.assert_k_default_groups("K1", h.harness_config_texts("nginx"))
+
+    def test_evidence_or_source_gate_rejects_positive_without_evidence(self) -> None:
+        k1 = {
+            "result": "pass", "reason": "", "evidence": [],
+            "peers": [{"stack": "OpenSSL 3.5.10", "result": "pass"}],
+            "repeats": 1, "controls_passed": True,
+            "cell_provenance": {"source": "measured", "harness_commit": "test", "run_id": "r"},
+        }
+        gate = h.server_consistency_gate({"row/key": valid_case({"K1": k1})}, run_id="r")
+        self.assertEqual(len(gate["evidence_or_source"]), 1)
+        self.assertEqual(gate["evidence_or_source"][0]["check"], "K1")
+        k1["evidence"] = ["some/evidence.txt"]
+        gate2 = h.server_consistency_gate({"row/key": valid_case({"K1": k1})}, run_id="r")
+        self.assertEqual(gate2["evidence_or_source"], [])
+
+    def test_interrupted_marker_preserves_run_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp) / "run-123"
+            run_dir.mkdir()
+            ctx = SimpleNamespace(run_id="run-123", run_dir=run_dir, started_at="2027-01-02T00:00:00Z")
+            h.write_interrupted_marker(ctx, "stopped by signal 15", at_row=2)
+            self.assertTrue((run_dir / "INTERRUPTED.json").is_file())
+            self.assertTrue((run_dir / "INTERRUPTED.md").is_file())
+            self.assertTrue(run_dir.is_dir())
+            payload = json.loads((run_dir / "INTERRUPTED.json").read_text(encoding="utf-8"))
+            self.assertEqual(payload["reason"], "stopped by signal 15")
+            self.assertEqual(payload["at_row"], 2)
 
 
 if __name__ == "__main__":
