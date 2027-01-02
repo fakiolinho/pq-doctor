@@ -23,7 +23,17 @@ import index_profile  # noqa: E402
 import measure_profile_checks as mpc  # noqa: E402
 import measure_profile_1_1 as mp11  # noqa: E402
 
-CHECKS = ("K2", "K3", "A5", "A6", "A3", "C4", "C6")
+CHECKS = ("K1", "K2", "K3", "A5", "A6", "A1", "A2", "A3", "C4", "C6", "C1", "C5")
+V2_FIELDS = {
+    "K1": "default_handshake",
+    "K2": "pq_only_handshake",
+    "K3": "retry_handshake",
+    "A5": "mtls_handshake",
+    "A1": "client_signature_algorithms",
+    "A2": "mldsa_chain_handshake",
+    "C1": "classical_tier",
+    "C5": "mitigate_now",
+}
 _CHECKS_CACHE: list[dict[str, Any]] | None = None
 _FIXTURE_CACHE: dict[str, str] = {}
 _CACHE_LOCK = threading.Lock()
@@ -184,12 +194,14 @@ def certificate_fixture_hash(check_id: str) -> str:
     if cached:
         return cached
     tls = ROOT / "index" / "harness" / "tls"
-    if check_id in ("K2", "K3", "C4", "C6"):
+    if check_id in ("K1", "K2", "K3", "C4", "C6", "A1", "C1", "C5"):
         dirs = [tls / "reference-classical-p384"]
     elif check_id == "A5":
         dirs = [tls / "mtls"]
     elif check_id == "A3":
         dirs = [tls / "mldsa-mixed-p384"]
+    elif check_id == "A2":
+        dirs = [tls / "mldsa"]
     elif check_id == "A6":
         dirs = [tls / "mldsa44", tls / "mldsa", tls / "mldsa87"]
     else:
@@ -201,7 +213,41 @@ def certificate_fixture_hash(check_id: str) -> str:
 
 
 def reference_server_config_hash(check_id: str) -> str:
-    if check_id == "K2":
+    if check_id == "K1":
+        config = {
+            "peers": ["openssl", "go"],
+            "openssl": {"mode": "plain", "groups": "default (unrestricted)", "server_groups": list(mpc.OPENSSL_DEFAULT_GROUPS)},
+            "go": {"mode": "plain", "groups": "default (unrestricted)", "server_groups": list(mpc.GO_DEFAULT_GROUPS)},
+            "cert": "reference-classical-p384",
+        }
+    elif check_id == "A1":
+        config = {
+            "peers": ["openssl", "go"],
+            "mode": "plain",
+            "cert": "reference-classical-p384",
+            "capture": "proxy_clienthello_signature_algorithms",
+            "derived_from": "K1",
+        }
+    elif check_id == "A2":
+        config = {
+            "peers": ["openssl", "go"],
+            "mode": "plain",
+            "cert": "mldsa",
+            "chain": "all-ML-DSA ML-DSA-65",
+        }
+    elif check_id == "C1":
+        config = {
+            "derived_from": "K1",
+            "server_groups": {"openssl": list(mpc.OPENSSL_DEFAULT_GROUPS), "go": list(mpc.GO_DEFAULT_GROUPS)},
+            "catalog": "NIST classical tier at judging date",
+        }
+    elif check_id == "C5":
+        config = {
+            "derived_from": "K1",
+            "measured": "ClientHello signature_algorithms/supported_groups",
+            "unmeasured": "TLS 1.2 handshake and IKE evidence",
+        }
+    elif check_id == "K2":
         config = {
             "peers": ["openssl", "go"],
             "openssl": {"mode": "pqonly", "groups": "X25519MLKEM768"},
@@ -275,6 +321,7 @@ def cell_provenance(
         "subject_image_digest": subject_image_digest,
         "client_command_script_hash": client_command_script_hash(product, case),
         "reference_peer_versions": reference_peer_versions(peer_versions),
+        "reference_peer_build_info": mpc.go_peer_build_summary(),
         "reference_server_config_hash": reference_server_config_hash(check_id),
         "certificate_fixture_hash": certificate_fixture_hash(check_id),
         "nist_catalog_version": catalog_version(),
@@ -348,10 +395,11 @@ def attach_v2_provenance(
             product=product, case=case, check_id=check_id,
             subject_image_digest=subject_image_digest, peer_versions=peer_versions,
         )
-        for check_id in ("K2", "K3", "A5", "A6")
+        for check_id in list(V2_FIELDS) + ["A6"]
     }
     commit = provs["K2"]["harness_commit"]
-    for check_id, field in (("K2", "pq_only_handshake"), ("K3", "retry_handshake"), ("A5", "mtls_handshake")):
+    go_build = mpc.go_peer_build_summary()
+    for check_id, field in V2_FIELDS.items():
         if only_checks is not None and check_id not in only_checks:
             continue
         payload = stored.get(field)
@@ -359,6 +407,7 @@ def attach_v2_provenance(
             payload["cell_provenance"] = provs[check_id]
             payload["evidence_commit"] = commit
             payload["attempt_attribution"] = attempt_attribution(payload)
+            payload["go_peer_build"] = dict(go_build)
             if controls_ref:
                 payload["controls_provenance"] = controls_ref
     cases = stored.get("signature_cases")
@@ -369,6 +418,7 @@ def attach_v2_provenance(
                 payload["cell_provenance"] = provs["A6"]
                 payload["evidence_commit"] = commit
                 payload["attempt_attribution"] = attempt_attribution(payload)
+                payload["go_peer_build"] = dict(go_build)
                 if controls_ref:
                     payload["controls_provenance"] = controls_ref
     return provs
@@ -397,6 +447,7 @@ def attach_p11_provenance(
         for check_id in ("A3", "C4", "C6")
     }
     commit = provs["A3"]["harness_commit"]
+    go_build = mpc.go_peer_build_summary()
     for check_id, field in (("A3", "a3_p384_chain"), ("C4", "c4_classical_fallback"), ("C6", "c6_interim_path")):
         if only_checks is not None and check_id not in only_checks:
             continue
@@ -405,6 +456,7 @@ def attach_p11_provenance(
             payload["cell_provenance"] = provs[check_id]
             payload["evidence_commit"] = commit
             payload["attempt_attribution"] = attempt_attribution(payload)
+            payload["go_peer_build"] = dict(go_build)
             if controls_ref:
                 payload["controls_provenance"] = controls_ref
     if data:
