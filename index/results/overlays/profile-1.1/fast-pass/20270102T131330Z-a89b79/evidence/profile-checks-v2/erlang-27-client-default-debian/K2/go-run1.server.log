@@ -1,0 +1,8 @@
+attempt_id=a-d7ba9f8d5d7a4ef5 proxy_accept client=172.28.0.4:54606 upstream=172.28.0.9:8443 upstream_local=172.28.0.2:33746 client_hello_random=5e5c6dc8176a9b4c09cb1ee93f4d827d707904dad6ba4f5ec8bd09ff5ee2bc34 client_supported_groups=001d,001e,0019,0018,0017,0021,0020,001f client_key_share_groups=001d client_signature_algorithms=0807,0808,0603,0503,0403,081c,081b,081a,080b,080a,0809,0806,0805,0804,0601,0501,0401,0603,0503,0403
+attempt_id=a-d7ba9f8d5d7a4ef5 proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-d7ba9f8d5d7a4ef5 proxy_close
+attempt_id=a-d7ba9f8d5d7a4ef5 raw_server_log_begin
+tcp_accept remote=172.28.0.2:33746
+client_hello supported_groups=X25519,0x001e,SecP521r1,SecP384r1,SecP256r1,0x0021,0x0020,0x001f hello_retry_request=false
+2027/01/02 13:20:16 http: TLS handshake error from 172.28.0.2:33746: tls: no key exchanges supported by both client and server
+attempt_id=a-d7ba9f8d5d7a4ef5 raw_server_log_end

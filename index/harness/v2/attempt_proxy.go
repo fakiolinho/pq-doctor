@@ -23,26 +23,26 @@ type config struct {
 	Upstream  string `json:"upstream"`
 }
 
-func parseClientHello(body []byte) (string, string, string) {
+func parseClientHello(body []byte) (string, string, string, string) {
 	if len(body) < 4+2+32+1 || body[0] != 0x01 {
-		return "", "", ""
+		return "", "", "", ""
 	}
 	random := hex.EncodeToString(body[4+2 : 4+2+32])
 	pos := 4 + 2 + 32
 	sidLen := int(body[pos])
 	pos += 1 + sidLen
 	if pos+2 > len(body) {
-		return random, "", ""
+		return random, "", "", ""
 	}
 	csLen := int(binary.BigEndian.Uint16(body[pos : pos+2]))
 	pos += 2 + csLen
 	if pos >= len(body) {
-		return random, "", ""
+		return random, "", "", ""
 	}
 	compLen := int(body[pos])
 	pos += 1 + compLen
 	if pos+2 > len(body) {
-		return random, "", ""
+		return random, "", "", ""
 	}
 	extLen := int(binary.BigEndian.Uint16(body[pos : pos+2]))
 	pos += 2
@@ -52,6 +52,7 @@ func parseClientHello(body []byte) (string, string, string) {
 	}
 	var groups []string
 	var shares []string
+	var sigs []string
 	for pos+4 <= extEnd {
 		extType := binary.BigEndian.Uint16(body[pos : pos+2])
 		extSize := int(binary.BigEndian.Uint16(body[pos+2 : pos+4]))
@@ -82,32 +83,41 @@ func parseClientHello(body []byte) (string, string, string) {
 				i += 4 + keyLen
 				shares = append(shares, fmt.Sprintf("%04x", group))
 			}
+		} else if extType == 0x000d && len(data) >= 2 {
+			listLen := int(binary.BigEndian.Uint16(data[:2]))
+			end := 2 + listLen
+			if end > len(data) {
+				end = len(data)
+			}
+			for i := 2; i+2 <= end; i += 2 {
+				sigs = append(sigs, fmt.Sprintf("%04x", binary.BigEndian.Uint16(data[i:i+2])))
+			}
 		}
 		pos += extSize
 	}
-	return random, strings.Join(groups, ","), strings.Join(shares, ",")
+	return random, strings.Join(groups, ","), strings.Join(shares, ","), strings.Join(sigs, ",")
 }
 
-func readFirstRecord(client net.Conn) ([]byte, string, string, string, error) {
+func readFirstRecord(client net.Conn) ([]byte, string, string, string, string, error) {
 	_ = client.SetReadDeadline(time.Now().Add(5 * time.Second))
 	header := make([]byte, 5)
 	if _, err := io.ReadFull(client, header); err != nil {
-		return nil, "", "", "", err
+		return nil, "", "", "", "", err
 	}
 	length := int(binary.BigEndian.Uint16(header[3:5]))
 	if length < 0 || length > 65535 {
-		return header, "", "", "", fmt.Errorf("invalid TLS record length %d", length)
+		return header, "", "", "", "", fmt.Errorf("invalid TLS record length %d", length)
 	}
 	body := make([]byte, length)
 	if _, err := io.ReadFull(client, body); err != nil {
-		return append(header, body...), "", "", "", err
+		return append(header, body...), "", "", "", "", err
 	}
 	_ = client.SetReadDeadline(time.Time{})
-	random, groups, shares := "", "", ""
+	random, groups, shares, sigs := "", "", "", ""
 	if header[0] == 0x16 {
-		random, groups, shares = parseClientHello(body)
+		random, groups, shares, sigs = parseClientHello(body)
 	}
-	return append(header, body...), random, groups, shares, nil
+	return append(header, body...), random, groups, shares, sigs, nil
 }
 
 func readConfig(path string) (config, bool) {
@@ -171,7 +181,7 @@ func handle(client net.Conn, configPath string, attemptsDir string) {
 		return
 	}
 	defer f.Close()
-	first, random, groups, shares, readErr := readFirstRecord(client)
+	first, random, groups, shares, sigs, readErr := readFirstRecord(client)
 	if readErr != nil {
 		fmt.Fprintf(f, "attempt_id=%s proxy_read_error=%v\n", cfg.AttemptID, readErr)
 		_ = f.Sync()
@@ -185,8 +195,8 @@ func handle(client net.Conn, configPath string, attemptsDir string) {
 	}
 	defer upstream.Close()
 	local := upstream.LocalAddr().String()
-	fmt.Fprintf(f, "attempt_id=%s proxy_accept client=%s upstream=%s upstream_local=%s client_hello_random=%s client_supported_groups=%s client_key_share_groups=%s\n",
-		cfg.AttemptID, client.RemoteAddr().String(), cfg.Upstream, local, random, groups, shares)
+	fmt.Fprintf(f, "attempt_id=%s proxy_accept client=%s upstream=%s upstream_local=%s client_hello_random=%s client_supported_groups=%s client_key_share_groups=%s client_signature_algorithms=%s\n",
+		cfg.AttemptID, client.RemoteAddr().String(), cfg.Upstream, local, random, groups, shares, sigs)
 	_ = f.Sync()
 	if _, err := upstream.Write(first); err != nil {
 		fmt.Fprintf(f, "attempt_id=%s proxy_write_error=%v\n", cfg.AttemptID, err)

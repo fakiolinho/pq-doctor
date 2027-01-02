@@ -1,0 +1,61 @@
+{
+  "key": "curl/8.17/client/default/alpine",
+  "worker": 3,
+  "started_at": "2027-01-02T12:13:05Z",
+  "reused": [
+    "K2",
+    "K3",
+    "A5",
+    "A6",
+    "A3",
+    "C4",
+    "C6"
+  ],
+  "ran": [
+    "K1",
+    "A1",
+    "A2",
+    "C1",
+    "C5"
+  ],
+  "timing": {
+    "categories": {
+      "client_container_start": 0.2508,
+      "client_start": 1.0194,
+      "handshake": 3.2395,
+      "server_logs": 0.4837,
+      "tcp_connect": 0.0661,
+      "tls_handshake": 0.6984,
+      "wait": 0.682
+    },
+    "by_check": {
+      "A2": {
+        "categories": {
+          "handshake": 1.6878,
+          "server_logs": 0.3331,
+          "wait": 0.3576
+        },
+        "total": 2.3785
+      },
+      "K1": {
+        "categories": {
+          "handshake": 1.5516,
+          "server_logs": 0.1506,
+          "wait": 0.3244
+        },
+        "total": 2.0266
+      }
+    },
+    "event_count": 73
+  },
+  "wall_seconds": 23.15,
+  "ok": true,
+  "retry_checks": [
+    "A1",
+    "A2",
+    "C1",
+    "C5",
+    "K1"
+  ],
+  "start_limit_used": 5.0
+}

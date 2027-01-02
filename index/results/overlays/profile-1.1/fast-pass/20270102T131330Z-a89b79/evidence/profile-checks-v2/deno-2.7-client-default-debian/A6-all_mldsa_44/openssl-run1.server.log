@@ -1,0 +1,29 @@
+attempt_id=a-74ee63a950d54d7e proxy_accept client=172.26.0.4:42638 upstream=172.26.0.12:8443 upstream_local=172.26.0.2:50862 client_hello_random=3149a0dc6e74bad8de6c7bde71a19e3e44a6f4fd7e4a17a53670ded6d1975901 client_supported_groups=001d,0017,0018,11ec client_key_share_groups=001d client_signature_algorithms=0503,0403,0603,0807,0806,0805,0804,0601,0501,0401
+attempt_id=a-74ee63a950d54d7e proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-74ee63a950d54d7e proxy_close
+attempt_id=a-74ee63a950d54d7e raw_server_log_begin
+<<< TLS 1.0, RecordHeader [length 0005]
+    16 03 01 00 fb
+<<< TLS 1.3, Handshake [length 00fb], ClientHello
+    01 00 00 f7 03 03 31 49 a0 dc 6e 74 ba d8 de 6c
+    7b de 71 a1 9e 3e 44 a6 f4 fd 7e 4a 17 a5 36 70
+    de d6 d1 97 59 01 20 49 ce c5 42 bb 18 d2 06 ab
+    07 0d a5 12 cb 59 67 28 df 19 ca ea 42 c4 ac d2
+    85 ff ba f8 cd ff d2 00 14 13 02 13 01 13 03 c0
+    2c c0 2b cc a9 c0 30 c0 2f cc a8 00 ff 01 00 00
+    9a 00 10 00 0e 00 0c 02 68 32 08 68 74 74 70 2f
+    31 2e 31 00 2d 00 02 01 01 00 23 00 00 00 00 00
+    0c 00 0a 00 00 07 73 75 62 6a 65 63 74 00 33 00
+    26 00 24 00 1d 00 20 87 38 97 1f 83 54 9b 9f 26
+    1d 32 6b 99 91 20 76 8c c1 57 9c 26 c0 be 20 ca
+    ce f4 49 de 5a fb 3f 00 0b 00 02 01 00 00 2b 00
+    05 04 03 04 03 03 00 17 00 00 00 05 00 05 01 00
+    00 00 00 00 0a 00 0a 00 08 00 1d 00 17 00 18 11
+    ec 00 0d 00 16 00 14 05 03 04 03 06 03 08 07 08
+    06 08 05 08 04 06 01 05 01 04 01
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+28ED49A0FFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:
+attempt_id=a-74ee63a950d54d7e raw_server_log_end

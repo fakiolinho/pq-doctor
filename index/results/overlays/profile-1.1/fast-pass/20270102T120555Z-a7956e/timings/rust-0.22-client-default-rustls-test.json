@@ -1,0 +1,61 @@
+{
+  "key": "rust/0.22/client/default/rustls-test",
+  "worker": 2,
+  "started_at": "2027-01-02T12:08:26Z",
+  "reused": [
+    "K2",
+    "K3",
+    "A5",
+    "A6",
+    "A3",
+    "C4",
+    "C6"
+  ],
+  "ran": [
+    "K1",
+    "A1",
+    "A2",
+    "C1",
+    "C5"
+  ],
+  "timing": {
+    "categories": {
+      "client_container_start": 0.2241,
+      "client_start": 1.0251,
+      "handshake": 3.6793,
+      "server_logs": 0.3455,
+      "tcp_connect": 0.0,
+      "tls_handshake": 0.8336,
+      "wait": 0.7648
+    },
+    "by_check": {
+      "A2": {
+        "categories": {
+          "handshake": 1.8839,
+          "server_logs": 0.2448,
+          "wait": 0.4073
+        },
+        "total": 2.536
+      },
+      "K1": {
+        "categories": {
+          "handshake": 1.7954,
+          "server_logs": 0.1008,
+          "wait": 0.3575
+        },
+        "total": 2.2537
+      }
+    },
+    "event_count": 73
+  },
+  "wall_seconds": 22.9,
+  "ok": true,
+  "retry_checks": [
+    "A1",
+    "A2",
+    "C1",
+    "C5",
+    "K1"
+  ],
+  "start_limit_used": 5.0
+}

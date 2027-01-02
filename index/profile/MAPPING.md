@@ -1,6 +1,6 @@
 # Check mapping onto result rows
 
-Profile version: **1.1**. This maps result-row fields onto the twenty-three
+Profile version: **1.2**. This maps result-row fields onto the twenty-three
 fixed check IDs: the eleven original checks (`K1–K4`, `A1–A6`, `R1`) plus the
 classical-tier group (`C1–C6`), the SSH group (`S1–S3`) and the Merkle Tree
 Certificate group (`M1–M3`). A field that does not mean exactly what the check
@@ -9,8 +9,8 @@ check's role or protocol does not apply). Nothing is inferred from version
 strings or configuration claims.
 
 Profile 1.0 rows remain `profile_version: "1.0"` with the eleven original
-checks. A row gets `profile_version: "1.1"` only when all 23 check cells are
-filled under the 1.1 rules: a measured result, `not_applicable` with the role
+checks. A row gets `profile_version: "1.2"` only when all 23 check cells are
+filled under the 1.2 rules: a measured result, `not_applicable` with the role
 or protocol reason, or `not_tested` with the reason. No cell is empty.
 
 Transaction-signature products (`bitcoin-core`, `ethereum-geth`, `solana`) are
@@ -22,9 +22,16 @@ Result values are `pass`, `fail`, `not_tested`, `could_not_test`,
 allow `deprecated` with `changes_on` and `not_in_nist_catalog` with the mapping
 note as `reason`; every dated result stores `as_of` and the NIST catalog
 version. **A result for a dated check is always read with its `as_of` date**;
-it is not a timeless verdict. Levels are unchanged: level 1 is `K1–K4`, level
-2 is `A1–A6` as they apply. Groups `C`, `S` and `M` sit beside the levels and
-do not change them. There is no composite score.
+it is not a timeless verdict. Levels are data in `checks.yaml`: level 1 covers
+`K1–K3`; level 2 covers `A1–A6` and is judged only when level 1 passes,
+otherwise it reads `not_evaluated`. K4 is not in a level: it is reported
+separately as `higher_parameter_sets`, copied from the K4 cell, never folded
+into a level. Groups `C`, `S` and `M` sit beside the levels and do not change
+them. There is no composite score.
+
+K3 on server rows stays `not_tested` while only one reference peer can build
+the needed ClientHello. One capable peer can produce a `fail`. A `pass` needs
+two.
 
 ## Applicability matrix
 
@@ -36,7 +43,7 @@ check, that cell is `not_applicable` with the role or protocol as its reason.
 |---|---|---|---|---|---|---|
 | K1 | K | both | tls, ssh, ike | applicable | applicable | For SSH, record the selected `method` to tell `mlkem768x25519` and `sntrup761x25519` apart |
 | K2 | K | both | tls | applicable | applicable | Server and client sentences are role-specific; clients record `pq_only_offer` |
-| K3 | K | both | tls | applicable | applicable | TLS HelloRetryRequest retry path |
+| K3 | K | both | tls | applicable | applicable | TLS HelloRetryRequest retry path; client cells are `not_applicable` when the client offers no post-quantum group without sending its key share |
 | K4 | K | both | tls, ssh | applicable | applicable | Higher ML-KEM parameter sets; SSH is `not_tested` with the named reason unless the server kex list offers an ML-KEM-1024 method, and never `fail` |
 | A1 | A | client | tls | applicable | not_applicable | Server rows have no ClientHello signature_algorithms |
 | A2 | A | client | tls | applicable | not_applicable | All-ML-DSA chain verification |
@@ -79,9 +86,9 @@ Protocol summaries:
 
 | Check | Row fields | Mapping |
 |---|---|---|
-| K1 | `verdict`, `key_exchange`, and for SSH `method` | `pass` when `verdict` is `ready` and a key-exchange group is recorded; `fail` when `not_ready`; `partial` when the row verdict is `partial` (the compact check grid shows a failed level while the paper table keeps the existing “partly” count). For SSH the result records `method`, so `mlkem768x25519` and `sntrup761x25519` are told apart. OpenSSH `sntrup761x25519` rows are counted by the existing ready verdict, exactly as in the draft figures. |
+| K1 | `verdict`, `key_exchange`, and for SSH `method` | `pass` when `verdict` is `ready` and a key-exchange group is recorded; `fail` when `not_ready` or `partial` (the compact check grid shows a failed level while the paper table keeps the existing “partly” count). For SSH the result records `method`, so `mlkem768x25519` and `sntrup761x25519` are told apart. OpenSSH `sntrup761x25519` rows are counted by the existing ready verdict, exactly as in the draft figures. |
 | K2 | `pq_only_handshake` (structured v2 result), `pq_only_offer` (clients) | Server: `pass` only when it accepts a ClientHello that offers only post-quantum groups. Client: `pass` only when it completes against a server that accepts only post-quantum groups, and the result records `pq_only_offer` for the client's own ClientHello. Structured result from a real handshake against a peer restricted to post-quantum groups: `pass` when both reference peers completed at `X25519MLKEM768` in all three repetitions after controls passed, `fail` when the measured handshake failed, `unstable` maps to `could_not_test` (never published as a verdict), and a missing field is `not_tested`. The stored result keeps the client probe stdout/stderr, server trace output, commands, peer stack names, certificate/chain fingerprints where relevant, evidence paths and SHA-256 hashes. |
-| K3 | `retry_handshake` (structured v2 result) | Structured result from the retry-path handshake: `pass` when the initial ClientHello carries hybrid in `supported_groups` with only a classical `key_share`, the server sends HelloRetryRequest, and the final ServerHello selects `X25519MLKEM768`, with both reference peers and three repetitions after controls passed. The OpenSSL trace proves the HRR exchange; the Go peer proves final negotiation on a second stack. Missing evidence is `not_tested`. |
+| K3 | `retry_handshake` (structured v2 result) | Structured result from the retry-path handshake: `pass` when the initial ClientHello carries hybrid in `supported_groups` with only a classical `key_share`, the server sends HelloRetryRequest, and the final ServerHello selects `X25519MLKEM768`, with both reference peers and three repetitions after controls passed. The OpenSSL trace proves the HRR exchange; the Go peer proves final negotiation on a second stack. K3 applies only when a retry onto a post-quantum group can be triggered, which requires the client to offer a post-quantum group without sending its key share; otherwise a client cell is `not_applicable` with the offered groups and key shares from the K1 wire capture. Missing evidence is `not_tested`. |
 | K4 | `cnsa2_key_exchange`, `cnsa2_verdict`, `cnsa2_detail`, and SSH `ssh_kex` | TLS: `pass` only where a pure `MLKEM1024` handshake was recorded (`cnsa2_verdict: ready`, `cnsa2_key_exchange: MLKEM1024`); `fail` where the detail records that a pure ML-KEM-1024-only handshake was rejected; otherwise `not_tested` because no handshake at that group is recorded. SSH: `pass` only when the server's own kex list contains an ML-KEM-1024 method and it is negotiated; otherwise `not_tested` with reason `no ML-KEM-1024 key exchange method offered by this implementation`; never `fail` on SSH. |
 | A1 | `signature_algorithms`, `mldsa_signature_algorithms` (clients) | `pass` when an ML-DSA-44/65/87 algorithm is listed; `fail` when the lists were captured and none is listed; `not_tested` when the ClientHello lists were not captured. Servers are `not_applicable`. |
 | A2 | `signature_mldsa_chain` (clients) | `pass` when `signature_mldsa_chain.signature_verdict` is `ready`; `fail` when `not_ready`; `interop_gap` when `signature_verdict` is `interop_gap` with `interop_gap_evidence` (the two Go 1.27 rows); `could_not_test` when the chain handshake was not run or unknown without interop evidence. Servers are `not_applicable`. |
@@ -108,8 +115,8 @@ Protocol summaries:
 Each row carries `profile_version` (`"1.0"` for rows judged before all 23 cells
 were filled; `"1.1"` only when all 23 cells are filled under the 1.1 rules),
 `checks` with the applicable check IDs (the eleven original IDs for profile
-1.0, all twenty-three for profile 1.1), and computed `levels: {"1": ..., "2":
-...}`. Each check payload carries `result`, `evidence`, `peers`, `repeats` and
+1.0, all twenty-three for profile 1.1 and 1.2), computed `levels: {"1": ...,
+"2": ...}`, and `higher_parameter_sets` copied from K4. Each check payload carries `result`, `evidence`, `peers`, `repeats` and
 `controls_passed`; dated results also carry `as_of`, `catalog_version` and,
 when deprecated, `changes_on` (or `reason` for `not_in_nist_catalog`). K1 SSH
 results carry `method`; K2 client results carry `pq_only_offer`; A3 results
@@ -118,14 +125,19 @@ C3 Chrome date for public web endpoints when `p256_ca_in_chain` is true); C6
 results carry `classical_path_exercised`. Existing v1 rows have one peer, one
 run and `controls_passed: null`; nothing is invented. Structured v2 checks
 carry their measured peer list, three repeats and controls status. Level 1
-covers K1–K4; level 2 covers A1–A6. A level is `pass` only when every
-applicable check is `pass`, is `fail` if any applicable check is `fail`, and is
-otherwise `incomplete`. There is no composite score.
+covers K1–K3; level 2 covers A1–A6 and is `not_evaluated` unless level 1
+passes. A level is `pass` only when every applicable check is `pass`, is
+`fail` if any applicable check is `fail`, and is otherwise `incomplete`.
+K4 is reported separately as `higher_parameter_sets`. There is no composite
+score.
 
 ## Staged evidence before the next data release
 
-The published 1.1.7 snapshot and package files are frozen during profile 1.1
-steps and the overnight run. New structured measurements are staged under
+The published 1.1.7 snapshot and package files stay frozen; profile 1.2 reads
+the same profile 1.1 overlay cells without re-measuring and writes its own
+overlay under `index/results/overlays/profile-1.2/`. The published 1.1.7
+snapshot and package files remain frozen during profile 1.1 steps and the
+overnight run. New structured measurements are staged under
 `index/results/evidence/profile-checks-v2/` (K2, K3, A5, A6), the profile 1.1
 evidence directory (A3 P-384 chain, C4, C6 and SSH S1–S3 measurements) and the
 profile 1.1 overlay under `index/results/overlays/profile-1.1/`. Provisional

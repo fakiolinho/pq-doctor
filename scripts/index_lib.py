@@ -2378,6 +2378,7 @@ def build_data_v1(
                     "profile_version": result.get("profile_version") or "1.0",
                     "checks": result.get("checks") or {},
                     "levels": result.get("levels") or {},
+                    "higher_parameter_sets": result.get("higher_parameter_sets") or ((result.get("checks") or {}).get("K4") or {}).get("result") or None,
                     "base_image_digest": result.get("base_image_digest") or "",
                     "cnsa2_verdict": result.get("cnsa2_verdict") or "not_measured",
                     "fips_verdict": result.get("fips_verdict") or "not_measured",
@@ -2420,7 +2421,7 @@ def build_data_v1(
         case_signature[state] = case_signature.get(state, 0) + 1
     return {
         "schema": "postquantumindex.verdicts",
-        "schema_version": "1.2",
+        "schema_version": "1.3",
         "profile_version": "1.0",
         "generated_at": latest.get("generated_at", ""),
         "pq_doctor_version": latest.get("pq_doctor_version", ""),
