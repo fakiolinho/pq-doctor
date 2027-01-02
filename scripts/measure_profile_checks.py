@@ -1920,7 +1920,7 @@ def run_handshake(
                 fail_reason = f"client error before TLS handshake: {client_err_line}"
                 detail["failure_classification"] = "client_certificate_refused" if runtime_cert_line else "client_certificate_handshake_error"
                 detail["runtime_error"] = runtime_cert_line or client_err_line
-            elif check_id.startswith("A6") and not response_ok and not alert_seen and not has_hello:
+            elif check_id.startswith(("A2", "A6")) and not response_ok and not alert_seen and not has_hello:
                 fail_reason = f"client error before TLS handshake: {client_err_line}"
                 detail["failure_classification"] = "client_trust_anchor_error"
                 detail["runtime_error"] = client_err_line
