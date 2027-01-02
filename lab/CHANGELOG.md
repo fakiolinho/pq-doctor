@@ -3,6 +3,16 @@
 Behaviour changes, newest first. A behaviour change is a new hostname or an
 entry here, never silent.
 
+## Unreleased
+
+- Retired the pull-deploy path (signed SHA256SUMS, `lab-releases` branch,
+  `pq-lab-updater` timer, `pq-lab-install` helper). Deploys now run from the
+  Lab workflow when a reviewed lab pull request is merged to `main`: gate,
+  release build, bundle checksum verified before backup, install, live
+  verification, automatic rollback. CI holds the SSH key and Hetzner token by
+  the owner's choice; the signing keypair, `PQ_LAB_SIGNING_KEY`,
+  `setup-updater.sh` and `PQ_LAB_RELEASES_URL` are no longer required.
+
 ## 0.2.1
 
 - C4 is reported only on `classical`; `p384-only` and every other host no

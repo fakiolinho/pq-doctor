@@ -178,34 +178,13 @@ and paste the live output.
 | earlier | OpenSSL 3.5, Go 1.28rc1 and Java 26 with only each ML-DSA host's own root; Java 26 A2 fail handshake_failure (40) | local build |
 | earlier | name constraints: foreign `evil.example` rejected by OpenSSL and Go; `.lab.postquantumindex.org` accepted | local build |
 
-## Pull-deploy follow-up (after lab-v0.1.0)
+## Pull-deploy path retirement (2027-01-02)
 
-The old push/SSH/firewall deploy workflow and its helper scripts were
-removed. CI needs no cloud token or SSH key. On a `lab-v<semver>` tag that is
-an ancestor of `main`, the `Lab` workflow builds the Debian 13 binary and `SHA256SUMS`,
-signs `SHA256SUMS` with Ed25519 (`PQ_LAB_SIGNING_KEY`) and publishes the
-artifact to the `lab-releases` branch. On the server the unprivileged
-`pq-lab-updater.timer` verifies the signature with
-`/etc/pq-lab/release-signing.pub.pem` and checksum, then calls the one
-root-owned helper `/usr/local/sbin/pq-lab-install`, which accepts only staged
-files, restarts `pq-lab`, and rolls back if `/readyz` is not green within
-60 s or `/version` does not report the installed tag and full commit.
-
-Owner steps still required (not run here): generating the signing keypair,
-adding the private half as the GitHub secret `PQ_LAB_SIGNING_KEY`, installing
-`lab/deploy/setup-updater.sh` with the public key and setting
-`PQ_LAB_RELEASES_URL` (no default; fails if unset), copying intermediates,
-issuing the public certificate, deploying `lab-v0.1.1` (cut from a commit on
-`main`) by hand until the timer is installed, and never moving
-`lab-v0.1.0` (it points at `e63cedf1`, not an ancestor of `main`). All steps
-are in `lab/RUNBOOK.md`.
-
-Local checks added for these remarks: `lab/scripts/check_deploy_hygiene.py`
-(no old SSH/cloud/IP leftovers; signing, ancestry, updater/helper, rollback),
-`lab/scripts/test_page_commands.py` (extracts the 27 command blocks from the
-rendered landing page and runs them in clean directories against a local
-instance; ML-DSA/mixed download their root first, public hosts use the
-default trust store), `lab/scripts/test_roots.py` (page, `/roots/`,
-`/roots/<file>` and repository fingerprints and PEM agree, DER one-line
-command reproduces them), K2 `pq_only_offer` integration tests for PQ-only
-and mixed offers, and the 8.8p1 banner fixture fix.
+- The pull-deploy path (signed SHA256SUMS, `lab-releases` branch,
+  `pq-lab-updater` timer, `pq-lab-install` helper) is retired.
+- Deploys now run from the Lab workflow when a reviewed lab pull request is
+  merged to `main`: gate, release build, bundle verified before backup,
+  install, live verification, automatic rollback.
+- CI holds the SSH key and the Hetzner token, by the owner's choice.
+- Owner steps no longer required: signing keypair, the `PQ_LAB_SIGNING_KEY`
+  secret, `setup-updater.sh`, `PQ_LAB_RELEASES_URL`.

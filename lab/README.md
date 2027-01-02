@@ -248,10 +248,8 @@ means a test root cannot be used to impersonate any other site.
 false`. It is not published to crates.io, has no Docker image, and creates no
 GitHub Release or Zenodo DOI. Service versions are `lab-v<semver>` tags only;
 a tag must point at a commit on `main` and match `lab/Cargo.toml`. The `Lab`
-workflow checks that ancestry, builds one Debian 13 Linux binary and
-`SHA256SUMS`, signs `SHA256SUMS` with the repository secret
-`PQ_LAB_SIGNING_KEY` (Ed25519), and publishes the binary, `SHA256SUMS`,
-`SHA256SUMS.sig`, `TAG` and `COMMIT` to the `lab-releases` branch. `/version`
+workflow checks that ancestry and builds one Debian 13 Linux binary and
+`SHA256SUMS`; it does not sign or publish build artifacts. `/version`
 reports the full commit, which must exist on `main`. Never move or recreate an
 existing tag: `lab-v0.1.0` stays at `e63cedf1` (not an ancestor of `main`) and
 `lab-v0.1.1` is cut from `main`. Data packages use `data-v<semver>` tags;
@@ -273,6 +271,7 @@ smaller, installs the staged bundle with `lab/deploy/provision.sh`, verifies
 `/readyz` and the `/version` commit, restores the firewall even on failure,
 and rolls back the previous binary, hostnames and roots if provisioning or
 verification fails. The older pull-deploy updater files remain in
-[`lab/deploy/`](deploy/) as an optional fallback. Scripts and systemd units
-are in [`lab/deploy/`](deploy/). No cloud accounts, DNS records or payment
+[`lab/deploy/`](deploy/) but are no longer used by the workflow; they are
+candidates for later removal. Scripts and systemd units are in
+[`lab/deploy/`](deploy/). No cloud accounts, DNS records or payment
 methods are created by this repository; the owner runs those steps.

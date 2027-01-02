@@ -3,7 +3,6 @@
 # The bundle checksum is verified BEFORE any backup directory is created.
 set -euo pipefail
 COMMIT="${COMMIT:?missing commit}"
-STAGE="$(mktemp -d /tmp/pq-lab-stage.XXXXXX)"
 BACKUP="${DEPLOY_BACKUP:-/var/lib/pq-lab/deploy-backup}"
 BUNDLE="${DEPLOY_BUNDLE:-/tmp/pq-lab-bundle.tgz}"
 SCRIPT_DIR="${DEPLOY_SCRIPT_DIR:-}"
@@ -22,6 +21,7 @@ if [ -n "$SCRIPT_DIR" ]; then
       ;;
   esac
 fi
+STAGE="$(mktemp -d /tmp/pq-lab-stage.XXXXXX)"
 cleanup() {
   rm -rf "$STAGE"
   if [ -n "$SCRIPT_DIR" ]; then rm -rf "$SCRIPT_DIR"; fi

@@ -30,11 +30,6 @@ MUST_EXIST = [
     "lab/deploy/ci_hcloud_firewall.py",
     "lab/deploy/issue-public-cert.sh",
     "lab/deploy/provision.sh",
-    "lab/deploy/pq-lab-updater.py",
-    "lab/deploy/pq-lab-install",
-    "lab/deploy/pq-lab-updater.service",
-    "lab/deploy/pq-lab-updater.timer",
-    "lab/deploy/setup-updater.sh",
     "lab/scripts/check_lab_pr_gate.py",
     "lab/scripts/test_check_lab_pr_gate.py",
     "lab/scripts/review_diff.sh",
@@ -107,6 +102,8 @@ def main() -> int:
         errors.append("deploy_remote.sh must verify the bundle before creating the backup folder")
     if "DEPLOY_SCRIPT_DIR must match /tmp/pq-lab-deploy.*" not in deploy_remote:
         errors.append("deploy_remote.sh must refuse DEPLOY_SCRIPT_DIR outside /tmp/pq-lab-deploy.*")
+    if deploy_remote.index("DEPLOY_SCRIPT_DIR must match") > deploy_remote.index('STAGE="$(mktemp'):
+        errors.append("deploy_remote.sh must validate DEPLOY_SCRIPT_DIR before creating the staging directory")
     runbook = (ROOT / "lab/RUNBOOK.md").read_text(encoding="utf-8")
     for needle, why in [
         ("lab/<topic>", "document the lab/<topic> branch pattern"),
@@ -135,17 +132,6 @@ def main() -> int:
     for needle in ("def cmd_open", "def cmd_restore", "assert_production_invariants"):
         if needle not in firewall:
             errors.append(f"ci_hcloud_firewall.py missing {needle}")
-
-    # Keep the pull-deploy updater safe if it is still present.
-    helper = (ROOT / "lab/deploy/pq-lab-install").read_text(encoding="utf-8")
-    for needle in ("pkeyutl -verify -rawin", "sha256sum", "/readyz", "/version", "rollback"):
-        if needle not in helper:
-            errors.append(f"pq-lab-install: missing safety check {needle}")
-    service = (ROOT / "lab/deploy/pq-lab-updater.service").read_text(encoding="utf-8")
-    if "User=pq-lab-updater" not in service:
-        errors.append("updater service must run as the unprivileged pq-lab-updater user")
-    if "NoNewPrivileges=yes" in service:
-        errors.append("updater service cannot use sudo with NoNewPrivileges=yes")
 
     # No private key material in deploy files.
     for path in list((ROOT / "lab/deploy").glob("*")) + [ROOT / ".github/workflows/lab.yml"]:
