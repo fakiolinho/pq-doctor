@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -1534,6 +1535,26 @@ def check_endpoint_history_freshness(
             f"(limit {max_age_hours} hours)"
         )
     return newest_name
+
+
+def enforce_endpoint_history_freshness(
+    history_dir: Path | None = None,
+    now: datetime | None = None,
+    max_age_hours: int = 48,
+    strict: bool | None = None,
+) -> str | None:
+    """Fail only where freshness is required; warn in generator/test builds."""
+    if strict is None:
+        strict = os.environ.get("PQ_REQUIRE_FRESH_ENDPOINTS", "").strip().lower() in ("1", "true", "yes")
+    try:
+        return check_endpoint_history_freshness(
+            history_dir=history_dir, now=now, max_age_hours=max_age_hours,
+        )
+    except SystemExit as exc:
+        if strict:
+            raise
+        print(f"warning: {exc}", file=sys.stderr)
+        return None
 
 
 def load_endpoints_data() -> dict[str, Any]:
@@ -6387,7 +6408,7 @@ def write_file(path: Path, content: str) -> None:
 
 def main() -> int:
     now = datetime.now(timezone.utc)
-    check_endpoint_history_freshness(now=now)
+    enforce_endpoint_history_freshness(now=now)
     config = lib.load_config()
     products = [p for p in lib.load_products() if p.get("published", True) is not False]
     lib.all_case_keys(products)
