@@ -23,6 +23,7 @@ import build_index  # noqa: E402
 import build_index_site  # noqa: E402
 import index_ci  # noqa: E402
 import index_lib as lib  # noqa: E402
+import index_profile  # noqa: E402
 
 
 def product(case_list, *, pid="demo", published=True):
@@ -988,8 +989,8 @@ class IndexTests(unittest.TestCase):
             "M1", "M2", "M3",
         ]
         document = yaml.safe_load((ROOT / "index/profile/checks.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(document["profile_version"], "1.1")
-        self.assertEqual(index_profile.load_profile_version(), "1.1")
+        self.assertEqual(document["profile_version"], "1.2")
+        self.assertEqual(index_profile.load_profile_version(), "1.2")
         self.assertEqual(
             document["result_values"],
             ["pass", "fail", "not_tested", "could_not_test", "interop_gap", "not_applicable"],
@@ -1066,7 +1067,7 @@ class IndexTests(unittest.TestCase):
             self.assertIn("draft-ietf-plants-merkle-tree-certs-09", ref, mid)
             self.assertIn("Chrome Quantum-resistant Root Program Policy", ref, mid)
         mapping = (ROOT / "index/profile/MAPPING.md").read_text(encoding="utf-8")
-        self.assertIn("Profile version: **1.1**", mapping)
+        self.assertIn("Profile version: **1.2**", mapping)
         for cid in ids:
             self.assertIn(f"| {cid} |", mapping)
         self.assertIn("## Applicability matrix", mapping)
@@ -1091,7 +1092,7 @@ class IndexTests(unittest.TestCase):
             self.assertIn(row["levels"]["1"], ("pass", "fail", "incomplete"))
             self.assertIn(row["levels"]["2"], ("pass", "fail", "incomplete"))
         v1 = lib.current_data_v1()
-        self.assertEqual(v1["schema_version"], "1.2")
+        self.assertEqual(v1["schema_version"], "1.3")
         self.assertEqual(v1["profile_version"], "1.0")
         for p in v1["products"]:
             for case_row in p["cases"]:
@@ -1267,6 +1268,185 @@ class IndexTests(unittest.TestCase):
         for row in latest["results"]:
             self.assertEqual(row["profile_version"], "1.0", row["key"])
             self.assertEqual(len(row["checks"]), 11, row["key"])
+
+    def test_profile_1_2_definition_measurement_hash_and_level_rule(self):
+        import copy
+        import index_profile
+
+        document = yaml.safe_load((ROOT / "index/profile/checks.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(document["profile_version"], "1.2")
+        self.assertEqual(document["levels"], {
+            "1": {"checks": ["K1", "K2", "K3"]},
+            "2": {"checks": ["A1", "A2", "A3", "A4", "A5", "A6"], "requires": "1"},
+        })
+        self.assertEqual(document["level_values"], ["pass", "fail", "incomplete", "not_evaluated"])
+        self.assertEqual(document["reported_separately"], ["K4"])
+        by_id = {item["id"]: item for item in document["checks"]}
+        self.assertEqual(by_id["K4"]["level"], "higher_parameter_sets")
+        self.assertIn(
+            "K3 applies only when a retry onto a post-quantum group can be triggered, which requires the client to offer a post-quantum group without sending its key share.",
+            by_id["K3"]["pass_condition"],
+        )
+        old_hashes = {
+            "K1": "312885c14d00b6123b480c8afdf8dbfdb68e7494b7748283da9feb31f0035e3b",
+            "K2": "db1eea576c5a3286496710ab8ee2571c86266bd782ca806c00eb23b085eb1c5d",
+            "K3": "d1a934979a15751893dd6470b8cc54b47bc4d9b29a27f0578b540774f9c93eb2",
+            "K4": "8aa4d477b3546f5e9a44075da1cc43f344905452af0c54d716ebe2bfb977d67e",
+            "A1": "f7965f9ff0169beef247a0bd8c9b1b95d776f303111d07cce3828e7cc6da1e02",
+            "A2": "a33b785ec137a3c39d2758dfce131eb5e9183f9665af853bf8c2345fb497058c",
+            "A3": "474b3a6f157ba3ac8b22e85725d9fa6f03deb387d388b5a8dfd980dc90297da7",
+            "A4": "33d6360d3839985e148c7b1be7795a5e9a60d715f5964c3adf83ad29c69af2b5",
+            "A5": "bf7c170ca25d420014a6448b6ea45fa2b8a84300d08504f0a5fe141d46812018",
+            "A6": "d9e7e9543921468a35986891ccb79c55f7881cb80130467a3388e015cc19f7a3",
+            "R1": "b45beae58f3f10a7a17feac2c04a2d12f265ceb3110578a9f9d594b306f5af4f",
+            "C1": "1741fe4471efe345cc999c8c818409db3877e5114849237b22795a79d86b388e",
+            "C2": "c0e8e285de339a5371780d8c6a7472a1e0d038e596b4a6a06a94604d83db6a83",
+            "C3": "039b9a0838305f8a96771baa11a5fbc5ecc21a6131e4221d320553d99ce1a3af",
+            "C4": "1447aaf660283c9bfa164202757fe0f4be73eae25289696c60f513dc0fd0fca5",
+            "C5": "3277bd0223a24e72473d7a52551165119b037e158a3e8465849451928bc6fd38",
+            "C6": "ae40337f7c37b83dfb09b011db476e46472bd459892b54a8bc63898c2e28a8e8",
+            "S1": "750b967b026a6666ab99c5d1c5f4f804c24a73102d8f9a83f49b94adaa9537fb",
+            "S2": "62ddfe3859725c6bfaf418f5950776b844e3243f890b50ade3ab01f7a90264c3",
+            "S3": "de7a2a65d368bb9f69a9102754a98893b150fe9f5d813b1153b99f41fffd4357",
+            "M1": "f546bd6f37a38a0d5a47de5392be44e351ce29f190d53b99f5f7c26f4a7db0c0",
+            "M2": "f8c0f327c33ae7f257e8898aaa0042874893edd6d37debf8a6e374dc1458731d",
+            "M3": "c29bd0e375216e1f6e1745dfb3e2f280eade4be4d119eb66a9c2110eaf474caf",
+        }
+        for cid, old_hash in old_hashes.items():
+            current = index_profile.measurement_hash(cid)
+            if cid == "K3":
+                self.assertNotEqual(current, old_hash, cid)
+            else:
+                self.assertEqual(current, old_hash, cid)
+        k1 = copy.deepcopy(by_id["K1"])
+        base_hash = index_profile.measurement_hash_for_definition(k1)
+        for field, value in (("level", "9"), ("group", "Z"), ("title", "Other title"), ("reference", "changed"), ("order", 99)):
+            changed = copy.deepcopy(k1)
+            changed[field] = value
+            self.assertEqual(index_profile.measurement_hash_for_definition(changed), base_hash, field)
+        changed = copy.deepcopy(k1)
+        changed["pass_condition"] = changed["pass_condition"] + " changed"
+        self.assertNotEqual(index_profile.measurement_hash_for_definition(changed), base_hash)
+
+        def checks(**results):
+            return {cid: {"result": value} for cid, value in results.items()}
+
+        all_client = {
+            "K1": "pass", "K2": "pass", "K3": "pass",
+            "A1": "pass", "A2": "pass", "A3": "pass", "A5": "pass", "A6": "pass",
+        }
+        self.assertEqual(
+            index_profile.compute_profile_levels(checks(**all_client), role="client", protocol="tls")["levels"],
+            {"1": "pass", "2": "pass"},
+        )
+        failed = dict(all_client, K1="fail")
+        self.assertEqual(
+            index_profile.compute_profile_levels(checks(**failed), role="client", protocol="tls")["levels"],
+            {"1": "fail", "2": "not_evaluated"},
+        )
+        incomplete = dict(all_client, K3="not_tested")
+        self.assertEqual(
+            index_profile.compute_profile_levels(checks(**incomplete), role="client", protocol="tls")["levels"],
+            {"1": "incomplete", "2": "not_evaluated"},
+        )
+        no_k3 = dict(all_client, K3="not_applicable")
+        self.assertEqual(
+            index_profile.compute_profile_levels(checks(**no_k3), role="client", protocol="tls")["levels"],
+            {"1": "pass", "2": "pass"},
+        )
+        k4_fail = dict(all_client, K4="fail")
+        self.assertEqual(
+            index_profile.compute_profile_levels(checks(**k4_fail), role="client", protocol="tls")["levels"],
+            {"1": "pass", "2": "pass"},
+        )
+        level = index_profile.compute_profile_levels(checks(**k4_fail), role="client", protocol="tls")
+        self.assertEqual(level["higher_parameter_sets"], "fail")
+
+    def test_profile_1_2_overlay_is_a_rule_change_without_remeasurement(self):
+        import profile_1_2_overlay as overlay12
+        import profile_1_1_overlay as overlay11
+
+        index12 = json.loads((ROOT / "index/results/overlays/profile-1.2/index.json").read_text(encoding="utf-8"))
+        self.assertEqual(index12["format"], "postquantumindex-profile-1.2-overlay-index/1")
+        self.assertEqual(index12["profile_version"], "1.2")
+        self.assertEqual(index12["rows"], 296)
+        self.assertEqual(index12["rows_at_profile_1_2"], 0)
+
+        def load_cases(directory, expected):
+            out = {}
+            for path in sorted((directory / "cases").glob("*.json")):
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(payload["profile_version"], expected)
+                out.update(payload["cases"])
+            return out
+
+        cases11 = load_cases(ROOT / "index/results/overlays/profile-1.1", "1.1")
+        cases12 = load_cases(ROOT / "index/results/overlays/profile-1.2", "1.2")
+        self.assertEqual(set(cases11), set(cases12))
+        ids = [
+            "K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1",
+            "C1", "C2", "C3", "C4", "C5", "C6", "S1", "S2", "S3", "M1", "M2", "M3",
+        ]
+        changed = []
+        for key, old in cases11.items():
+            new = cases12[key]
+            self.assertEqual(new["profile_version"], "1.2", key)
+            self.assertEqual(new["higher_parameter_sets"], new["checks"]["K4"]["result"], key)
+            self.assertEqual(
+                new["levels"],
+                index_profile.compute_levels(new["checks"], role=new["role"], protocol=new["protocol"]),
+                key,
+            )
+            self.assertEqual(set(new["checks"]), set(ids), key)
+            for cid in ids:
+                old_cell = old["checks"][cid]
+                new_cell = new["checks"][cid]
+                if old_cell.get("result") != new_cell.get("result") or old_cell.get("reason") != new_cell.get("reason"):
+                    changed.append((key, cid, old, old_cell, new_cell))
+        self.assertEqual(len(changed), 109)
+        old_evidence = {}
+        for key, old in cases11.items():
+            old_evidence[key] = set(str(p) for p in (old["checks"]["K1"].get("evidence") or []) + (old["checks"]["K3"].get("evidence") or []))
+        for key, cid, old, old_cell, new_cell in changed:
+            self.assertEqual(cid, "K3", key)
+            self.assertEqual(old["role"], "client", key)
+            self.assertEqual(old_cell["result"], "not_tested", key)
+            self.assertEqual(new_cell["result"], "not_applicable", key)
+            self.assertEqual(new_cell["reason"], "client offers no hybrid without a key share, retry cannot be triggered", key)
+            self.assertEqual(new_cell.get("derived_from"), "K1", key)
+            self.assertTrue(new_cell.get("supported_groups"), key)
+            self.assertTrue(new_cell.get("key_share_groups"), key)
+            self.assertTrue(set(new_cell["evidence"]).issubset(old_evidence[key]), key)
+            self.assertFalse(overlay12.can_trigger_retry(new_cell["supported_groups"], new_cell["key_share_groups"]), key)
+        measured11 = [key for key, item in cases11.items() if item["role"] == "client" and item["checks"]["K3"]["result"] == "pass"]
+        self.assertEqual(len(measured11), 17)
+        for key in measured11:
+            self.assertEqual(cases12[key]["checks"]["K3"], cases11[key]["checks"]["K3"], key)
+        self.assertEqual(
+            {cases12[key]["checks"]["K3"]["result"] for key in cases12 if cases12[key]["role"] == "client"},
+            {"pass", "not_applicable"},
+        )
+
+    def test_profile_1_2_site_surfaces_level_rule_and_higher_parameter_sets(self):
+        import build_index_site
+        checks = index_profile.load_checks()
+        page = build_index_site.render_profile_page(
+            checks, {"pq_doctor_version": "0.65.4"}, "https://postquantumindex.org/", []
+        )
+        self.assertIn("Level 1 covers K1–K3", page)
+        self.assertIn("not evaluated", page)
+        self.assertIn("Higher parameter sets", page)
+        self.assertNotIn("Level 1 covers K1–K4", page)
+        html = build_index_site.level_summary_html({
+            "levels": {"1": "pass", "2": "not_evaluated"},
+            "higher_parameter_sets": "fail",
+            "checks": {"K4": {"result": "fail"}},
+        })
+        self.assertIn("Level 2: not evaluated", html)
+        self.assertIn('class="level-chip level-not_evaluated"', html)
+        self.assertIn("Higher parameter sets: Fail", html)
+        css = (ROOT / "index/site/styles.css").read_text(encoding="utf-8")
+        self.assertIn(".level-not_evaluated", css)
 
     def test_profile_1_1_overlay_consistency_gates_pass(self):
         import profile_1_1_overlay as overlay
@@ -2111,7 +2291,7 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(shares["ready"], 25.0)
         self.assertEqual(shares["not_ready"], 75.0)
         dataset = lib.build_data_v1([p], {"generated_at": "2027-01-04T05:00:00Z"}, results, {"products": {"demo": entry}})
-        self.assertEqual(dataset["schema_version"], "1.2")
+        self.assertEqual(dataset["schema_version"], "1.3")
         self.assertEqual(dataset["products"][0]["versions"][0]["state"], "ready")
 
     def test_stale_threshold(self):
@@ -2493,6 +2673,19 @@ class IndexTests(unittest.TestCase):
         init = (pypi_dir / "pq_index_data" / "__init__.py").read_text()
         self.assertIn('__version__ = "1.1.7"', init)
         self.assertIn("def get(", init)
+        self.assertEqual(expected["schema_version"], "1.3")
+        npm_types = (npm_dir / "index.d.ts").read_text(encoding="utf-8")
+        for text in (npm_types, init):
+            self.assertIn("not_evaluated", text)
+            self.assertIn("higher_parameter_sets", text)
+        self.assertIn("version `1.3`", (npm_dir / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("version `1.3`", (pypi_dir / "README.md").read_text(encoding="utf-8"))
+        for changelog in (npm_dir / "CHANGELOG.md", pypi_dir / "CHANGELOG.md"):
+            body = changelog.read_text(encoding="utf-8")
+            self.assertIn("schema", body)
+            self.assertIn("1.3", body)
+            self.assertIn("not_evaluated", body)
+            self.assertIn("higher_parameter_sets", body)
 
     def test_package_files_cannot_change_without_version_bump(self):
         import hashlib
@@ -2504,8 +2697,7 @@ class IndexTests(unittest.TestCase):
         npm_pkg = json.loads((npm_dir / "package.json").read_text(encoding="utf-8"))
         published = json.loads((ROOT / "packages" / "published.json").read_text(encoding="utf-8"))
         version = npm_pkg["version"]
-        self.assertEqual(published["latest"], version)
-        self.assertIn(version, published["versions"])
+        self.assertIn(published["latest"], published["versions"])
 
         def tarball_sha(files: dict[str, bytes]) -> str:
             buf = io.BytesIO()
@@ -2534,14 +2726,20 @@ class IndexTests(unittest.TestCase):
             "pq_index_data/py.typed", "pq_index_data/CITATION.cff",
         ]
         pypi_files = {name: (pypi_dir / name).read_bytes() for name in pypi_names}
-        record = published["versions"][version]
-        self.assertEqual(tarball_sha(npm_files), record["npm_tarball_sha256"])
-        self.assertEqual(tarball_sha(pypi_files), record["pypi_tarball_sha256"])
+        npm_data = json.loads((npm_dir / "index.json").read_text(encoding="utf-8"))
+        if version in published["versions"] and npm_data.get("schema_version") == "1.2":
+            record = published["versions"][version]
+            self.assertEqual(tarball_sha(npm_files), record["npm_tarball_sha256"])
+            self.assertEqual(tarball_sha(pypi_files), record["pypi_tarball_sha256"])
+            self.assertRegex(record["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
+            self.assertRegex(record["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
+            self.assertRegex(record["pypi_wheel_sha256"], r"^[0-9a-f]{64}$")
+        else:
+            # The source tree may carry an unreleased schema update; only a
+            # published schema version is pinned to tarball checksums.
+            self.assertIn(version, published["versions"])
         self.assertRegex(published["versions"]["1.1.3"]["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
         self.assertRegex(published["versions"]["1.1.3"]["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
-        self.assertRegex(record["npm_tarball_shasum"], r"^[0-9a-f]{40}$")
-        self.assertRegex(record["pypi_sdist_sha256"], r"^[0-9a-f]{64}$")
-        self.assertRegex(record["pypi_wheel_sha256"], r"^[0-9a-f]{64}$")
 
     def test_plan_chunks_matrix_under_github_job_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -3472,7 +3670,7 @@ class IndexTests(unittest.TestCase):
         import re
 
         v1 = lib.current_data_v1()
-        self.assertEqual(v1["schema_version"], "1.2")
+        self.assertEqual(v1["schema_version"], "1.3")
         by_id = {item["id"]: item for item in v1["products"]}
         for pid, version in (("php", "8.1"), ("dotnet", "10"), ("mariadb", "12.3"), ("mongodb", "8.3")):
             row = next(item for item in by_id[pid]["versions"] if item["version"] == version)

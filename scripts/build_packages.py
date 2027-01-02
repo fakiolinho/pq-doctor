@@ -27,7 +27,7 @@ def main() -> int:
         "license": "CC-BY-4.0",
         "main": "index.js",
         "types": "index.d.ts",
-        "files": ["index.json", "index.js", "index.d.ts", "README.md", "CITATION.cff"],
+        "files": ["index.json", "index.js", "index.d.ts", "README.md", "CHANGELOG.md", "CITATION.cff"],
         "repository": {"type": "git", "url": "https://github.com/fakiolinho/pq-doctor.git"},
         "homepage": "https://postquantumindex.org/developers/",
         "citation": "https://postquantumindex.org/data/CITATION.cff",
@@ -54,8 +54,9 @@ def main() -> int:
         'export interface SignatureChainResult { signature_verdict: SignatureVerdict; signature_detail: string; stop_point?: StopPoint; certificate_key?: string; certificate_signature?: string; }\n'
         'export type CheckResult = "pass" | "fail" | "not_tested" | "not_applicable" | "could_not_test" | "interop_gap";\n'
         'export interface IndexCheck { result: CheckResult; evidence: string[]; peers: Array<{ stack: string; result: string }>; repeats: number; controls_passed: boolean | null; }\n'
-        'export interface ProfileLevels { "1": "pass" | "fail" | "incomplete"; "2": "pass" | "fail" | "incomplete"; }\n'
-        'export interface IndexCase { key: string; version: string; role: string; config: string; variant: string; verdict: string; key_exchange: string; signature: string; signature_verdict: SignatureVerdict; signature_detail: string; signature_algorithms: string[]; mldsa_signature_algorithms: string[]; signature_algorithms_cert: string[] | null; mldsa_signature_algorithms_cert: string[] | null; signature_mldsa_chain?: SignatureChainResult | null; signature_mixed_chain?: SignatureChainResult | null; certificate_key: string; certificate_signature: string; tls_library: string; tls_library_version: string; evidence_level: string; profile_version: string; checks: Record<string, IndexCheck>; levels: ProfileLevels; base_image_digest: string; cnsa2_verdict: string; fips_verdict: string; test_certificate: boolean; url: string; receipt_url: string; }\n'
+        'export type ProfileLevel = "pass" | "fail" | "incomplete" | "not_evaluated";\n'
+        'export interface ProfileLevels { "1": ProfileLevel; "2": ProfileLevel; }\n'
+        'export interface IndexCase { key: string; version: string; role: string; config: string; variant: string; verdict: string; key_exchange: string; signature: string; signature_verdict: SignatureVerdict; signature_detail: string; signature_algorithms: string[]; mldsa_signature_algorithms: string[]; signature_algorithms_cert: string[] | null; mldsa_signature_algorithms_cert: string[] | null; signature_mldsa_chain?: SignatureChainResult | null; signature_mixed_chain?: SignatureChainResult | null; certificate_key: string; certificate_signature: string; tls_library: string; tls_library_version: string; evidence_level: string; profile_version: string; checks: Record<string, IndexCheck>; levels: ProfileLevels; higher_parameter_sets: CheckResult | null; base_image_digest: string; cnsa2_verdict: string; fips_verdict: string; test_certificate: boolean; url: string; receipt_url: string; }\n'
         'export interface IndexVersion { version: string; lts: boolean; state: VersionState; headline: string; key_exchange: string; signature_verdict: SignatureVerdict; variants: IndexVariant[]; url: string; last_tested: string | null; }\n'
         'export interface IndexFloor { line: string | null; cause: string | null; evidence_keys: string[]; backport_check: string; status?: "established" | "not_established"; base_images?: Record<string, unknown>; }\n'
         'export interface IndexProduct { id: string; name: string; category: string; line_depth: number; deciding_component: string; url: string; usage: Record<string, unknown>; floor: IndexFloor; versions: IndexVersion[]; cases: IndexCase[]; }\n'
@@ -69,7 +70,12 @@ def main() -> int:
         "```js\nconst index = require('postquantumindex-data');\nconsole.log(index.get('nginx', '1.31'));\n```\n\n"
         "## ES modules (ES6)\n\n"
         "```js\nimport index from 'postquantumindex-data';\nconsole.log(index.get('nginx', '1.31'));\n```\n\n"
-        "Schema: `postquantumindex.verdicts` version `1.2`. License: CC BY 4.0.\n", encoding="utf-8")
+        "Schema: `postquantumindex.verdicts` version `1.3`. License: CC BY 4.0.\n", encoding="utf-8")
+    (npm / "CHANGELOG.md").write_text(
+        "# Changelog\n\n## Unreleased schema 1.3 (not published)\n\n"
+        "- Data schema `postquantumindex.verdicts` version `1.3`: profile level values include `not_evaluated` and each case carries `higher_parameter_sets` (K4, reported separately from levels).\n",
+        encoding="utf-8",
+    )
 
     pypi = ROOT / "packages" / "pypi"
     pkg = pypi / "pq_index_data"
@@ -83,6 +89,8 @@ def main() -> int:
         'from typing import Any, Literal, TypedDict\n\n'
         '__version__ = "' + VERSION + '"\n'
         'SignatureVerdict = Literal["ready", "partial", "not_ready", "unknown", "interop_gap", "not_measured"]\n'
+        'CheckResult = Literal["pass", "fail", "not_tested", "not_applicable", "could_not_test", "interop_gap"]\n'
+        'ProfileLevel = Literal["pass", "fail", "incomplete", "not_evaluated"]\n'
         'VersionState = Literal["ready", "after_config", "not_ready", "depends_on_base", "unknown", "not_measured_below_floor"]\n'
         'StopPoint = Literal["before_client_hello", "before_server_hello", "after_certificate", "after_certificate_verify", "completed", "unknown"]\n\n'
         'class SignatureChainResult(TypedDict, total=False):\n'
@@ -112,7 +120,8 @@ def main() -> int:
         '    certificate_signature: str\n'
         '    profile_version: str\n'
         '    checks: dict[str, dict[str, Any]]\n'
-        '    levels: dict[str, str]\n\n'
+        '    levels: dict[str, ProfileLevel]\n'
+        '    higher_parameter_sets: CheckResult | None\n\n'
         'class IndexVariant(TypedDict, total=False):\n'
         '    variant: str\n'
         '    base_os: str\n'
@@ -201,7 +210,12 @@ def main() -> int:
         "# postquantumindex-data\n\nCompact verdict data for the [Post-Quantum Index](https://postquantumindex.org/developers/). Published on PyPI.\n\n"
         "```sh\npip install postquantumindex-data\n```\n\n"
         "```sh\npython -c \"from pq_index_data import get; print(get('python', '3.15'))\"\npq-index-query python 3.15\n```\n\n"
-        "Schema: `postquantumindex.verdicts` version `1.2`. License: CC BY 4.0.\n", encoding="utf-8")
+        "Schema: `postquantumindex.verdicts` version `1.3`. License: CC BY 4.0.\n", encoding="utf-8")
+    (pypi / "CHANGELOG.md").write_text(
+        "# Changelog\n\n## Unreleased schema 1.3 (not published)\n\n"
+        "- Data schema `postquantumindex.verdicts` version `1.3`: profile level values include `not_evaluated` and each case carries `higher_parameter_sets` (K4, reported separately from levels).\n",
+        encoding="utf-8",
+    )
     print(f"wrote packages/npm and packages/pypi with {len(data['products'])} products")
     return 0
 

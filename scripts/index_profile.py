@@ -14,13 +14,145 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILE_DIR = ROOT / "index" / "profile"
 CHECKS_PATH = PROFILE_DIR / "checks.yaml"
 PROFILE_VERSION = "1.0"
-PROFILE_DEFINITIONS_VERSION = "1.1"
+PROFILE_DEFINITIONS_VERSION = "1.2"
 LEGACY_CHECK_IDS = ("K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1")
+MEASUREMENT_FIELDS = (
+    "method",
+    "pass_condition",
+    "fail_condition",
+    "peers",
+    "repeats",
+    "protocols",
+    "applies_to",
+    "required_evidence",
+    "source_fields",
+    "dated",
+    "measurable_now",
+)
 
 
 def load_profile_version(path: Path = CHECKS_PATH) -> str:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return str(data.get("profile_version") or PROFILE_VERSION) if isinstance(data, dict) else PROFILE_VERSION
+
+
+def load_checks_document(path: Path = CHECKS_PATH) -> dict[str, Any]:
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return data if isinstance(data, dict) else {}
+
+
+def measurement_hash_for_definition(definition: dict[str, Any]) -> str:
+    """Hash only the fields that decide how a cell is measured and judged."""
+    import hashlib
+
+    measured = {key: definition[key] for key in MEASUREMENT_FIELDS if key in definition}
+    payload = json.dumps(measured, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def measurement_hash(
+    check_id: str,
+    *,
+    path: Path = CHECKS_PATH,
+    checks_def: list[dict[str, Any]] | None = None,
+) -> str:
+    checks = checks_def if checks_def is not None else load_checks(path)
+    definition = next((item for item in checks if str(item.get("id")) == check_id), None)
+    if definition is None:
+        import hashlib
+
+        return hashlib.sha256(f"missing:{check_id}".encode("utf-8")).hexdigest()
+    return measurement_hash_for_definition(definition)
+
+
+def check_applies(definition: dict[str, Any], role: str, protocol: str | None = None) -> bool:
+    target = str(definition.get("applies_to") or "both")
+    if role and target not in ("both", role):
+        return False
+    protocols = [str(item) for item in (definition.get("protocols") or [])]
+    if protocol is not None and protocols and protocol not in protocols:
+        return False
+    return True
+
+
+def compute_profile_levels(
+    checks: dict[str, Any],
+    *,
+    role: str,
+    protocol: str | None = None,
+    checks_def: list[dict[str, Any]] | None = None,
+    path: Path = CHECKS_PATH,
+    levels_config: dict[str, Any] | None = None,
+    reported_separately: list[str] | None = None,
+) -> dict[str, Any]:
+    """Compute levels from the levels block in checks.yaml and separate checks."""
+    document = load_checks_document(path)
+    if checks_def is None:
+        checks_def = list(document.get("checks") or [])
+    if levels_config is None:
+        levels_config = document.get("levels") if isinstance(document.get("levels"), dict) else {}
+    if reported_separately is None:
+        reported_separately = [str(item) for item in (document.get("reported_separately") or [])]
+    by_id = {str(item.get("id")): item for item in checks_def if isinstance(item, dict)}
+
+    def cell_result(check_id: str) -> str:
+        payload = checks.get(check_id)
+        if isinstance(payload, dict):
+            return str(payload.get("result") or "not_tested")
+        if payload is None:
+            return "not_tested"
+        return str(payload)
+
+    levels: dict[str, str] = {}
+    for level in sorted((str(key) for key in levels_config), key=lambda value: int(value) if value.isdigit() else value):
+        config = levels_config.get(level) or {}
+        requires = str(config.get("requires") or "")
+        if requires and levels.get(requires) != "pass":
+            levels[level] = "not_evaluated"
+            continue
+        applicable: list[str] = []
+        for check_id in [str(item) for item in (config.get("checks") or [])]:
+            definition = by_id.get(check_id)
+            if definition is None or not check_applies(definition, role, protocol):
+                continue
+            result = cell_result(check_id)
+            if result == "not_applicable":
+                continue
+            applicable.append(result)
+        if not applicable:
+            levels[level] = "incomplete"
+        elif any(value == "fail" for value in applicable):
+            levels[level] = "fail"
+        elif all(value == "pass" for value in applicable):
+            levels[level] = "pass"
+        else:
+            levels[level] = "incomplete"
+
+    higher_parameter_sets: str | None = None
+    for check_id in reported_separately:
+        if check_id in checks:
+            higher_parameter_sets = cell_result(check_id)
+            break
+    return {"levels": levels, "higher_parameter_sets": higher_parameter_sets}
+
+
+def compute_levels(
+    checks: dict[str, Any],
+    *,
+    role: str,
+    protocol: str | None = None,
+    checks_def: list[dict[str, Any]] | None = None,
+    path: Path = CHECKS_PATH,
+    levels_config: dict[str, Any] | None = None,
+) -> dict[str, str]:
+    return compute_profile_levels(
+        checks,
+        role=role,
+        protocol=protocol,
+        checks_def=checks_def,
+        path=path,
+        levels_config=levels_config,
+    )["levels"]
 
 
 def load_checks(path: Path = CHECKS_PATH, *, include_draft: bool = False) -> list[dict[str, Any]]:
@@ -345,31 +477,12 @@ def check_result(check_id: str, row: dict[str, Any], *, transport: bool) -> str:
     return "not_tested"
 
 
-def _compute_levels(checks: dict[str, dict[str, Any]], checks_def: list[dict[str, Any]], role: str) -> dict[str, str]:
-    levels: dict[str, str] = {}
-    for level in ("1", "2"):
-        applicable = [
-            item["id"] for item in checks_def
-            if str(item.get("level")) == level and item.get("applies_to") in ("both", role)
-        ]
-        results = [str(checks.get(cid, {}).get("result") or "not_tested") for cid in applicable]
-        if not results:
-            levels[level] = "incomplete"
-        elif any(value == "fail" for value in results):
-            levels[level] = "fail"
-        elif all(value == "pass" for value in results):
-            levels[level] = "pass"
-        else:
-            levels[level] = "incomplete"
-    return levels
-
-
 def map_row(row: dict[str, Any], product: dict[str, Any] | None, checks_def: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     checks_def = checks_def or load_checks()
     import index_lib as lib
 
     profile_version = str(row.get("profile_version") or PROFILE_VERSION)
-    if profile_version != PROFILE_DEFINITIONS_VERSION:
+    if profile_version == "1.0":
         checks_def = [item for item in checks_def if str(item.get("id")) in LEGACY_CHECK_IDS]
     transport = True
     if product is not None:
@@ -408,9 +521,12 @@ def map_row(row: dict[str, Any], product: dict[str, Any] | None, checks_def: lis
                 "controls_passed": None,
             }
     role = str(row.get("role") or "")
+    level_result = compute_profile_levels(checks_payload, role=role, checks_def=checks_def)
     row["profile_version"] = profile_version
     row["checks"] = checks_payload
-    row["levels"] = _compute_levels(checks_payload, checks_def, role)
+    row["levels"] = level_result["levels"]
+    if profile_version == PROFILE_DEFINITIONS_VERSION:
+        row["higher_parameter_sets"] = level_result["higher_parameter_sets"]
     return row
 
 

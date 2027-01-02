@@ -165,7 +165,8 @@
                   "type": "string",
                   "enum": [
                     "1.0",
-                    "1.1"
+                    "1.1",
+                    "1.2"
                   ]
                 },
                 "checks": {
@@ -189,14 +190,16 @@
                       "enum": [
                         "pass",
                         "fail",
-                        "incomplete"
+                        "incomplete",
+                        "not_evaluated"
                       ]
                     },
                     "2": {
                       "enum": [
                         "pass",
                         "fail",
-                        "incomplete"
+                        "incomplete",
+                        "not_evaluated"
                       ]
                     }
                   }
@@ -208,6 +211,10 @@
                     "public"
                   ],
                   "description": "C2/C3: whether the certificate/key is the product's own default, supplied by the harness, or from a live public endpoint."
+                },
+                "higher_parameter_sets": {
+                  "$ref": "#/$defs/profile_check_result",
+                  "description": "K4 result reported separately from levels."
                 }
               }
             }
@@ -270,7 +277,8 @@
       "type": "string",
       "enum": [
         "1.0",
-        "1.1"
+        "1.1",
+        "1.2"
       ]
     }
   },

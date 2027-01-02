@@ -113,6 +113,15 @@ def check_definition_hash(check_id: str) -> str:
     return _sha(json.dumps(definition, sort_keys=True, separators=(",", ":")))
 
 
+def measurement_hash(check_id: str) -> str:
+    global _CHECKS_CACHE
+    with _CACHE_LOCK:
+        if _CHECKS_CACHE is None:
+            _CHECKS_CACHE = index_profile.load_checks()
+        checks = _CHECKS_CACHE
+    return index_profile.measurement_hash(check_id, checks_def=checks)
+
+
 def catalog_version() -> str:
     data = yaml.safe_load((ROOT / "data" / "nist" / "mapping.yaml").read_text(encoding="utf-8")) or {}
     return str(data.get("catalog_version") or "0.1.0")
@@ -317,7 +326,7 @@ def cell_provenance(
 ) -> dict[str, Any]:
     fields = {
         "harness_commit": harness_commit(),
-        "check_definition_hash": check_definition_hash(check_id),
+        "measurement_hash": measurement_hash(check_id),
         "subject_image_digest": subject_image_digest,
         "client_command_script_hash": client_command_script_hash(product, case),
         "reference_peer_versions": reference_peer_versions(peer_versions),
