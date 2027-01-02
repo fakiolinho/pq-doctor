@@ -576,7 +576,7 @@ def controls_key(prep: Prepared) -> str:
     payload = {
         "harness_commit": prep.run_harness_commit,
         "peer_versions": prep.peer_versions,
-        "check_definition_hashes": {cid: cells.check_definition_hash(cid) for cid in CHECKS},
+        "measurement_hashes": {cid: cells.measurement_hash(cid) for cid in CHECKS},
         "judging_date": cells.judging_date(),
         "catalog_version": cells.catalog_version(),
     }
@@ -653,7 +653,7 @@ def run_controls_once(prep: Prepared, force: bool = False) -> None:
         "key": key,
         "harness_commit": prep.run_harness_commit,
         "peer_versions": prep.peer_versions,
-        "check_definition_hashes": {cid: cells.check_definition_hash(cid) for cid in CHECKS},
+        "measurement_hashes": {cid: cells.measurement_hash(cid) for cid in CHECKS},
         "judging_date": cells.judging_date(),
         "catalog_version": cells.catalog_version(),
         "run_at": now(),
