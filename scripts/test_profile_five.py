@@ -129,6 +129,95 @@ class FiveCheckTests(unittest.TestCase):
         )
         self.assertEqual(mpc.parse_proxy_signature_algorithms(marker), ["0403", "0905"])
 
+    def test_classical_ca_control_distinguishes_broken_mount(self) -> None:
+        def failed_payload() -> dict:
+            return {
+                "result": "fail",
+                "reason": "client error before TLS handshake: CA load failed",
+                "runs": {
+                    "openssl": [{
+                        "failure_classification": "client_trust_anchor_error",
+                        "outcome": "fail",
+                    }]
+                },
+            }
+
+        control_pass = {"result": "pass", "reason": ""}
+        kept_fail = mpc.apply_classical_ca_control(failed_payload(), control_pass)
+        self.assertEqual(kept_fail["result"], "fail")
+        self.assertEqual(kept_fail["classical_ca_control"], control_pass)
+
+        control_fail = {"result": "fail", "reason": "CA load failed"}
+        converted = mpc.apply_classical_ca_control(failed_payload(), control_fail)
+        self.assertEqual(converted["result"], "could_not_test")
+        self.assertIn("classical CA control also failed", converted["reason"])
+
+        unrelated = {"result": "fail", "reason": "handshake_failure", "runs": {"openssl": [{"failure_classification": "captured_tls_failure"}]}}
+        unchanged = mpc.apply_classical_ca_control(unrelated, control_fail)
+        self.assertEqual(unchanged["result"], "fail")
+
+    def test_health_gate_explanations_have_no_unscoped_entries(self) -> None:
+        import json
+        data = json.loads((ROOT / "index/results/overlays/profile-1.1/health-gate-explanations.json").read_text(encoding="utf-8"))
+        self.assertNotIn("C4", data)
+        for cid, entry in data.items():
+            self.assertIsInstance(entry, dict, cid)
+            self.assertTrue(entry.get("baseline"), cid)
+            self.assertTrue(entry.get("run_id"), cid)
+            self.assertIn("expected_count", entry, cid)
+
+    def test_go_reference_server_default_mode_leaves_curve_preferences_nil(self) -> None:
+        source = (ROOT / "index/harness/v2/reference_server.go").read_text(encoding="utf-8")
+        self.assertNotIn("if len(cfg.CurvePreferences) == 0", source)
+        self.assertNotIn("X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM1024", source)
+        self.assertNotIn("default:", source)
+        for line in source.splitlines():
+            stripped = line.lstrip("\t ")
+            if stripped.startswith("cfg.CurvePreferences") and "=" in stripped:
+                indent = len(line) - len(line.lstrip("\t"))
+                self.assertGreaterEqual(indent, 2, f"CurvePreferences set outside an explicit non-default mode: {line}")
+
+    def test_go_module_build_validation_rejects_bad_build_info(self) -> None:
+        valid = (
+            "/out/reference_server: go1.27.5\n"
+            "\tpath\tpq-reference-server\n"
+            "\tmod\tpq-reference-server\t(devel)\t\n"
+            "\tbuild\tCGO_ENABLED=0\n"
+        )
+        info = mpc.validate_go_module_build(Path("/out/reference_server"), valid, module_go="1.27")
+        self.assertEqual(info["module_go"], "1.27")
+        with self.assertRaises(RuntimeError):
+            mpc.validate_go_module_build(
+                Path("/out/reference_server"),
+                valid + "\tbuild\tDefaultGODEBUG=tlsmlkem=0\n",
+                module_go="1.27",
+            )
+        with self.assertRaises(RuntimeError):
+            mpc.validate_go_module_build(Path("/out/reference_server"), valid, module_go="1.26")
+        no_module = "/out/reference_server: go1.27.5\n\tpath\tcommand-line-arguments\n"
+        with self.assertRaises(RuntimeError):
+            mpc.validate_go_module_build(Path("/out/reference_server"), no_module, module_go="1.27")
+
+    def test_built_go_reference_server_and_proxy_are_go127_modules_without_default_godebug(self) -> None:
+        for builder in (mpc._cached_go_server, mpc._cached_attempt_proxy):
+            binary = builder()
+            meta = mpc.go_build_info(binary)
+            self.assertEqual(meta.get("module_go"), "1.27", binary)
+            self.assertEqual(meta.get("default_godebug"), "none", binary)
+            self.assertTrue(str(meta.get("go_version") or "").startswith("go1.27"), binary)
+            live = mpc.go_version_m_text(binary)
+            self.assertIn("go1.27.", live)
+            self.assertNotIn("DefaultGODEBUG=", live)
+            self.assertIn("mod\t", live)
+
+    def test_no_go111module_off_in_harness_builds(self) -> None:
+        for path in (ROOT / "scripts").glob("*.py"):
+            if path.name.startswith("test_"):
+                continue
+            self.assertNotIn("GO111MODULE=off", path.read_text(encoding="utf-8"), path)
+        for path in (ROOT / "index/harness").rglob("*.go"):
+            self.assertNotIn("GO111MODULE=off", path.read_text(encoding="utf-8"), path)
+
     def test_c1_health_gate_explanation_is_scoped_to_baseline_and_run(self) -> None:
         from types import SimpleNamespace
         from unittest import mock

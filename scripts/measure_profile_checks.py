@@ -721,58 +721,164 @@ def tree_sha256(paths: list[Path]) -> str:
     return h.hexdigest()
 
 
-def _cached_go_server() -> Path:
-    src = ROOT / "index" / "harness" / "v2" / "reference_server.go"
-    digest = sha256_file(src)[:16]
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    dest = CACHE_DIR / f"reference_server-{digest}"
-    if dest.is_file():
+GO_MODULE_GO_VERSION = "1.27"
+
+
+def parse_go_version_m(text: str) -> dict[str, Any]:
+    """Parse `go version -m` output into the build-info summary used in provenance."""
+    lines = [line.rstrip("\n") for line in str(text or "").splitlines() if line.strip()]
+    go_version = ""
+    if lines:
+        first = lines[0]
+        go_version = first.split(": ", 1)[1].strip() if ": " in first else first.strip()
+    default_godebug = "none"
+    module_line = ""
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("build\tDefaultGODEBUG="):
+            default_godebug = stripped.split("=", 1)[1].strip()
+        elif stripped.startswith("mod\t"):
+            module_line = stripped
+    return {
+        "go_version": go_version,
+        "default_godebug": default_godebug,
+        "module_line": module_line,
+        "go_version_m": text,
+    }
+
+
+def validate_go_module_build(
+    binary: Path,
+    version_m_text: str,
+    *,
+    module_go: str = GO_MODULE_GO_VERSION,
+) -> dict[str, Any]:
+    """Refuse module binaries with DefaultGODEBUG overrides or wrong Go/module version."""
+    info = parse_go_version_m(version_m_text)
+    errors: list[str] = []
+    if "DefaultGODEBUG=" in str(version_m_text or ""):
+        errors.append(f"binary has a DefaultGODEBUG line: {info.get('default_godebug')}")
+    if not str(info.get("go_version") or "").startswith(f"go{module_go}"):
+        errors.append(f"Go version is {info.get('go_version')!r}, expected go{module_go}.x")
+    if not info.get("module_line"):
+        errors.append("binary has no module build-info line (legacy/command-line-arguments build)")
+    if module_go != GO_MODULE_GO_VERSION:
+        errors.append(f"module go directive is {module_go!r}, expected {GO_MODULE_GO_VERSION!r}")
+    if errors:
+        raise RuntimeError(f"invalid Go module build {binary}: " + "; ".join(errors))
+    info["module_go"] = module_go
+    return info
+
+
+def go_build_meta_path(binary: Path) -> Path:
+    return Path(binary).with_name(Path(binary).name + ".meta.json")
+
+
+def write_go_build_meta(binary: Path, info: dict[str, Any]) -> None:
+    payload = {
+        "go_version": info.get("go_version"),
+        "module_go": info.get("module_go") or GO_MODULE_GO_VERSION,
+        "default_godebug": info.get("default_godebug") or "none",
+        "go_version_m": info.get("go_version_m") or "",
+    }
+    go_build_meta_path(binary).write_text(json.dumps(payload, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+
+
+def go_version_m_text(binary: Path) -> str:
+    proc = run([
+        "docker", "run", "--rm", "--network", "none",
+        "--entrypoint", "go",
+        "-v", f"{Path(binary).resolve()}:/binary:ro",
+        GO_RUNTIME, "version", "-m", "/binary",
+    ], timeout=60, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(f"go version -m failed for {binary}: {(proc.stderr or proc.stdout).strip()[:400]}")
+    return (proc.stdout or "").strip()
+
+
+def go_build_info(binary: Path) -> dict[str, Any]:
+    """Return the build-info summary for a Go binary (cached in the sidecar when present)."""
+    meta_path = go_build_meta_path(binary)
+    if meta_path.is_file():
+        try:
+            data = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("go_version_m"):
+                return data
+        except (OSError, json.JSONDecodeError):
+            pass
+    text = go_version_m_text(binary)
+    info = parse_go_version_m(text)
+    info["module_go"] = "none" if not info.get("module_line") else "recorded"
+    return info
+
+
+def go_peer_build_summary() -> dict[str, Any]:
+    binary = _cached_go_server()
+    info = go_build_info(binary)
+    summary = {
+        "binary": binary.name,
+        "go_version": info.get("go_version") or "unknown",
+        "module_go": info.get("module_go") or "unknown",
+        "default_godebug": info.get("default_godebug") or "none",
+    }
+    if info.get("go_version_m"):
+        summary["go_version_m"] = info["go_version_m"]
+    return summary
+
+
+def _build_go_module(binary: str, src: Path, module_name: str, prefix: str) -> Path:
+    digest = hashlib.sha256(
+        src.read_bytes() + f"\nmodule={module_name}\ngo={GO_MODULE_GO_VERSION}\nbuild=module\n".encode()
+    ).hexdigest()[:16]
+    dest = CACHE_DIR / f"{binary}-{digest}"
+    meta_path = go_build_meta_path(dest)
+    if dest.is_file() and meta_path.is_file():
         dest.chmod(0o755)
         return dest
     with _cache_build_guard():
-        if dest.is_file():
+        if dest.is_file() and meta_path.is_file():
             dest.chmod(0o755)
             return dest
-        out = Path(tempfile.mkdtemp(prefix="pq-go-server-"))
+        out = Path(tempfile.mkdtemp(prefix=prefix))
         try:
+            module_text = f"module {module_name}\\n\\ngo {GO_MODULE_GO_VERSION}\\n"
+            command = (
+                "mkdir -p /tmp/build && cp /src/source.go /tmp/build/main.go && cd /tmp/build && "
+                f"printf '{module_text}' > go.mod && "
+                f"CGO_ENABLED=0 go build -o /out/{binary} . && "
+                f"go version -m /out/{binary} > /out/{binary}.versionm"
+            )
             run([
                 "docker", "run", "--rm", "--entrypoint", "sh",
-                "-v", f"{src}:/src/reference_server.go:ro",
+                "-v", f"{src}:/src/source.go:ro",
                 "-v", f"{out}:/out",
-                GO_BUILDER, "-c",
-                "GO111MODULE=off CGO_ENABLED=0 go build -o /out/reference_server /src/reference_server.go",
+                GO_BUILDER, "-c", command,
             ], timeout=300)
-            _atomic_copy(out / "reference_server", dest)
+            version_m = (out / f"{binary}.versionm").read_text(encoding="utf-8")
+            info = validate_go_module_build(out / binary, version_m, module_go=GO_MODULE_GO_VERSION)
+            _atomic_copy(out / binary, dest)
+            write_go_build_meta(dest, info)
             return dest
         finally:
             shutil.rmtree(out, ignore_errors=True)
+
+
+def _cached_go_server() -> Path:
+    return _build_go_module(
+        "reference_server",
+        ROOT / "index" / "harness" / "v2" / "reference_server.go",
+        "pq-reference-server",
+        "pq-go-server-",
+    )
 
 
 def _cached_attempt_proxy() -> Path:
-    src = ROOT / "index" / "harness" / "v2" / "attempt_proxy.go"
-    digest = sha256_file(src)[:16]
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    dest = CACHE_DIR / f"attempt_proxy-{digest}"
-    if dest.is_file():
-        dest.chmod(0o755)
-        return dest
-    with _cache_build_guard():
-        if dest.is_file():
-            dest.chmod(0o755)
-            return dest
-        out = Path(tempfile.mkdtemp(prefix="pq-go-proxy-"))
-        try:
-            run([
-                "docker", "run", "--rm", "--entrypoint", "sh",
-                "-v", f"{src}:/src/attempt_proxy.go:ro",
-                "-v", f"{out}:/out",
-                GO_BUILDER, "-c",
-                "GO111MODULE=off CGO_ENABLED=0 go build -o /out/attempt_proxy /src/attempt_proxy.go",
-            ], timeout=300)
-            _atomic_copy(out / "attempt_proxy", dest)
-            return dest
-        finally:
-            shutil.rmtree(out, ignore_errors=True)
+    return _build_go_module(
+        "attempt_proxy",
+        ROOT / "index" / "harness" / "v2" / "attempt_proxy.go",
+        "pq-attempt-proxy",
+        "pq-go-proxy-",
+    )
 
 
 def _cached_controls(out_dir: Path) -> dict[str, Any]:
@@ -2337,6 +2443,29 @@ def evaluate_c5_peers(peers: list[dict[str, Any]]) -> dict[str, Any]:
     })
 
 
+def _pre_clienthello_trust_failure(payload: dict[str, Any]) -> bool:
+    runs_obj = payload.get("runs") if isinstance(payload.get("runs"), dict) else {}
+    for items in runs_obj.values():
+        for run_item in items or []:
+            if isinstance(run_item, dict) and run_item.get("failure_classification") == "client_trust_anchor_error":
+                return True
+    return False
+
+
+def apply_classical_ca_control(payload: dict[str, Any], control_payload: dict[str, Any]) -> dict[str, Any]:
+    """Broken mount vs product trust-anchor limitation: control passes keeps fail; control fails -> could_not_test."""
+    if not isinstance(payload, dict):
+        return payload
+    if payload.get("result") != "fail" or not _pre_clienthello_trust_failure(payload):
+        return payload
+    payload["classical_ca_control"] = control_payload
+    if str(control_payload.get("result") or "") != "pass":
+        reason = str(control_payload.get("reason") or "classical CA control did not pass")
+        payload["result"] = "could_not_test"
+        payload["reason"] = f"classical CA control also failed: {reason}"[:400]
+    return payload
+
+
 def evaluate_a2_peers(peers: list[dict[str, Any]], certificate: dict[str, Any] | None = None) -> dict[str, Any]:
     for peer_row in peers:
         for run_item in peer_row.get("runs") or []:
@@ -2554,6 +2683,14 @@ def measure_row(
                     a2_peers,
                     certificate_record(cert_dir / "leaf.crt", cert_dir / "ca.crt", "ML-DSA-65 all-ML-DSA chain"),
                 )
+                if _pre_clienthello_trust_failure(a2):
+                    control_peer = run_handshake(
+                        lab, check_id="A2-classical-ca-control", peer="openssl",
+                        client_image=image, client_command=client_command,
+                        cert_dir=CLASSICAL_REF_DIR, ca=CLASSICAL_REF_CA,
+                        mode="plain", repeats=1,
+                    )
+                    apply_classical_ca_control(a2, check_payload([control_peer]))
         if "k2" in selected:
             if k2_override:
                 k2 = control_failure_payload(k2_override, result)
@@ -2755,6 +2892,16 @@ def measure_row(
                     peers,
                     {"certificate": certificate_record(cert_dir / "leaf.crt", cert_dir / "ca.crt", param_set)},
                 )
+            if any(_pre_clienthello_trust_failure(case_data) for case_data in a6_cases.values() if isinstance(case_data, dict)):
+                control_peer = run_handshake(
+                    lab, check_id="A6-classical-ca-control", peer="openssl",
+                    client_image=image, client_command=client_command,
+                    cert_dir=CLASSICAL_REF_DIR, ca=CLASSICAL_REF_CA,
+                    mode="plain", repeats=1,
+                )
+                control_payload = check_payload([control_peer])
+                for case_data in a6_cases.values():
+                    apply_classical_ca_control(case_data, control_payload)
         else:
             a6_cases = {
                 name: case_data

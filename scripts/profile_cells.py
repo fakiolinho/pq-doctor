@@ -321,6 +321,7 @@ def cell_provenance(
         "subject_image_digest": subject_image_digest,
         "client_command_script_hash": client_command_script_hash(product, case),
         "reference_peer_versions": reference_peer_versions(peer_versions),
+        "reference_peer_build_info": mpc.go_peer_build_summary(),
         "reference_server_config_hash": reference_server_config_hash(check_id),
         "certificate_fixture_hash": certificate_fixture_hash(check_id),
         "nist_catalog_version": catalog_version(),
@@ -397,6 +398,7 @@ def attach_v2_provenance(
         for check_id in list(V2_FIELDS) + ["A6"]
     }
     commit = provs["K2"]["harness_commit"]
+    go_build = mpc.go_peer_build_summary()
     for check_id, field in V2_FIELDS.items():
         if only_checks is not None and check_id not in only_checks:
             continue
@@ -405,6 +407,7 @@ def attach_v2_provenance(
             payload["cell_provenance"] = provs[check_id]
             payload["evidence_commit"] = commit
             payload["attempt_attribution"] = attempt_attribution(payload)
+            payload["go_peer_build"] = dict(go_build)
             if controls_ref:
                 payload["controls_provenance"] = controls_ref
     cases = stored.get("signature_cases")
@@ -415,6 +418,7 @@ def attach_v2_provenance(
                 payload["cell_provenance"] = provs["A6"]
                 payload["evidence_commit"] = commit
                 payload["attempt_attribution"] = attempt_attribution(payload)
+                payload["go_peer_build"] = dict(go_build)
                 if controls_ref:
                     payload["controls_provenance"] = controls_ref
     return provs
@@ -443,6 +447,7 @@ def attach_p11_provenance(
         for check_id in ("A3", "C4", "C6")
     }
     commit = provs["A3"]["harness_commit"]
+    go_build = mpc.go_peer_build_summary()
     for check_id, field in (("A3", "a3_p384_chain"), ("C4", "c4_classical_fallback"), ("C6", "c6_interim_path")):
         if only_checks is not None and check_id not in only_checks:
             continue
@@ -451,6 +456,7 @@ def attach_p11_provenance(
             payload["cell_provenance"] = provs[check_id]
             payload["evidence_commit"] = commit
             payload["attempt_attribution"] = attempt_attribution(payload)
+            payload["go_peer_build"] = dict(go_build)
             if controls_ref:
                 payload["controls_provenance"] = controls_ref
     if data:

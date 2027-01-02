@@ -546,7 +546,8 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "source", "measured_at", "tool", "derived_from", "source_check",
         "negotiated_group", "group_restriction", "wire_source",
         "signature_algorithms", "mldsa_signature_algorithms", "signature_algorithms_source",
-        "clienthello_measured", "unmeasured_part", "peers_disagree",
+        "clienthello_measured", "unmeasured_part", "peers_disagree", "go_peer_build",
+        "classical_ca_control",
     ):
         if extra in payload:
             out[extra] = payload[extra]
