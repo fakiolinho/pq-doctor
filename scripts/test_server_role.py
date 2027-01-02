@@ -160,6 +160,28 @@ class ServerRoleConsistencyGateTests(unittest.TestCase):
         self.assertTrue(gate["fail_without_capture"])
         self.assertTrue(gate["certificate_origin"])
 
+    def test_wire_attribution_checks_attempt_id_and_server_random(self) -> None:
+        a_attr, a_proxy, _ = self._write_attempt("a-aaaaaaaaaaaaaaaa", "11" * 32)
+        a_attr["wire_client_hello_random"] = "11" * 32
+        a_attr["wire_server_hello_random"] = "bb" * 32
+        case = self._case_with_attempts([a_attr], a_proxy)
+        self.assertEqual(h.server_consistency_gate({"row/key": case}, run_id=self.tmp.name)["attempt_attribution"], [])
+        # Same wire random, swapped attempt id must fail attribution.
+        a_proxy.write_text(
+            a_proxy.read_text(encoding="utf-8").replace("a-aaaaaaaaaaaaaaaa", "a-dddddddddddddddd"),
+            encoding="utf-8",
+        )
+        mismatch = h.server_consistency_gate({"row/key": case}, run_id=self.tmp.name)
+        self.assertTrue(any("attempt id" in item["reason"] for item in mismatch["attempt_attribution"]))
+        # Restore id, but a mismatched ServerHello random must fail.
+        a_proxy.write_text(
+            a_proxy.read_text(encoding="utf-8").replace("a-dddddddddddddddd", "a-aaaaaaaaaaaaaaaa"),
+            encoding="utf-8",
+        )
+        a_attr["wire_server_hello_random"] = "cc" * 32
+        server_mismatch = h.server_consistency_gate({"row/key": case}, run_id=self.tmp.name)
+        self.assertTrue(any("ServerHello random" in item["reason"] for item in server_mismatch["attempt_attribution"]))
+
     def test_remote_address_binding_for_ssh(self) -> None:
         server = self.tmp / "ssh.server.log"
         server.write_text(
@@ -415,6 +437,168 @@ class ServerRoleCheckControlTests(unittest.TestCase):
         self.assertEqual(h.s3_outcome_from_runs(control, main_ok)[0], "pass")
         self.assertEqual(h.s3_outcome_from_runs(control, main_bad)[0], "fail")
         self.assertEqual(h.s3_outcome_from_runs([{"reference_ok": False}], main_ok)[0], "could_not_test")
+
+    def test_profile_1_2_levels_use_shared_rule_and_report_k4_separately(self) -> None:
+        import index_profile as ip
+        tls_checks = {cid: {"result": "not_applicable"} for cid in h.CHECK_IDS}
+        tls_checks.update({
+            "K1": {"result": "pass"}, "K2": {"result": "pass"}, "K3": {"result": "not_tested", "reason": "two peers"},
+            "K4": {"result": "fail", "reason": "refused"},
+            "A4": {"result": "pass"}, "A5": {"result": "pass"}, "A6": {"result": "pass"},
+        })
+        expected = ip.compute_profile_levels(tls_checks, role="server", protocol="tls", checks_def=ip.load_checks())
+        actual = h.compute_level_result(tls_checks, "server", "tls")
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["levels"], {"1": "incomplete", "2": "not_evaluated"})
+        self.assertEqual(actual["higher_parameter_sets"], "fail")
+        self.assertEqual(h.compute_levels(tls_checks, "server", "tls"), {"1": "incomplete", "2": "not_evaluated"})
+        ssh_checks = {cid: {"result": "not_applicable"} for cid in h.CHECK_IDS}
+        ssh_checks.update({"K1": {"result": "pass"}, "K4": {"result": "not_tested", "reason": "absent"}})
+        ssh_levels = h.compute_level_result(ssh_checks, "server", "ssh")
+        self.assertEqual(ssh_levels["levels"], {"1": "pass", "2": "incomplete"})
+        self.assertEqual(ssh_levels["higher_parameter_sets"], "not_tested")
+
+    def test_go_build_validation_and_cell_provenance(self) -> None:
+        valid = (
+            "/out/reference_client: go1.27.5\n"
+            "\tpath\tpq-server-role-reference-client\n"
+            "\tmod\tpq-server-role-reference-client\t(devel)\t\n"
+            "\tbuild\tCGO_ENABLED=0\n"
+        )
+        summary = h.go_build_summary_from_text(Path("/out/reference_client"), valid)
+        self.assertEqual(summary["module_go"], "1.27")
+        self.assertEqual(summary["default_godebug"], "none")
+        with self.assertRaises(RuntimeError):
+            h.go_build_summary_from_text(Path("/out/reference_client"), valid + "\tbuild\tDefaultGODEBUG=tlsmlkem=0\n")
+        with self.assertRaises(RuntimeError):
+            h.go_build_summary_from_text(Path("/out/reference_client"), "/out/reference_client: go1.26.1\n\tpath\tcommand-line-arguments\n")
+        source = (ROOT / "scripts" / "server_role_harness.py").read_text(encoding="utf-8")
+        self.assertNotIn("GO111MODULE=off", source)
+        self.assertIn("mpc._build_go_module", source)
+        ctx = SimpleNamespace(
+            harness_commit="test", run_id="run-test", go_client_build=summary,
+            proxy_build={"binary": "attempt_proxy", "summary": "ok"},
+            peer_versions={"go": summary["summary"]}, raw_runs={}, _raw_runs_lock=threading.Lock(),
+        )
+        cell = h.make_payload("K1", "row/key", ctx, result="pass", peers=[], measured=True)
+        self.assertEqual(cell["go_peer_build"]["module_go"], "1.27")
+        self.assertEqual(cell["cell_provenance"]["reference_peer_build_info"]["module_go"], "1.27")
+        self.assertEqual(cell["cell_provenance"]["attempt_proxy_build_info"]["binary"], "attempt_proxy")
+
+    def test_k4_one_rule_tls_and_ssh_and_design_note(self) -> None:
+        def ssh_run(kex: list[str], negotiated: str, ok: bool = True) -> dict:
+            return {
+                "reference_ok": ok,
+                "client_details": {"server_kex_algorithms": kex, "kex_algorithm": negotiated},
+            }
+        kex_no_1024 = ["mlkem768x25519-sha256", "curve25519-sha256"]
+        result, reason, _ = h.k4_ssh_outcome([ssh_run(kex_no_1024, "mlkem768x25519-sha256")])
+        self.assertEqual(result, "not_tested")
+        self.assertEqual(reason, "no ML-KEM-1024 key exchange method offered by this implementation")
+        kex_1024 = kex_no_1024 + ["mlkem1024nistp384-sha384"]
+        result, reason, _ = h.k4_ssh_outcome([ssh_run(kex_1024, "mlkem1024nistp384-sha384")])
+        self.assertEqual((result, reason), ("pass", ""))
+        result, reason, _ = h.k4_ssh_outcome([ssh_run(kex_1024, "mlkem768x25519-sha256")])
+        self.assertEqual(result, "not_tested")
+        self.assertIn("default negotiation selected", reason)
+        startup = [{"startup_failure": True, "error_text": "startup failed"}]
+        self.assertEqual(h.k4_ssh_outcome(startup)[0], "could_not_test")
+        note = (ROOT / "index" / "harness" / "docs" / "server-role-harness-design.md").read_text(encoding="utf-8")
+        self.assertIn("one rule for TLS and SSH", note)
+        self.assertIn("never\n  `fail`", note)
+
+    def test_mysql_preamble_is_implemented_for_both_reference_clients_and_proxy(self) -> None:
+        self.assertEqual(h.subject_preamble("mysql"), "mysql")
+        self.assertEqual(h.subject_preamble("mariadb"), "mysql")
+        self.assertEqual(h.openssl_preamble_args("mysql"), ["-starttls", "mysql"])
+        self.assertEqual(h.go_preamble_arg("mysql"), "mysql")
+        client = (ROOT / "index" / "harness" / "server-role" / "reference_client.go").read_text(encoding="utf-8")
+        proxy = (ROOT / "index" / "harness" / "server-role" / "attempt_proxy.go").read_text(encoding="utf-8")
+        self.assertNotIn("not implemented in the Go reference client", client)
+        self.assertIn("mysqlSSLRequest", client)
+        self.assertIn("proxy_preamble type=mysql greeting=", proxy)
+
+    def test_missing_reference_peer_and_startup_failure_are_could_not_test(self) -> None:
+        ok_run = {"reference_ok": True, "selected_group": "X25519MLKEM768", "client_details": {"selected_group": "X25519MLKEM768"}}
+        results, reasons = h.peer_payload_result({"openssl": [ok_run]}, h.predicate_pq_group)
+        self.assertEqual(results["openssl"], "pass")
+        ctx = fake_ctx()
+        payload = h.evaluate_tls_check(
+            ctx, "K1", "row/key",
+            {"openssl": [ok_run]},
+            h.predicate_pq_group, lambda _: "failed",
+        )
+        self.assertEqual(payload["result"], "could_not_test")
+        self.assertIn("missing reference peer", payload["reason"])
+        startup = [{"startup_failure": True, "error_text": "subject server failed to start: boom"}]
+        startup_results, startup_reasons = h.peer_payload_result({"openssl": startup}, h.predicate_pq_group)
+        self.assertEqual(startup_results["openssl"], "could_not_test")
+        self.assertIn("boom", startup_reasons["openssl"])
+        k3_result, k3_outcome, detail = h.k3_outcome_from_runs(startup)
+        self.assertEqual(k3_result, "could_not_test")
+        self.assertIn("boom", detail)
+
+    def test_non_pass_reason_is_not_fabricated(self) -> None:
+        checks = {cid: {"result": "pass"} for cid in h.CHECK_IDS}
+        checks["K1"] = {"result": "not_tested", "reason": ""}
+        with self.assertRaises(RuntimeError):
+            h.require_cell_reasons(checks)
+        checks["K1"]["reason"] = "wire capture unavailable"
+        h.require_cell_reasons(checks)
+
+    def test_c2_c3_grading_and_image_default_origin(self) -> None:
+        self.assertEqual(h.classify_tls_certificate_origin([]), "harness")
+        self.assertEqual(h.classify_tls_certificate_origin([{"path": "/etc/ssl/certs/ssl-cert-snakeoil.pem"}]), "image_default")
+        certs = [
+            {"path": "/etc/ssl/private/leaf.key", "is_ca": False, "key_type": "EC P-384", "signature_algorithm": "ecdsa-with-SHA384"},
+            {"path": "/etc/ssl/private/ca.key", "is_ca": True, "key_type": "EC P-384", "signature_algorithm": "ecdsa-with-SHA384"},
+        ]
+        no_cert = {"certificate_origin": "product_default", "certificates": certs}
+        with mock.patch.object(h, "tier_lookup", return_value={"status": "acceptable", "catalog_version": "0.1.0"}):
+            c2, c3 = h.grade_c2_c3_from_no_cert(no_cert)
+        self.assertEqual(c2["result"], "pass")
+        self.assertEqual(c3["result"], "pass")
+        self.assertFalse(c3["extra"]["p256_ca_in_chain"])
+        with mock.patch.object(h, "tier_lookup", return_value={"status": "disallowed", "note": "disallowed", "catalog_version": "0.1.0"}):
+            c2_fail, _ = h.grade_c2_c3_from_no_cert(no_cert)
+        self.assertEqual(c2_fail["result"], "fail")
+        self.assertIn("disallowed", c2_fail["reason"])
+        image = {"certificate_origin": "image_default", "certificates": certs}
+        c2_img, c3_img = h.grade_c2_c3_from_no_cert(image)
+        self.assertEqual(c2_img["result"], "not_tested")
+        self.assertEqual(c3_img["result"], "not_tested")
+        self.assertIn("base image", c2_img["reason"])
+
+    def test_single_worker_guard_case_file_aggregation_and_report_levels(self) -> None:
+        h.validate_worker_count(1)
+        with self.assertRaises(ValueError):
+            h.validate_worker_count(2)
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = SimpleNamespace(
+                run_id="run123", harness_commit="abc", catalog_version="0.1.0",
+                cases_dir=Path(tmp) / "cases", controls={"passed": True, "checks": {}},
+                go_client_build={"summary": "go1.27.5; module go 1.27; DefaultGODEBUG: none"},
+                proxy_build={"summary": "proxy"},
+            )
+            row = {
+                "protocol": "tls", "certificate_origin": "harness",
+                "checks": {cid: {"result": "not_applicable"} for cid in h.CHECK_IDS},
+                "levels": {"1": "incomplete", "2": "not_evaluated"}, "higher_parameter_sets": "fail",
+            }
+            selected = [
+                ({"id": "nginx"}, {"version": "1.31"}, "nginx/1.31/server/default/debian"),
+                ({"id": "nginx"}, {"version": "1.30"}, "nginx/1.30/server/default/debian"),
+            ]
+            cases = {key: dict(row) for _, _, key in selected}
+            h.write_case_files(ctx, selected, cases)
+            payload = json.loads((Path(tmp) / "cases" / "nginx.json").read_text(encoding="utf-8"))
+            self.assertEqual(payload["profile_version"], "1.2")
+            self.assertEqual(set(payload["cases"]), {"nginx/1.31/server/default/debian", "nginx/1.30/server/default/debian"})
+            report = h.write_track_report(ctx, selected, cases, {"gates": {}, "health_gate": {"passed": True}}, report_path=Path(tmp) / "track3.md")
+            text = report.read_text(encoding="utf-8")
+            self.assertIn("profile 1.2", text)
+            self.assertIn("K4 (higher_parameter_sets)", text)
+            self.assertIn("| incomplete | not_evaluated | fail |", text)
 
     def test_every_server_check_is_covered(self) -> None:
         covered = {

@@ -3,8 +3,10 @@
 ## Reference clients (two independent stacks, three repeats)
 - **OpenSSL 3.5** reference client (`openssl s_client`, TLS 1.3 only), with an inline
   ClientHello capture and a per-attempt proxy recording wire records.
-- **Go 1.27** reference client using `crypto/tls`, with a custom ClientHello
-  control for K3/HRR and trust anchors loaded from the same per-attempt CA.
+- **Go 1.27** reference client using `crypto/tls`, built as a Go 1.27 module
+  with validated build info, and trust anchors loaded from the same per-attempt
+  CA. K3/HRR uses the OpenSSL reference client's custom ClientHello control;
+  Go crypto/tls has no standard-library equivalent.
 - Every attempt is tagged with a fresh attempt id. The proxy records the ClientHello random and ServerHello
   random per attempt; the reference client's own record (OpenSSL trace, Go key
   log/KeyLogWriter) must carry the same ClientHello random. Each subject server
@@ -22,8 +24,13 @@
 - **K3:** reference client offers `X25519MLKEM768` in `supported_groups` with only
   a classical key share (custom ClientHello), forcing HelloRetryRequest and then a
   hybrid handshake; pass only when HRR is observed and the hybrid is negotiated.
-- **K4:** reference clients offer only pure `MLKEM1024` / `SecP384r1MLKEM1024`;
-  pass when the server negotiates it.
+- **K4:** one rule for TLS and SSH: pass only when the server negotiates a pure
+  ML-KEM-1024 key exchange (`MLKEM1024` or `SecP384r1MLKEM1024` for TLS when
+  offered; an ML-KEM-1024 method in the server's own kex list for SSH). On TLS a
+  server that rejects the offered K4-only handshake is `fail`; on SSH a server
+  whose kex list has no ML-KEM-1024 method is `not_tested` with reason "no
+  ML-KEM-1024 key exchange method offered by this implementation" and never
+  `fail`. A startup failure is `could_not_test`.
 - **A4:** reference client trusts the ML-DSA test chain and validates the server
   CertificateVerify signature algorithm from the handshake; record the exact
   signature and certificate key.
@@ -62,16 +69,19 @@
   nonstandard client is not accepted, K3 runs on OpenSSL only, reports the peer as
   OpenSSL-only, and does not satisfy the two-peer condition.
 - **Protocol preambles:** each product row records how TLS starts — direct TLS,
-  PostgreSQL SSLRequest, MySQL protocol upgrade, or STARTTLS — and the proxy
-  locates the ClientHello after the preamble. Both reference clients speak the
-  preamble. PostgreSQL stays in the 5-row smoke gate to prove preamble handling.
+  PostgreSQL SSLRequest, MySQL SSLRequest, or STARTTLS — and the proxy locates
+  the ClientHello after the preamble. Both reference clients speak direct TLS,
+  PostgreSQL SSLRequest and MySQL SSLRequest; PostgreSQL stays in the 5-row smoke
+  gate to prove preamble handling.
 
 ## Controls and failing tests per check
 - **Defaults and containment:** K checks run on the product's default group
   settings with the classical P-384 reference certificate. A, C2 and C3
   configurations are stated per check. One fresh subject container is created per
   configuration and reused only across the three repeats. No session resumption:
-  each attempt uses a new client process.
+  each attempt uses a new client process. The smoke runner is single-worker
+  (`--workers 1`); a shared attempt proxy and reference-client containers cannot
+  safely attribute concurrent rows.
 - Each check gets a positive control (known-good OpenSSL 3.5 server config) and a
   negative control (feature removed/misconfigured). The committed test for every
   check makes the check fail on its negative control and pass on its positive

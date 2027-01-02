@@ -444,6 +444,35 @@ func min(a, b int) int {
 	return b
 }
 
+func readMySQLPacket(conn net.Conn) (byte, []byte, error) {
+	header := make([]byte, 4)
+	if _, err := io.ReadFull(conn, header); err != nil {
+		return 0, nil, err
+	}
+	length := int(header[0]) | int(header[1])<<8 | int(header[2])<<16
+	if length < 0 || length > 16<<20 {
+		return 0, nil, fmt.Errorf("invalid MySQL packet length %d", length)
+	}
+	payload := make([]byte, length)
+	if _, err := io.ReadFull(conn, payload); err != nil {
+		return 0, nil, err
+	}
+	return header[3], payload, nil
+}
+
+func writeMySQLPacket(conn net.Conn, seq byte, payload []byte) error {
+	length := len(payload)
+	header := []byte{byte(length), byte(length >> 8), byte(length >> 16), seq}
+	if _, err := conn.Write(header); err != nil {
+		return err
+	}
+	if len(payload) > 0 {
+		_, err := conn.Write(payload)
+		return err
+	}
+	return nil
+}
+
 func writeSummary(lw *logWriter, state *attemptState, attemptID string) {
 	random, group, cipher, version, hrr := state.serverSummary()
 	lw.line("attempt_id=%s proxy_tls server_hello_random=%s hello_retry_request=%t server_selected_group=%s server_hello_cipher=%s server_hello_version=%s",
@@ -531,22 +560,26 @@ func handle(client net.Conn, cfg config, attemptsDir string) {
 			return
 		}
 	case "mysql":
-		hdr := make([]byte, 4)
-		if _, err := io.ReadFull(client, hdr); err != nil {
+		greetingSeq, greeting, err := readMySQLPacket(upstream)
+		if err != nil {
 			lw.line("attempt_id=%s proxy_read_error=%v", cfg.AttemptID, err)
 			return
 		}
-		plen := int(hdr[0]) | int(hdr[1])<<8 | int(hdr[2])<<16
-		payload := make([]byte, plen)
-		if _, err := io.ReadFull(client, payload); err != nil {
-			lw.line("attempt_id=%s proxy_read_error=%v", cfg.AttemptID, err)
-			return
-		}
-		if _, err := upstream.Write(append(hdr, payload...)); err != nil {
+		if err := writeMySQLPacket(client, greetingSeq, greeting); err != nil {
 			lw.line("attempt_id=%s proxy_write_error=%v", cfg.AttemptID, err)
 			return
 		}
-		lw.line("attempt_id=%s proxy_preamble type=mysql request=%s", cfg.AttemptID, hex.EncodeToString(append(hdr, payload...)))
+		lw.line("attempt_id=%s proxy_preamble type=mysql greeting=%s", cfg.AttemptID, hex.EncodeToString(greeting))
+		reqSeq, payload, err := readMySQLPacket(client)
+		if err != nil {
+			lw.line("attempt_id=%s proxy_read_error=%v", cfg.AttemptID, err)
+			return
+		}
+		if err := writeMySQLPacket(upstream, reqSeq, payload); err != nil {
+			lw.line("attempt_id=%s proxy_write_error=%v", cfg.AttemptID, err)
+			return
+		}
+		lw.line("attempt_id=%s proxy_preamble type=mysql request=%s", cfg.AttemptID, hex.EncodeToString(payload))
 	}
 
 	// Read the first TLS record (ClientHello). Preamble has already been relayed.

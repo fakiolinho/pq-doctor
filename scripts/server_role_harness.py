@@ -56,6 +56,11 @@ OPENSSL_IMAGE = "alpine/openssl:3.5.10"
 OPENSSL_STACK = "OpenSSL 3.5.10"
 GO_IMAGE = "golang:1.27"
 GO_STACK = "Go 1.27.5 crypto/tls"
+GO_MODULE_GO_VERSION = "1.27"
+GO_MODULES = {
+    "reference_client": "pq-server-role-reference-client",
+    "attempt_proxy": "pq-server-role-attempt-proxy",
+}
 OPENSSH_CLIENT_DOCKERFILE = "dockerfile:index/harness/server-ssh/reference-client/Dockerfile"
 OPENSSH_STACK = "OpenSSH 10.6p2"
 PROBE_IMAGE = "alpine:3.22"
@@ -217,36 +222,41 @@ def image_digest(ref: str) -> str:
     return proc.stdout.strip() or resolved
 
 
+def go_build_summary_from_text(binary: Path, version_m_text: str) -> dict[str, Any]:
+    """Validate a Go module binary's build info the same way as the reference server on main."""
+    info = mpc.validate_go_module_build(binary, version_m_text, module_go=GO_MODULE_GO_VERSION)
+    default_godebug = str(info.get("default_godebug") or "none")
+    if default_godebug != "none":
+        raise RuntimeError(f"Go binary {binary} records DefaultGODEBUG={default_godebug}, expected none")
+    go_version = str(info.get("go_version") or "unknown")
+    module_go = str(info.get("module_go") or GO_MODULE_GO_VERSION)
+    summary = {
+        "binary": Path(binary).name,
+        "go_version": go_version,
+        "module_go": module_go,
+        "default_godebug": default_godebug,
+        "summary": f"{go_version}; module go {module_go}; DefaultGODEBUG: {default_godebug}",
+    }
+    if info.get("go_version_m"):
+        summary["go_version_m"] = info["go_version_m"]
+    return summary
+
+
+def go_build_summary(binary: Path) -> dict[str, Any]:
+    info = mpc.go_build_info(binary)
+    text = str(info.get("go_version_m") or "")
+    if not text:
+        text = mpc.go_version_m_text(binary)
+    return go_build_summary_from_text(binary, text)
+
+
 def build_go_binary(src: Path, name: str) -> Path:
-    digest = sha256_file(src)[:16]
-    _CACHE.mkdir(parents=True, exist_ok=True)
-    dest = _CACHE / f"{name}-{digest}-go127"
-    with _LOCK:
-        if dest.is_file():
-            dest.chmod(0o755)
-            return dest
-    ensure_image(GO_IMAGE)
-    out = Path(tempfile.mkdtemp(prefix=f"pq-sr-build-{name}-"))
-    try:
-        docker(
-            "run", "--rm", "--entrypoint", "sh",
-            "-v", f"{src.resolve()}:/src/{src.name}:ro",
-            "-v", f"{out.resolve()}:/out",
-            GO_IMAGE, "-c",
-            f"mkdir -p /tmp/build && cp /src/{src.name} /tmp/build/main.go && "
-            "cd /tmp/build && printf 'module pqserverrole\n\ngo 1.27\n' > go.mod && "
-            f"CGO_ENABLED=0 go build -o /out/{name} .",
-            timeout=300,
-        )
-        built = out / name
-        built.chmod(0o755)
-        tmp = dest.with_name(dest.name + f".tmp-{uuid.uuid4().hex[:8]}")
-        shutil.copy2(built, tmp)
-        os.chmod(tmp, 0o755)
-        os.replace(tmp, dest)
-        return dest
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
+    """Build a Go harness binary as a go 1.27 module with validated build info."""
+    module_name = GO_MODULES.get(name, f"pq-server-role-{name}")
+    dest = mpc._build_go_module(name, src, module_name, f"pq-sr-build-{name}-")
+    # Revalidate the cached binary's metadata on every use.
+    go_build_summary(dest)
+    return dest
 
 
 def convert_seed_only(source: Path) -> Path:
@@ -788,10 +798,24 @@ def subject_port(product_id: str) -> int:
 
 
 def subject_preamble(product_id: str) -> str:
-    if product_id == "postgresql":
+    if product_id in ("postgresql", "postgres"):
         return "postgres"
+    if product_id in ("mysql", "mariadb"):
+        return "mysql"
     if product_id == "openssh":
         return "ssh"
+    return "direct"
+
+
+def openssl_preamble_args(preamble: str) -> list[str]:
+    if preamble in ("postgres", "mysql"):
+        return ["-starttls", preamble]
+    return []
+
+
+def go_preamble_arg(preamble: str) -> str:
+    if preamble in ("postgres", "mysql"):
+        return preamble
     return "direct"
 
 
@@ -978,8 +1002,7 @@ def run_attempt(
                 args += ["-groups", groups]
             if client_cert is not None and client_key is not None:
                 args += ["-cert", "/tmp/tls/client.crt", "-key", "/tmp/tls/client.key"]
-            if subject.preamble == "postgres":
-                args += ["-starttls", "postgres"]
+            args += openssl_preamble_args(subject.preamble)
             if subject.preamble == "postgres":
                 pg_startup_b64 = base64.b64encode(bytes([
                     0x00, 0x00, 0x00, 0x25, 0x00, 0x03, 0x00, 0x00,
@@ -1002,7 +1025,7 @@ def run_attempt(
                 "-mode", mode,
                 "-keylog", keylog_container,
                 "-out", result_container,
-                "-preamble", "postgres" if subject.preamble == "postgres" else "direct",
+                "-preamble", go_preamble_arg(subject.preamble),
                 "-timeout", "10",
             ]
             if groups:
@@ -1299,6 +1322,14 @@ def make_payload(
         "row": row_key,
         "judging_date": AS_OF,
     }
+    go_build = getattr(ctx, "go_client_build", None)
+    if isinstance(go_build, dict):
+        payload["cell_provenance"]["reference_peer_build_info"] = dict(go_build)
+        payload["cell_provenance"]["reference_peer_versions"] = dict(getattr(ctx, "peer_versions", {}))
+        payload["go_peer_build"] = dict(go_build)
+    proxy_build = getattr(ctx, "proxy_build", None)
+    if isinstance(proxy_build, dict):
+        payload["cell_provenance"]["attempt_proxy_build_info"] = dict(proxy_build)
     if runs and row_key and ctx is not None:
         with getattr(ctx, "_raw_runs_lock", threading.Lock()):
             ctx.raw_runs.setdefault(row_key, {})[check_id] = {
@@ -1329,12 +1360,22 @@ def peer_payload_result(peer_attempts: dict[str, list[dict[str, Any]]], predicat
             peer_results[peer] = "not_tested"
             reasons[peer] = "no attempts captured"
             continue
+        if any(item.get("startup_failure") for item in items):
+            peer_results[peer] = "could_not_test"
+            reasons[peer] = next(
+                (str(item.get("error_text") or "") for item in items if item.get("startup_failure")),
+                "subject server failed to start",
+            )
+            continue
         outcomes = ["pass" if predicate(item) else "fail" for item in items]
         if len(set(outcomes)) > 1:
             peer_results[peer] = "unstable"
             reasons[peer] = "repeats disagreed"
         elif all(v == "pass" for v in outcomes):
             peer_results[peer] = "pass"
+        elif all(predicate(item) is False for item in items) and all(item.get("startup_failure") for item in items):
+            peer_results[peer] = "could_not_test"
+            reasons[peer] = next((str(item.get("error_text") or "") for item in items), "subject server failed to start")
         else:
             peer_results[peer] = "fail"
             reasons[peer] = next((str(item.get("reason") or "") for item, ok in zip(items, outcomes) if not ok and item.get("reason")), "reference handshake failed")
@@ -1409,13 +1450,9 @@ def evaluate_tls_handshake_check(
     present_peers = tuple(p for p in require_peers if p in peer_attempts)
     values = [peer_results.get(p, "not_tested") for p in present_peers]
     if len(present_peers) < len(require_peers):
-        result = "could_not_test" if any(v != "pass" for v in values) else "pass"
         missing = [p for p in require_peers if p not in peer_attempts]
+        result = "could_not_test"
         reason = f"missing reference peer(s): {', '.join(missing)}"
-        if all(v == "pass" for v in values):
-            result = "pass"
-        else:
-            result = "could_not_test"
     else:
         result = combine_peer_results(values)
         reason = ""
@@ -1613,13 +1650,35 @@ def inspect_cert_text(text: str) -> dict[str, Any] | None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+IMAGE_DEFAULT_CERT_PATTERNS = (
+    "ssl-cert-snakeoil",
+    "/etc/pki/tls/certs/localhost.crt",
+    "/etc/pki/tls/private/localhost.key",
+)
+
+
+def classify_tls_certificate_origin(cert_records: list[dict[str, Any]]) -> str:
+    """Separate a product-generated TLS key from a base-image default certificate."""
+    if not cert_records:
+        return "harness"
+    product_certs = []
+    for record in cert_records:
+        path = str(record.get("path") or "").lower()
+        if any(pattern in path for pattern in IMAGE_DEFAULT_CERT_PATTERNS):
+            continue
+        product_certs.append(record)
+    return "product_default" if product_certs else "image_default"
+
+
 def measure_no_cert(ctx: "RunContext", lab: RowLab, product: dict[str, Any], case: dict[str, Any], row_key: str) -> dict[str, Any]:
     slug = row_key.replace("/", "-")
     out_dir = ctx.evidence_dir / slug / "no-cert"
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / "no-cert.json"
     if json_path.exists():
-        return read_json(json_path)
+        cached = read_json(json_path)
+        cached["evidence_path"] = rel(json_path)
+        return cached
     product_id = str(product["id"])
     image = ensure_image(str(case["platform"]))
     name = lab.next_name(f"nocert-{product_id}")
@@ -1740,6 +1799,7 @@ def measure_no_cert(ctx: "RunContext", lab: RowLab, product: dict[str, Any], cas
             (out_dir / "no-cert.log").write_text(logs, encoding="utf-8")
         leaves = [item for item in cert_records if not item.get("is_ca") and item.get("key_type") != "unknown"]
         generated = bool(leaves)
+        origin = classify_tls_certificate_origin(cert_records)
         record = {
             "format": "postquantumindex-server-role-no-cert/1",
             "product_id": product_id,
@@ -1752,7 +1812,7 @@ def measure_no_cert(ctx: "RunContext", lab: RowLab, product: dict[str, Any], cas
             "changed_paths": diff_paths[:200],
             "certificates": cert_records,
             "certificate_generated": generated,
-            "certificate_origin": "product_default" if generated else "harness",
+            "certificate_origin": origin,
             "leaf_key": leaves[0]["key_type"] if leaves else "",
             "chain_keys": [item.get("key_type") for item in cert_records],
             "note": "product started with its default entrypoint and no /harness/tls mount",
@@ -1783,6 +1843,8 @@ class RunContext:
         self.tmp_dir = Path(tempfile.mkdtemp(prefix="pq-server-role-"))
         self.proxy_bin = build_go_binary(SERVER_ROLE_DIR / "attempt_proxy.go", "attempt_proxy")
         self.go_client_bin = build_go_binary(SERVER_ROLE_DIR / "reference_client.go", "reference_client")
+        self.proxy_build = go_build_summary(self.proxy_bin)
+        self.go_client_build = go_build_summary(self.go_client_bin)
         self.openssh_client_image = ensure_image(OPENSSH_CLIENT_DOCKERFILE)
         self.openssh_server_image = ensure_image("dockerfile:index/harness/server-ssh/openssh/Dockerfile")
         self.openssl_image = ensure_image(OPENSSL_IMAGE)
@@ -1792,10 +1854,13 @@ class RunContext:
         self.harness_commit = harness_commit()
         self._slug_local = threading.local()
         self.subject_digests: dict[str, str] = {}
+        openssl_digest = image_digest(self.openssl_image)
+        go_digest = image_digest(self.go_image)
+        openssh_digest = image_digest(self.openssh_client_image)
         self.peer_versions = {
-            "openssl": f"{OPENSSL_STACK} [{self.openssl_image}]",
-            "go": f"{GO_STACK} [{self.go_image}]",
-            "openssh": f"{OPENSSH_STACK} [{self.openssh_client_image}]",
+            "openssl": f"{OPENSSL_STACK} [{self.openssl_image} {openssl_digest}]",
+            "go": f"{GO_STACK} [{self.go_image} {go_digest}; {self.go_client_build['summary']}]",
+            "openssh": f"{OPENSSH_STACK} [{self.openssh_client_image} {openssh_digest}]",
         }
         self.ssh_key_dir: Path | None = self.tmp_dir / "ssh-keys"
         self.ssh_key_cache: dict[str, Any] = {}
@@ -1942,7 +2007,7 @@ def run_standard_tls_peer(
     timeout: float = 25.0,
 ) -> list[dict[str, Any]]:
     if http is None:
-        http = str(product["id"]) != "postgresql"
+        http = str(product["id"]) not in ("postgresql", "postgres", "mysql", "mariadb")
     attempts = [
         {
             "attempt": i,
@@ -1994,12 +2059,8 @@ def evaluate_tls_check(
     values = [peer_results.get(p, "not_tested") for p in present]
     if len(present) < len(require_peers):
         missing = [p for p in require_peers if p not in peer_attempts]
-        if all(v == "pass" for v in values) and values:
-            result = "pass"
-            reason = ""
-        else:
-            result = "could_not_test"
-            reason = f"missing reference peer(s): {', '.join(missing)}"
+        result = "could_not_test"
+        reason = f"missing reference peer(s): {', '.join(missing)}"
     else:
         result = combine_peer_results(values)
         reason = "" if result == "pass" else reason_fn(peer_attempts)
@@ -2177,28 +2238,21 @@ def k3_hrr_predicate(item: dict[str, Any]) -> bool:
     )
 
 
-def measure_k3_tls(ctx: "RunContext", lab: RowLab, product, case, row_key: str) -> dict[str, Any]:
-    openssl_runs = run_standard_tls_peer(
-        ctx, lab, product, case, row_key, "K3", "openssl",
-        mode="groups", groups="X25519:X25519MLKEM768",
-    )
+def k3_outcome_from_runs(openssl_runs: list[dict[str, Any]]) -> tuple[str, str, str]:
+    """Return (result, trace_outcome, detail) for K3 from OpenSSL HRR attempts."""
+    if not openssl_runs:
+        return "could_not_test", "not_tested", "no K3 attempts captured"
+    if any(item.get("startup_failure") for item in openssl_runs):
+        detail = next((str(item.get("error_text") or "") for item in openssl_runs if item.get("startup_failure")), "subject server failed to start")
+        return "could_not_test", "not_tested", detail
     outcomes = ["pass" if k3_hrr_predicate(item) else "fail" for item in openssl_runs]
-    if not openssl_runs or all(item.get("startup_failure") for item in openssl_runs):
-        outcome = "fail"
-    elif any(item.get("startup_failure") for item in openssl_runs):
-        outcome = "fail"
-    elif len(set(outcomes)) > 1:
-        outcome = "fail"
-    else:
-        outcome = "pass" if all(v == "pass" for v in outcomes) else "fail"
-    evidence = evidence_paths_for(openssl_runs)
+    if len(set(outcomes)) > 1:
+        return "fail", "unstable", "K3 repeats disagreed"
+    outcome = "pass" if all(v == "pass" for v in outcomes) else "fail"
     detail = ""
     if outcome == "fail":
         detail = first_failure_reason({"openssl": openssl_runs}, {})
         for item in openssl_runs:
-            if item.get("startup_failure"):
-                detail = str(item.get("error_text") or detail)
-                break
             if item.get("reference_ok"):
                 hellos = (item.get("proxy") or {}).get("server_hellos") or []
                 if not any(h.get("hrr") for h in hellos) and not (item.get("proxy") or {}).get("hello_retry_request"):
@@ -2214,11 +2268,27 @@ def measure_k3_tls(ctx: "RunContext", lab: RowLab, product, case, row_key: str) 
     else:
         result = "fail"
         reason = f"OpenSSL-only HRR path failed: {detail or 'no HelloRetryRequest/hybrid handshake'}"
+    return result, outcome, detail if outcome != "pass" else reason
+
+
+def measure_k3_tls(ctx: "RunContext", lab: RowLab, product, case, row_key: str) -> dict[str, Any]:
+    openssl_runs = run_standard_tls_peer(
+        ctx, lab, product, case, row_key, "K3", "openssl",
+        mode="groups", groups="X25519:X25519MLKEM768",
+    )
+    result, outcome, detail = k3_outcome_from_runs(openssl_runs)
+    evidence = evidence_paths_for(openssl_runs)
+    if result == "not_tested":
+        reason = detail
+    elif result == "could_not_test":
+        reason = f"subject server failed to start for K3: {detail}"
+    else:
+        reason = f"OpenSSL-only HRR path failed: {detail or 'no HelloRetryRequest/hybrid handshake'}"
     peers = [{
         "stack": OPENSSL_STACK,
-        "result": outcome,
+        "result": outcome if outcome in ("pass", "fail") else "could_not_test",
         "evidence": evidence,
-        **({"reason": reason} if outcome != "pass" else {}),
+        **({"reason": reason} if result != "pass" else {}),
     }]
     payload = make_payload(
         "K3", row_key, ctx,
@@ -2685,46 +2755,159 @@ def c2c3_origin_result(origin: str) -> tuple[str | None, str]:
     return "not_tested", "product_default certificate measurement not captured for this row"
 
 
+def _cert_tier_params(key_type: str) -> dict[str, Any] | None:
+    text = str(key_type or "")
+    m = re.search(r"EC P-(256|384|521)", text)
+    if m:
+        return {"curve": f"P-{m.group(1)}"}
+    m = re.search(r"RSA-(\d+)", text)
+    if m:
+        return {"modulus_bits": int(m.group(1))}
+    return None
+
+
+def _combine_tier_results(results: list[tuple[str, dict[str, Any]]]) -> tuple[str, dict[str, Any]]:
+    statuses = [r for r, _ in results]
+    extra: dict[str, Any] = {}
+    reason = ""
+    if "fail" in statuses:
+        result = "fail"
+    elif "not_in_nist_catalog" in statuses:
+        result = "not_in_nist_catalog"
+    elif "deprecated" in statuses:
+        result = "deprecated"
+    elif "not_tested" in statuses:
+        result = "not_tested"
+    else:
+        result = "pass"
+    for r, e in results:
+        if r != "pass" and not reason:
+            reason = str(e.get("reason") or e.get("mapping_note") or "")
+        if e.get("changes_on") and not extra.get("changes_on"):
+            extra["changes_on"] = e["changes_on"]
+        if r == "not_in_nist_catalog" and e.get("mapping_note"):
+            extra["mapping_note"] = e["mapping_note"]
+    if result != "pass":
+        extra["reason"] = reason or f"certificate tier result is {result}"
+    return result, extra
+
+
+def grade_c2_c3_from_no_cert(no_cert: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Grade C2 (leaf key/signature) and C3 (every CA key) only from a no-cert product run."""
+    origin = str(no_cert.get("certificate_origin") or "harness")
+    blocked_result, blocked_reason = c2c3_origin_result(origin)
+    certificates = [c for c in (no_cert.get("certificates") or []) if isinstance(c, dict)]
+    if blocked_result is not None:
+        c2_extra: dict[str, Any] = {"certificate_origin": origin}
+        c3_extra: dict[str, Any] = {"certificate_origin": origin, "p256_ca_in_chain": None, "public_web_endpoint": False}
+        if origin in ("product_default", "public"):
+            blocked_reason = "product_default certificate measurement not captured for this row"
+        return (
+            {"result": blocked_result, "reason": blocked_reason, "extra": c2_extra},
+            {"result": blocked_result, "reason": blocked_reason, "extra": c3_extra},
+        )
+    leaves = [c for c in certificates if not c.get("is_ca") and str(c.get("key_type") or "unknown") != "unknown"]
+    if leaves:
+        leaf = leaves[0]
+        key_type = normalize_cert_key(str(leaf.get("key_type") or ""))
+        key_tier = tier_lookup("certificate_key_types", key_type, "sign", _cert_tier_params(key_type))
+        results = [tier_result(key_tier)]
+        sig_text = str(leaf.get("signature_algorithm") or "").strip()
+        if sig_text:
+            sig_tier = tier_lookup("certificate_signature_algorithms", sig_text, "sign", _cert_tier_params(key_type))
+            results.append(tier_result(sig_tier))
+        c2_result, c2_extra = _combine_tier_results(results)
+        c2_extra.update({
+            "certificate_origin": origin,
+            "leaf_key": key_type,
+            "leaf_signature": sig_text,
+            "as_of": AS_OF,
+            "catalog_version": catalog_version_from([key_tier], AS_OF),
+        })
+    else:
+        c2_result, c2_extra = "not_tested", {
+            "certificate_origin": origin,
+            "reason": "product_default leaf certificate not recorded in the no-certificate run",
+            "as_of": AS_OF,
+            "catalog_version": AS_OF,
+        }
+    cas = [c for c in certificates if c.get("is_ca") and str(c.get("key_type") or "unknown") != "unknown"]
+    if cas:
+        ca_entries: list[dict[str, Any]] = []
+        ca_results: list[tuple[str, dict[str, Any]]] = []
+        tier_rows: list[dict[str, Any]] = []
+        for ca in cas:
+            key_type = normalize_cert_key(str(ca.get("key_type") or ""))
+            tier = tier_lookup("certificate_key_types", key_type, "sign", _cert_tier_params(key_type))
+            tier_rows.append(tier)
+            r, e = tier_result(tier)
+            ca_results.append((r, e))
+            entry = {"identifier": key_type, "path": ca.get("path") or "", "result": r, "status": str(tier.get("status") or "")}
+            entry.update(e)
+            ca_entries.append(entry)
+        c3_result, c3_extra = _combine_tier_results(ca_results)
+        p256 = any(normalize_cert_key(str(ca.get("key_type") or "")) == "EC P-256" for ca in cas)
+        c3_extra.update({
+            "certificate_origin": origin,
+            "p256_ca_in_chain": p256,
+            "public_web_endpoint": False,
+            "ca_key_tiers": ca_entries,
+            "as_of": AS_OF,
+            "catalog_version": catalog_version_from(tier_rows, AS_OF),
+        })
+        if p256:
+            c3_extra["note"] = "P-256 CA key. Chrome intends to stop trusting such chains to Chrome Root Store roots on 15 March 2027. Private PKI is exempt."
+    else:
+        c3_result, c3_extra = "not_tested", {
+            "certificate_origin": origin,
+            "p256_ca_in_chain": None,
+            "public_web_endpoint": False,
+            "reason": "no product-generated CA key recorded in the no-certificate chain",
+            "as_of": AS_OF,
+            "catalog_version": AS_OF,
+        }
+    return (
+        {"result": c2_result, "reason": c2_extra.pop("reason", ""), "extra": c2_extra},
+        {"result": c3_result, "reason": c3_extra.pop("reason", ""), "extra": c3_extra},
+    )
+
+
 def measure_c2_c3_tls(ctx: "RunContext", row_key: str, no_cert: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     origin = str(no_cert.get("certificate_origin") or "harness")
     no_cert_ev = [str(no_cert.get("evidence_path") or "")]
     no_cert_ev = [p for p in no_cert_ev if p]
     base_peers = [{"stack": "no-certificate run", "result": "not_tested"}]
-    _origin_result, reason = c2c3_origin_result(origin)
-    if _origin_result is None:
-        reason = "product_default certificate measurement not captured for this row"
+    graded_c2, graded_c3 = grade_c2_c3_from_no_cert(no_cert)
     c2 = make_payload(
         "C2", row_key, ctx,
-        result="not_tested",
+        result=graded_c2["result"],
         peers=base_peers,
         evidence=no_cert_ev,
         repeats=0,
         controls_passed=True,
-        reason=reason,
-        measured=False,
-        extra={
-            "certificate_origin": origin,
-            "as_of": AS_OF,
-            "catalog_version": ctx.catalog_version,
-        },
+        reason=graded_c2["reason"] or (None if graded_c2["result"] == "pass" else "C2 not tested"),
+        measured=graded_c2["result"] not in ("not_tested",) and not (
+            origin in ("harness", "image_default")
+        ),
+        extra=graded_c2["extra"],
     )
+    if c2["result"] == "pass":
+        c2.pop("reason", None)
     c3 = make_payload(
         "C3", row_key, ctx,
-        result="not_tested",
+        result=graded_c3["result"],
         peers=base_peers,
         evidence=no_cert_ev,
         repeats=0,
         controls_passed=True,
-        reason=reason,
-        measured=False,
-        extra={
-            "certificate_origin": origin,
-            "p256_ca_in_chain": None,
-            "public_web_endpoint": False,
-            "as_of": AS_OF,
-            "catalog_version": ctx.catalog_version,
-        },
+        reason=graded_c3["reason"] or (None if graded_c3["result"] == "pass" else "C3 not tested"),
+        measured=graded_c3["result"] not in ("not_tested",) and not (
+            origin in ("harness", "image_default")
+        ),
+        extra=graded_c3["extra"],
     )
+    if c3["result"] == "pass":
+        c3.pop("reason", None)
     return c2, c3
 
 
@@ -3559,24 +3742,49 @@ def measure_ssh_k1(ctx: "RunContext", lab: RowLab, product, case, row_key: str) 
     return payload
 
 
+def k4_ssh_outcome(runs: list[dict[str, Any]]) -> tuple[str, str, dict[str, Any]]:
+    """One K4 rule on SSH: pass only when an ML-KEM-1024 kex method is offered and negotiated; never fail."""
+    kex_lists = [list((item.get("client_details") or {}).get("server_kex_algorithms") or []) for item in runs]
+    all_kex = list(dict.fromkeys(k for lst in kex_lists for k in lst))
+    mlkem1024_offered = [
+        k for k in all_kex if "mlkem1024" in k.lower().replace("-", "").replace("_", "")
+    ]
+    negotiated = [str((item.get("client_details") or {}).get("kex_algorithm") or "") for item in runs]
+    extra = {
+        "ssh_kex": all_kex,
+        "method": negotiated[0] if negotiated else "",
+        "mlkem1024_methods_offered": mlkem1024_offered,
+    }
+    if not runs or all(item.get("startup_failure") for item in runs):
+        detail = next((str(item.get("error_text") or "") for item in runs if item.get("startup_failure")), "no SSH attempts captured")
+        return "could_not_test", detail, extra
+    if any(item.get("startup_failure") for item in runs):
+        detail = next((str(item.get("error_text") or "") for item in runs if item.get("startup_failure")), "subject server failed to start")
+        return "could_not_test", detail, extra
+    if not all_kex:
+        return "not_tested", "SSH server kex list not captured", extra
+    if not mlkem1024_offered:
+        return "not_tested", "no ML-KEM-1024 key exchange method offered by this implementation", extra
+    if negotiated and all(item.get("reference_ok") for item in runs) and all(
+        "mlkem1024" in m.lower().replace("-", "").replace("_", "") for m in negotiated
+    ):
+        return "pass", "", extra
+    if any(not item.get("reference_ok") for item in runs):
+        detail = next((str(item.get("error_text") or "") for item in runs if not item.get("reference_ok") and item.get("error_text")), "handshake failed")
+        return "not_tested", f"ML-KEM-1024 method offered but SSH handshake failed: {detail}", extra
+    chosen = negotiated[0] if negotiated else "unknown"
+    return "not_tested", f"ML-KEM-1024 method offered ({', '.join(mlkem1024_offered)}) but default negotiation selected {chosen}", extra
+
+
 def measure_ssh_k4(ctx: "RunContext", lab: RowLab, product, case, row_key: str) -> dict[str, Any]:
     runs = run_ssh_config(
         ctx, lab, product, case, row_key, "K4",
         attempts=[{"attempt": i} for i in range(1, REPEATS + 1)],
     )
-    kex_lists = [list((item.get("client_details") or {}).get("server_kex_algorithms") or []) for item in runs]
-    all_kex = list(dict.fromkeys([k for lst in kex_lists for k in lst]))
-    has_1024 = any("mlkem1024" in k.lower().replace("-", "").replace("_", "") for k in all_kex)
-    negotiated = [str((item.get("client_details") or {}).get("kex_algorithm") or "") for item in runs]
-    if has_1024 and negotiated and all("mlkem1024" in m.lower().replace("-", "").replace("_", "") for m in negotiated) and all(item.get("reference_ok") for item in runs):
-        result = "pass"
-        reason = ""
-    else:
-        result = "not_tested"
-        reason = "no ML-KEM-1024 key exchange method offered by this implementation"
+    result, reason, extra = k4_ssh_outcome(runs)
     peers = [{
         "stack": OPENSSH_STACK,
-        "result": result,
+        "result": result if result in ("pass", "fail", "not_tested", "could_not_test") else "not_tested",
         "evidence": ssh_evidence_runs(runs),
         **({"reason": reason} if result != "pass" else {}),
     }]
@@ -3587,11 +3795,7 @@ def measure_ssh_k4(ctx: "RunContext", lab: RowLab, product, case, row_key: str) 
         runs={"openssh": runs},
         controls_passed=True,
         reason=reason if result != "pass" else None,
-        extra={
-            "ssh_kex": all_kex,
-            "method": negotiated[0] if negotiated else "",
-            "reason": reason,
-        },
+        extra=extra,
     )
     if result == "pass":
         payload.pop("reason", None)
@@ -4095,30 +4299,34 @@ def applicability_reason(check: dict[str, Any], role: str, protocol: str) -> str
 
 
 def compute_levels(checks: dict[str, dict[str, Any]], role: str, protocol: str) -> dict[str, str]:
-    checks_def = {str(c["id"]): c for c in index_profile.load_checks()}
-    levels: dict[str, str] = {}
-    for level in ("1", "2"):
-        applicable = []
-        for cid in CHECK_IDS:
-            check = checks_def.get(cid)
-            if not check or str(check.get("level")) != level:
-                continue
-            if not applicability_reason(check, role, protocol):
-                if cid in ("A1", "A2", "A3") and role != "client":
-                    continue
-                if cid == "A4" and role != "server":
-                    continue
-                applicable.append(cid)
-        values = [str((checks.get(cid) or {}).get("result") or "") for cid in applicable]
-        if not values:
-            levels[level] = "incomplete"
-        elif any(v == "fail" for v in values):
-            levels[level] = "fail"
-        elif all(v == "pass" for v in values):
-            levels[level] = "pass"
-        else:
-            levels[level] = "incomplete"
-    return levels
+    """Use the shared profile 1.2 level rule; never keep a second copy here."""
+    return index_profile.compute_profile_levels(
+        checks,
+        role=role,
+        protocol=protocol,
+        checks_def=index_profile.load_checks(),
+    )["levels"]
+
+
+def compute_level_result(checks: dict[str, dict[str, Any]], role: str, protocol: str) -> dict[str, Any]:
+    return index_profile.compute_profile_levels(
+        checks,
+        role=role,
+        protocol=protocol,
+        checks_def=index_profile.load_checks(),
+    )
+
+
+def require_cell_reasons(checks: dict[str, dict[str, Any]]) -> None:
+    """Every non-pass cell must carry its own specific reason; never fabricate one."""
+    missing = [
+        cid for cid in CHECK_IDS
+        if isinstance(checks.get(cid), dict)
+        and str((checks.get(cid) or {}).get("result") or "") != "pass"
+        and not str((checks.get(cid) or {}).get("reason") or "").strip()
+    ]
+    if missing:
+        raise RuntimeError("non-pass cells missing a specific reason: " + ", ".join(missing))
 
 
 def apply_controls(ctx: "RunContext", row_key: str, checks: dict[str, dict[str, Any]]) -> None:
@@ -4272,19 +4480,18 @@ def measure_row(ctx: "RunContext", product: dict[str, Any], case: dict[str, Any]
             if cid not in checks:
                 checks[cid] = not_tested_cell(ctx, cid, row_key, "no measurement for this server-role check")
         apply_controls(ctx, row_key, checks)
-        # Reason gate: every non-pass cell must carry a non-empty specific reason.
-        for cid in CHECK_IDS:
-            payload = checks[cid]
-            if payload.get("result") != "pass":
-                if not str(payload.get("reason") or "").strip():
-                    payload["reason"] = f"{cid} {payload.get('result')}: no capture detail recorded"
-        levels = compute_levels(checks, role, protocol)
+        # Reason gate: every non-pass cell must carry its own non-empty specific reason.
+        require_cell_reasons(checks)
+        level_result = compute_level_result(checks, role, protocol)
+        levels = level_result["levels"]
+        higher_parameter_sets = level_result["higher_parameter_sets"]
         row_cert_origin = origin if protocol == "ssh" else str(checks.get("C2", {}).get("certificate_origin") or origin)
         entry = {
             "key": row_key,
-            "profile_version": "1.1",
+            "profile_version": "1.2",
             "checks": {cid: checks[cid] for cid in CHECK_IDS},
             "levels": levels,
+            "higher_parameter_sets": higher_parameter_sets,
             "protocol": protocol,
             "role": role,
             "certificate_origin": row_cert_origin,
@@ -4305,20 +4512,10 @@ def measure_row(ctx: "RunContext", product: dict[str, Any], case: dict[str, Any]
             "no_certificate_run": no_cert,
             "checks": checks,
             "levels": levels,
+            "higher_parameter_sets": higher_parameter_sets,
         }
         mpath = ctx.measurements_dir / f"{slug}.json"
         write_once(mpath, json.dumps(measurement, indent=2, sort_keys=False) + "\n")
-        # Write the per-product case file for this run.
-        case_payload = {
-            "format": "postquantumindex-profile-1.1-overlay-cases/1",
-            "profile_version": "1.1",
-            "product_id": product_id,
-            "as_of": AS_OF,
-            "catalog_version": ctx.catalog_version,
-            "run_id": ctx.run_id,
-            "cases": {row_key: entry},
-        }
-        write_once(ctx.cases_dir / f"{product_id}.json", json.dumps(case_payload, indent=2, sort_keys=False) + "\n")
         return entry
     finally:
         lab.close()
@@ -4509,6 +4706,7 @@ def prestart_control_subjects(ctx: "RunContext", lab: RowLab) -> None:
     add_tls(("tls", str(CLASSICAL_DIR), ("-groups", "MLKEM1024:SecP384r1MLKEM1024"), False), CLASSICAL_DIR, ["-groups", "MLKEM1024:SecP384r1MLKEM1024"])
     add_tls(("tls", str(MLDSA_DIRS["ML-DSA-65"]), (), False), MLDSA_DIRS["ML-DSA-65"], [])
     add_tls(("tls", str(MLDSA_DIRS["ML-DSA-44"]), (), False), MLDSA_DIRS["ML-DSA-44"], [])
+    add_tls(("tls", str(MLDSA_DIRS["ML-DSA-87"]), (), False), MLDSA_DIRS["ML-DSA-87"], [])
     for _ in range(2):
         sig = ("tls", str(CLASSICAL_DIR), (), False)
         # Second negative P-384 server for A4/A6 (same signature as positive C1/K1 servers already queued).
@@ -4679,36 +4877,79 @@ def run_server_controls(ctx: "RunContext") -> dict[str, Any]:
                 "fail", "pass" if neg_ok else "fail", evidence_paths_for(list(neg_runs.values())),
             )
 
-            # A4 and A6
-            for cid, expected, cert_dir in (
-                ("A4", "ML-DSA-65", MLDSA_DIRS["ML-DSA-65"]),
-                ("A6", "ML-DSA-44", MLDSA_DIRS["ML-DSA-44"]),
-            ):
-                pos_srv = start_control_tls(ctx, lab, cid, cert_dir, [])
+            # A4
+            pos_srv = start_control_tls(ctx, lab, "A4", MLDSA_DIRS["ML-DSA-65"], [])
+            ca_dir = prepare_client_tls(ctx.tmp_dir, MLDSA_DIRS["ML-DSA-65"] / "ca.crt")
+            pos_runs = {
+                "openssl": control_tls_call(ctx, lab, pos_srv, "A4", "openssl", "controls-A4-positive-openssl", client_ca_dir=ca_dir),
+                "go": control_tls_call(ctx, lab, pos_srv, "A4", "go", "controls-A4-positive-go", client_ca_dir=ca_dir),
+            }
+            stop_subject(lab, pos_srv)
+            pos_ok = bool(mldsa_predicate("ML-DSA-65", "openssl")(pos_runs["openssl"]))
+            neg_srv = start_control_tls(ctx, lab, "A4", CLASSICAL_DIR, [])
+            neg_runs = {
+                "openssl": control_tls_call(ctx, lab, neg_srv, "A4", "openssl", "controls-A4-negative-openssl"),
+                "go": control_tls_call(ctx, lab, neg_srv, "A4", "go", "controls-A4-negative-go"),
+            }
+            stop_subject(lab, neg_srv)
+            neg_ok = bool(mldsa_predicate("ML-DSA-65", "openssl")(neg_runs["openssl"]))
+            checks["A4"] = control_entry(
+                "pass", "pass" if pos_ok else "fail", evidence_paths_for(list(pos_runs.values())),
+                "fail", "pass" if neg_ok else "fail", evidence_paths_for(list(neg_runs.values())),
+                {"note": "positive uses the expected ML-DSA-65 chain; negative uses a trusted P-384 chain"},
+            )
+            shutil.rmtree(ca_dir, ignore_errors=True)
+
+            # A6 covers all three ML-DSA parameter sets, with a wrong-parameter-set negative each time.
+            a6_pos_ok = True
+            a6_neg_ok = True
+            a6_pos_ev: list[str] = []
+            a6_neg_ev: list[str] = []
+            a6_sets: list[dict[str, Any]] = []
+            a6_cases = (
+                ("ML-DSA-44", MLDSA_DIRS["ML-DSA-44"], MLDSA_DIRS["ML-DSA-65"]),
+                ("ML-DSA-65", MLDSA_DIRS["ML-DSA-65"], MLDSA_DIRS["ML-DSA-87"]),
+                ("ML-DSA-87", MLDSA_DIRS["ML-DSA-87"], MLDSA_DIRS["ML-DSA-44"]),
+            )
+            for expected, cert_dir, wrong_dir in a6_cases:
+                label = expected.replace("-", "").lower()
+                pos_srv = start_control_tls(ctx, lab, "A6", cert_dir, [])
                 ca_dir = prepare_client_tls(ctx.tmp_dir, cert_dir / "ca.crt")
-                pos_runs = {
-                    "openssl": control_tls_call(ctx, lab, pos_srv, cid, "openssl", f"controls-{cid}-positive-openssl", client_ca_dir=ca_dir),
-                    "go": control_tls_call(ctx, lab, pos_srv, cid, "go", f"controls-{cid}-positive-go", client_ca_dir=ca_dir),
-                }
-                stop_subject(lab, pos_srv)
-                pos_ok = bool(mldsa_predicate(expected, "openssl")(pos_runs["openssl"]))
-                neg_srv = start_control_tls(ctx, lab, cid, CLASSICAL_DIR, [])
-                neg_runs = {
-                    "openssl": control_tls_call(ctx, lab, neg_srv, cid, "openssl", f"controls-{cid}-negative-openssl"),
-                    "go": control_tls_call(ctx, lab, neg_srv, cid, "go", f"controls-{cid}-negative-go"),
-                }
-                stop_subject(lab, neg_srv)
-                neg_ok = bool(mldsa_predicate(expected, "openssl")(neg_runs["openssl"]))
-                extra = {"note": "positive uses the expected ML-DSA chain; negative uses a trusted P-384 chain"}
-                if cid == "A6":
-                    extra["parameter_sets"] = [expected, "ML-DSA-65", "ML-DSA-87"]
-                    extra["note"] = "positive ML-DSA-44 chain; negative is a P-384 chain / wrong ML-DSA parameter set"
-                checks[cid] = control_entry(
-                    "pass", "pass" if pos_ok else "fail", evidence_paths_for(list(pos_runs.values())),
-                    "fail", "pass" if neg_ok else "fail", evidence_paths_for(list(neg_runs.values())),
-                    extra,
+                pos_r = control_tls_call(
+                    ctx, lab, pos_srv, "A6", "openssl", f"controls-A6-positive-{label}-openssl",
+                    client_ca_dir=ca_dir,
                 )
+                stop_subject(lab, pos_srv)
+                pos_ok = bool(mldsa_predicate(expected, "openssl")(pos_r))
+                neg_srv = start_control_tls(ctx, lab, "A6", wrong_dir, [])
+                neg_ca_dir = prepare_client_tls(ctx.tmp_dir, wrong_dir / "ca.crt")
+                neg_r = control_tls_call(
+                    ctx, lab, neg_srv, "A6", "openssl", f"controls-A6-negative-{label}-openssl",
+                    client_ca_dir=neg_ca_dir,
+                )
+                stop_subject(lab, neg_srv)
+                neg_ok = not bool(mldsa_predicate(expected, "openssl")(neg_r))
+                a6_pos_ok = a6_pos_ok and pos_ok
+                a6_neg_ok = a6_neg_ok and neg_ok
+                a6_pos_ev.extend(evidence_paths_for([pos_r]))
+                a6_neg_ev.extend(evidence_paths_for([neg_r]))
+                a6_sets.append({
+                    "expected": expected,
+                    "positive_presented": expected,
+                    "negative_presented": "ML-DSA-" + ("65" if expected == "ML-DSA-44" else "87" if expected == "ML-DSA-65" else "44"),
+                    "positive_passed": pos_ok,
+                    "negative_passed": neg_ok,
+                })
                 shutil.rmtree(ca_dir, ignore_errors=True)
+                shutil.rmtree(neg_ca_dir, ignore_errors=True)
+            checks["A6"] = control_entry(
+                "pass", "pass" if a6_pos_ok else "fail", a6_pos_ev,
+                "fail", "fail" if a6_neg_ok else "pass", a6_neg_ev,
+                {
+                    "parameter_sets": a6_sets,
+                    "note": "positive ML-DSA-44/65/87 chains; each negative substitutes a different ML-DSA parameter set",
+                },
+            )
 
             # A5
             pos_srv = start_control_tls(ctx, lab, "A5", MTLS_DIR, [], mtls=True)
@@ -4774,16 +5015,20 @@ def run_server_controls(ctx: "RunContext") -> dict[str, Any]:
             neg_res_2028, _, neg_tier = tier_result_as_of("tls_named_groups", neg_group or "secp256r1", "ke-initiate", "2028-01-01") if neg_group else ("not_tested", {}, {})
             dep_res, dep_extra, _ = tier_result_as_of("tls_named_groups", "secp256r1", "ke-initiate", AS_OF)
             x_res, x_extra, _ = tier_result_as_of("tls_named_groups", "X25519", "ke-initiate", AS_OF)
-            checks["C1"] = control_entry(
+            dep_ok = dep_res == "deprecated"
+            x_ok = x_res == "not_in_nist_catalog"
+            c1_entry = control_entry(
                 "pass", pos_res, evidence_paths_for([pos_r]),
                 "fail", neg_res_2028, evidence_paths_for([neg_r]),
                 {
                     "negative_note": "secp256r1 negotiated by the negative server is judged with --as-of 2028-01-01 (disallowed)",
-                    "deprecated_control": {"group": "secp256r1", "as_of": AS_OF, "result": dep_res, "expected": "deprecated", "passed": dep_res == "deprecated"},
-                    "not_in_nist_catalog_control": {"group": "X25519", "as_of": AS_OF, "result": x_res, "expected": "not_in_nist_catalog", "passed": x_res == "not_in_nist_catalog"},
+                    "deprecated_control": {"group": "secp256r1", "as_of": AS_OF, "result": dep_res, "expected": "deprecated", "passed": dep_ok},
+                    "not_in_nist_catalog_control": {"group": "X25519", "as_of": AS_OF, "result": x_res, "expected": "not_in_nist_catalog", "passed": x_ok},
                     "catalog_version": str(pos_tier.get("catalog_version") or ctx.catalog_version),
                 },
             )
+            c1_entry["passed"] = bool(c1_entry["passed"] and dep_ok and x_ok)
+            checks["C1"] = c1_entry
 
             # C2 / C3 controls (evaluator cert metadata; negative harness-supplied)
             c2_r, c2_extra = tier_result(tier_lookup("certificate_key_types", "EC P-384", "sign"))
@@ -4982,7 +5227,7 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
                         "evidence": ev,
                         "reason": "fail has no capture file on disk under this run id",
                     })
-            # Attempt wire attribution for every measured attempt-bearing cell.
+            # Attempt wire attribution for every attempt-bearing cell, including not_tested cells with attempts.
             runs = payload.get("runs")
             real_runs = []
             if isinstance(runs, dict):
@@ -4991,7 +5236,7 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
                         if isinstance(run_item, dict) and not run_item.get("startup_failure"):
                             real_runs.append(run_item)
             attributions = payload.get("attempt_attribution") if isinstance(payload.get("attempt_attribution"), list) else []
-            if (real_runs or attributions) and result in ("pass", "fail", "could_not_test", "deprecated", "not_in_nist_catalog", "interop_gap"):
+            if real_runs or attributions:
                 if real_runs and not attributions:
                     violations["attempt_attribution"].append({
                         "row": key, "check": cid, "attempt_id": "",
@@ -5006,26 +5251,37 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
                     reason = ""
                     proxy_rel = str(attr.get("proxy_log") or "")
                     proxy_path = ROOT / proxy_rel if proxy_rel else None
+                    proxy_text = ""
                     if not proxy_path or not proxy_path.is_file():
                         reason = "proxy log missing"
-                    elif not attr.get("resumption_disabled"):
-                        reason = "session resumption not disabled"
-                    elif method == "client_hello_random":
+                    else:
                         proxy_text = proxy_path.read_text(encoding="utf-8", errors="replace")
+                    if not reason and not attr.get("resumption_disabled"):
+                        reason = "session resumption not disabled"
+                    if not reason and method == "client_hello_random":
                         proxy = parse_proxy_log(proxy_text)
                         acc = proxy.get("accept") or {}
                         wire_random = str(acc.get("client_hello_random") or "").lower()
+                        attr_wire = str(attr.get("wire_client_hello_random") or "").lower()
                         if not re.fullmatch(r"[0-9a-f]{64}", wire_random):
                             reason = "proxy log lacks a wire ClientHello random"
+                        elif attr_wire and attr_wire != wire_random:
+                            reason = "attribution wire ClientHello random does not match proxy log"
                         elif not re.search(r"proxy_tls server_hello_random=\S* hello_retry_request=", proxy_text):
                             reason = "proxy log lacks ServerHello random/HRR record"
                         else:
-                            client_paths = [str(attr.get(p) or "") for p in ("client_keylog", "client_stdout", "client_stderr", "client_result")]
-                            randoms = _wire_randoms_from_paths(client_paths)
-                            if wire_random not in randoms:
-                                reason = "client own record does not carry the proxy wire ClientHello random"
-                    elif method == "remote_address":
-                        proxy_text = proxy_path.read_text(encoding="utf-8", errors="replace")
+                            proxy_server_random = str(proxy.get("server_hello_random") or "").lower()
+                            attr_server_random = str(attr.get("wire_server_hello_random") or "").lower()
+                            if proxy_server_random and not re.fullmatch(r"[0-9a-f]{64}", proxy_server_random):
+                                reason = "proxy log lacks a valid ServerHello random"
+                            elif attr_server_random and proxy_server_random and attr_server_random != proxy_server_random:
+                                reason = "attribution ServerHello random does not match proxy log"
+                            else:
+                                client_paths = [str(attr.get(p) or "") for p in ("client_keylog", "client_stdout", "client_stderr", "client_result")]
+                                randoms = _wire_randoms_from_paths(client_paths)
+                                if wire_random not in randoms:
+                                    reason = "client own record does not carry the proxy wire ClientHello random"
+                    elif not reason and method == "remote_address":
                         proxy = parse_proxy_log(proxy_text)
                         acc = proxy.get("accept") or {}
                         if not acc.get("upstream_local"):
@@ -5040,8 +5296,14 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
                                 remotes = _server_remote_addresses(server_text)
                                 if upstream not in remotes:
                                     reason = f"server log remote address {upstream} not found in proxy-observed address set"
-                    else:
+                    elif not reason:
                         reason = f"unknown binding method {method!r}"
+                    if not reason and proxy_text:
+                        log_ids = set(re.findall(r"(?:^|\s)attempt_id=(\S+)", proxy_text))
+                        if not attempt_id:
+                            reason = "attempt attribution lacks an attempt id"
+                        elif log_ids != {attempt_id}:
+                            reason = f"proxy log attempt id {sorted(log_ids)} does not match attribution {attempt_id!r}"
                     if reason:
                         violations["attempt_attribution"].append({
                             "row": key, "check": cid, "peer": peer,
@@ -5160,6 +5422,49 @@ def counts_table(cases: dict[str, dict[str, Any]]) -> dict[str, dict[str, int]]:
     return table
 
 
+def write_case_files(
+    ctx: "RunContext",
+    selected: list[tuple[dict[str, Any], dict[str, Any], str]],
+    cases: dict[str, dict[str, Any]],
+) -> None:
+    """Write one profile 1.2 case file per product, aggregating every selected row of that product."""
+    by_product: dict[str, dict[str, Any]] = {}
+    for product, _case, key in selected:
+        if key not in cases:
+            continue
+        by_product.setdefault(str(product["id"]), {})[key] = cases[key]
+    ctx.cases_dir.mkdir(parents=True, exist_ok=True)
+    for product_id, product_cases in sorted(by_product.items()):
+        payload = {
+            "format": "postquantumindex-profile-1.2-overlay-cases/1",
+            "profile_version": "1.2",
+            "product_id": product_id,
+            "as_of": AS_OF,
+            "catalog_version": ctx.catalog_version,
+            "run_id": ctx.run_id,
+            "cases": product_cases,
+        }
+        (ctx.cases_dir / f"{product_id}.json").write_text(
+            json.dumps(payload, indent=2, sort_keys=False) + "\n", encoding="utf-8"
+        )
+
+
+def validate_worker_count(workers: int) -> None:
+    if workers != 1:
+        raise ValueError(
+            "--workers > 1 is not supported: the shared attempt proxy and reference-client "
+            "containers are single-worker; run with --workers 1"
+        )
+
+
+def current_branch() -> str:
+    proc = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=30,
+    )
+    return proc.stdout.strip() or "design/server-role-harness"
+
+
 def write_track_report(
     ctx: "RunContext",
     selected: list[tuple[dict[str, Any], dict[str, Any], str]],
@@ -5175,25 +5480,26 @@ def write_track_report(
         "# Track 3 — Server-role harness",
         "",
         f"- Status: complete — 5-row smoke gate run `{ctx.run_id}`.",
-        "- Branch: `harness/server-role`.",
+        f"- Branch: `{current_branch()}`.",
         f"- Harness commit: `{ctx.harness_commit}`.",
         f"- Run tree: `index/results/overlays/profile-1.1/server-role/{ctx.run_id}/`.",
         f"- Case files: `index/results/overlays/profile-1.1/server-role/{ctx.run_id}/cases/*.json`.",
         f"- Summary: `index/results/overlays/profile-1.1/server-role/{ctx.run_id}/summary.json`.",
         f"- Controls: `index/results/overlays/profile-1.1/server-role/{ctx.run_id}/controls/controls.json`.",
+        f"- Level rule: profile 1.2 (`index_profile.compute_profile_levels`); K4 reported separately as `higher_parameter_sets`.",
         f"- As of: `{AS_OF}`; NIST catalog: `{ctx.catalog_version}`.",
         "",
         "## Smoke rows",
         "",
-        "| Row | Protocol | Certificate origin | Levels |",
-        "|---|---|---|---|",
+        "| Row | Protocol | Certificate origin | Level 1 | Level 2 | K4 (higher_parameter_sets) |",
+        "|---|---|---|---|---|---|",
     ]
     for _product, _case, key in selected:
         item = cases[key]
         levels = item.get("levels") or {}
         lines.append(
             f"| `{key}` | {item.get('protocol')} | {item.get('certificate_origin')} | "
-            f"L1={levels.get('1')} L2={levels.get('2')} |"
+            f"{levels.get('1')} | {levels.get('2')} | {item.get('higher_parameter_sets')} |"
         )
     lines += [
         "",
@@ -5237,6 +5543,7 @@ def main() -> int:
     parser.add_argument("--run-id", default="")
     parser.add_argument("--skip-report", action="store_true")
     args = parser.parse_args()
+    validate_worker_count(args.workers)
     dirty = sorted(set(cells.dirty_harness_files()) | set(dirty_server_harness_files()))
     if dirty:
         print("[dirty] uncommitted harness paths:", flush=True)
@@ -5260,6 +5567,10 @@ def main() -> int:
             "rows": [key for _, _, key in selected],
             "products": [str(p["id"]) for p, _, _ in selected],
             "reference_peers": ctx.peer_versions,
+            "reference_peer_build_info": ctx.go_client_build,
+            "attempt_proxy_build_info": ctx.proxy_build,
+            "profile_version": "1.2",
+            "level_rule": "shared index_profile.compute_profile_levels",
             "started_at": now(),
         })
         print(f"[start] run_id={ctx.run_id} rows={len(selected)} harness_commit={ctx.harness_commit}", flush=True)
@@ -5291,6 +5602,7 @@ def main() -> int:
                 except Exception as exc:  # noqa: BLE001
                     failures.append({"key": key, "error": repr(exc)})
                     print(f"[row] {key} ERROR {exc!r}", flush=True)
+        write_case_files(ctx, selected, cases)
         baseline_cases: dict[str, dict[str, Any]] = {}
         for path in sorted(CASES_DIR.glob("*.json")):
             data = read_json(path)
@@ -5312,6 +5624,8 @@ def main() -> int:
         summary = {
             "run_id": ctx.run_id,
             "harness_commit": ctx.harness_commit,
+            "profile_version": "1.2",
+            "level_rule": "shared index_profile.compute_profile_levels",
             "rows": len(cases),
             "selected_rows": [key for _, _, key in selected],
             "cells_total": len(selected) * len(CHECK_IDS),
@@ -5319,6 +5633,15 @@ def main() -> int:
             "rows_failed": len(failures),
             "failures": failures,
             "result_counts_per_check": table,
+            "level_results": {
+                key: {
+                    "levels": cases[key].get("levels"),
+                    "higher_parameter_sets": cases[key].get("higher_parameter_sets"),
+                }
+                for key in [k for _, _, k in selected if k in cases]
+            },
+            "reference_peer_build_info": ctx.go_client_build,
+            "attempt_proxy_build_info": ctx.proxy_build,
             "gates": {name: len(items) for name, items in gate.items()},
             "health_gate": health,
             "controls_passed": bool(ctx.controls.get("passed")),

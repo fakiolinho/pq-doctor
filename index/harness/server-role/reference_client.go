@@ -1,7 +1,7 @@
 // Go 1.27 / crypto/tls reference client for the server-role harness.
 //
-// It speaks direct TLS, PostgreSQL SSLRequest and (optionally) MySQL upgrade
-// preambles, uses TLS 1.3 only, disables session tickets/resumption, writes a
+// It speaks direct TLS, PostgreSQL SSLRequest and MySQL SSLRequest preambles,
+// uses TLS 1.3 only, disables session tickets/resumption, writes a
 // KeyLogWriter file carrying the wire ClientHello random, and records the
 // negotiated group and peer certificate facts without any harness attempt id.
 package main
@@ -191,6 +191,62 @@ func writeResult(path string, r result) {
 	_ = os.WriteFile(path, data, 0644)
 }
 
+func readMySQLPacket(conn net.Conn) (byte, []byte, error) {
+	header := make([]byte, 4)
+	if _, err := io.ReadFull(conn, header); err != nil {
+		return 0, nil, err
+	}
+	length := int(header[0]) | int(header[1])<<8 | int(header[2])<<16
+	if length < 0 || length > 16<<20 {
+		return 0, nil, fmt.Errorf("invalid MySQL packet length %d", length)
+	}
+	payload := make([]byte, length)
+	if _, err := io.ReadFull(conn, payload); err != nil {
+		return 0, nil, err
+	}
+	return header[3], payload, nil
+}
+
+func writeMySQLPacket(conn net.Conn, seq byte, payload []byte) error {
+	length := len(payload)
+	header := []byte{byte(length), byte(length >> 8), byte(length >> 16), seq}
+	if _, err := conn.Write(header); err != nil {
+		return err
+	}
+	if len(payload) > 0 {
+		_, err := conn.Write(payload)
+		return err
+	}
+	return nil
+}
+
+func mysqlSSLRequest(conn net.Conn) (string, error) {
+	seq, greeting, err := readMySQLPacket(conn)
+	if err != nil {
+		return "", fmt.Errorf("read MySQL server greeting: %w", err)
+	}
+	if len(greeting) < 1 {
+		return "", errors.New("empty MySQL server greeting")
+	}
+	// CLIENT_LONG_PASSWORD | CLIENT_PROTOCOL_41 | CLIENT_SSL |
+	// CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
+	capabilities := uint32(0x00000001 | 0x00000200 | 0x00000800 | 0x00008000 | 0x00080000)
+	payload := make([]byte, 32)
+	payload[0] = byte(capabilities)
+	payload[1] = byte(capabilities >> 8)
+	payload[2] = byte(capabilities >> 16)
+	payload[3] = byte(capabilities >> 24)
+	payload[4] = 0x00
+	payload[5] = 0x00
+	payload[6] = 0x00
+	payload[7] = 0x01 // max packet size 16 MiB
+	payload[8] = 45   // utf8mb4_general_ci
+	if err := writeMySQLPacket(conn, seq+1, payload); err != nil {
+		return "", fmt.Errorf("write MySQL SSLRequest: %w", err)
+	}
+	return fmt.Sprintf("seq=%d greeting=%d ssl_request=%d", seq, len(greeting), len(payload)), nil
+}
+
 func main() {
 	addr := flag.String("addr", "subject:8443", "TCP address to connect to")
 	serverName := flag.String("server-name", "subject", "SNI and certificate hostname")
@@ -353,7 +409,11 @@ func main() {
 			fail(errors.New("postgres SSLRequest was not accepted"), "preamble_error")
 		}
 	} else if *preamble == "mysql" {
-		fail(errors.New("MySQL protocol upgrade preamble is not implemented in the Go reference client"), "preamble_error")
+		detail, err := mysqlSSLRequest(rawConn)
+		if err != nil {
+			fail(err, "preamble_error")
+		}
+		r.PreambleResponse = detail
 	} else if *preamble != "direct" && *preamble != "" {
 		fail(fmt.Errorf("unknown preamble %q", *preamble), "usage_error")
 	}
