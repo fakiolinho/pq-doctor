@@ -11,6 +11,8 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -137,6 +139,26 @@ func parseGroups(spec string) ([]tls.CurveID, error) {
 	return out, nil
 }
 
+func publicKeyParameterSet(cert *x509.Certificate) (string, string) {
+	var spki struct {
+		Algorithm pkix.AlgorithmIdentifier
+		PublicKey asn1.BitString
+	}
+	if _, err := asn1.Unmarshal(cert.RawSubjectPublicKeyInfo, &spki); err != nil {
+		return "", ""
+	}
+	oid := spki.Algorithm.Algorithm.String()
+	switch oid {
+	case "2.16.840.1.101.3.4.3.17":
+		return "ML-DSA-44", oid
+	case "2.16.840.1.101.3.4.3.18":
+		return "ML-DSA-65", oid
+	case "2.16.840.1.101.3.4.3.19":
+		return "ML-DSA-87", oid
+	}
+	return "", oid
+}
+
 func certFacts(cert *x509.Certificate) map[string]any {
 	raw, _ := x509.MarshalPKIXPublicKey(cert.PublicKey)
 	pubHash := ""
@@ -145,17 +167,20 @@ func certFacts(cert *x509.Certificate) map[string]any {
 		pubHash = hex.EncodeToString(h[:])
 	}
 	leafHash := sha256.Sum256(cert.Raw)
+	paramSet, pubOID := publicKeyParameterSet(cert)
 	return map[string]any{
-		"subject":              cert.Subject.String(),
-		"issuer":               cert.Issuer.String(),
-		"public_key_algorithm": cert.PublicKeyAlgorithm.String(),
-		"signature_algorithm":  cert.SignatureAlgorithm.String(),
-		"serial_number":        cert.SerialNumber.String(),
-		"sha256":               hex.EncodeToString(leafHash[:]),
-		"public_key_sha256":    pubHash,
-		"dns_names":            cert.DNSNames,
-		"is_ca":                cert.IsCA,
-		"key_usage":            int(cert.KeyUsage),
+		"subject":                  cert.Subject.String(),
+		"issuer":                   cert.Issuer.String(),
+		"public_key_algorithm":     cert.PublicKeyAlgorithm.String(),
+		"public_key_parameter_set": paramSet,
+		"public_key_oid":           pubOID,
+		"signature_algorithm":      cert.SignatureAlgorithm.String(),
+		"serial_number":            cert.SerialNumber.String(),
+		"sha256":                   hex.EncodeToString(leafHash[:]),
+		"public_key_sha256":        pubHash,
+		"dns_names":                cert.DNSNames,
+		"is_ca":                    cert.IsCA,
+		"key_usage":                int(cert.KeyUsage),
 	}
 }
 

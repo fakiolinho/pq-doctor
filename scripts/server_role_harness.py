@@ -193,6 +193,11 @@ PRODUCT_MTLS_CONFIG = {
     "envoy": "mtls.yaml",
     "tomcat": "mtls-server.xml",
     "openlitespeed": "mtls-httpd_config.conf",
+    "mysql": "mtls.cnf",
+    "mariadb": "mtls.cnf",
+    "redis": "mtls.conf",
+    "valkey": "mtls.conf",
+    "mongodb": "mtls.yaml",
 }
 PRODUCT_DEFAULT_CONFIG_NAME = {
     "nginx": "default.conf",
@@ -1237,9 +1242,12 @@ def parse_go_result(result: dict[str, Any], stderr: str, stdout: str) -> dict[st
     certs = result.get("peer_certificates") or []
     if certs and isinstance(certs[0], dict):
         leaf = certs[0]
-        out["certificate_key"] = normalize_cert_key(
+        param_set = str(leaf.get("public_key_parameter_set") or "")
+        out["certificate_key"] = param_set or normalize_cert_key(
             str(leaf.get("public_key_algorithm") or ""), None
         )
+        if leaf.get("public_key_oid"):
+            out["certificate_public_key_oid"] = str(leaf.get("public_key_oid"))
         out["certificate_signature"] = canonical_sig(str(leaf.get("signature_algorithm") or ""))
         out["certificate_subject"] = leaf.get("subject") or ""
         out["certificate_issuer"] = leaf.get("issuer") or ""
@@ -1330,10 +1338,21 @@ class Subject:
         self.log_offset = 0
 
 
-def prepare_tls_dir(base: Path, cert_dir: Path, *, server_cert: str = "leaf.crt", server_key: str = "leaf.key", ca_name: str = "ca.crt") -> Path:
+def prepare_tls_dir(
+    base: Path,
+    cert_dir: Path,
+    *,
+    server_cert: str = "leaf.crt",
+    server_key: str = "leaf.key",
+    ca_name: str = "ca.crt",
+    seed_only_key: bool = False,
+) -> Path:
     dest = Path(tempfile.mkdtemp(prefix="pq-sr-tls-", dir=str(base)))
     shutil.copy2(cert_dir / server_cert, dest / "tls.crt")
-    shutil.copy2(cert_dir / server_key, dest / "tls.key")
+    key_src = cert_dir / server_key
+    if seed_only_key:
+        key_src = convert_seed_only(key_src)
+    shutil.copy2(key_src, dest / "tls.key")
     shutil.copy2(cert_dir / ca_name, dest / "ca.crt")
     os.chmod(dest / "tls.key", 0o600)
     return dest
@@ -1424,7 +1443,8 @@ def start_subject(
         if mtls:
             tls_dir = prepare_tls_dir(tmp_root, MTLS_DIR, server_cert="server.crt", server_key="server.key", ca_name="ca.crt")
         else:
-            tls_dir = prepare_tls_dir(tmp_root, cdir)
+            seed_only = any(cdir.resolve() == path.resolve() for path in MLDSA_DIRS.values())
+            tls_dir = prepare_tls_dir(tmp_root, cdir, seed_only_key=seed_only)
     subject = Subject(name, image, product_id, check_id, peer, tls_dir, port, preamble)
     script = f"/harness/product/{'enable-ssh.sh' if product_id == 'openssh' else 'enable-tls.sh'}"
     args = [
@@ -2332,6 +2352,10 @@ def measure_no_cert(ctx: "RunContext", lab: RowLab, product: dict[str, Any], cas
         env_args: list[str] = []
         if product_id == "postgresql":
             env_args = ["-e", "POSTGRES_HOST_AUTH_METHOD=trust"]
+        elif product_id == "mysql":
+            env_args = ["-e", "MYSQL_ALLOW_EMPTY_PASSWORD=yes", "-e", "MYSQL_ROOT_HOST=%"]
+        elif product_id == "mariadb":
+            env_args = ["-e", "MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1"]
         args = [
             "run", "-d", "--name", name,
             *env_args, image,
@@ -2588,6 +2612,7 @@ def harness_commit() -> str:
 SERVER_HARNESS_PATHS = [
     "scripts/server_role_harness.py",
     "scripts/test_server_role.py",
+    "scripts/server_role_overlay_dry_run.py",
     "index/harness/server-role",
     "index/harness/docs/server-role-harness-design.md",
 ]
@@ -2981,9 +3006,10 @@ def k3_outcome_from_runs(openssl_runs: list[dict[str, Any]]) -> tuple[str, str, 
     if outcome == "pass":
         result = "not_tested"
         reason = (
-            "K3 two-peer condition not satisfied: Go 1.27 crypto/tls standard library "
-            "cannot build a ClientHello with a classical-only key share while offering "
-            "X25519MLKEM768 in supported_groups; OpenSSL-only HRR completed 3/3"
+            "K3 is reported OpenSSL-only and does not satisfy the two-peer condition: "
+            "Go 1.27 crypto/tls standard library cannot build a ClientHello with a "
+            "classical-only key share while offering X25519MLKEM768 in supported_groups; "
+            "OpenSSL-only HRR completed 3/3"
         )
     else:
         result = "fail"
@@ -3005,7 +3031,9 @@ def measure_k3_tls(ctx: "RunContext", lab: RowLab, product, case, row_key: str) 
     else:
         reason = f"OpenSSL-only HRR path failed: {detail or 'no HelloRetryRequest/hybrid handshake'}"
     peers = [{
-        "stack": OPENSSL_STACK,
+        "stack": f"{OPENSSL_STACK} (OpenSSL-only; Go 1.27 crypto/tls has no standard-library custom ClientHello control)",
+        "peer_scope": "OpenSSL-only",
+        "two_peer_condition": False,
         "result": outcome if outcome in ("pass", "fail") else "could_not_test",
         "evidence": evidence,
         **({"reason": reason} if result != "pass" else {}),
@@ -4802,8 +4830,30 @@ def measure_ssh_c5(ctx: "RunContext", lab: RowLab, product, case, row_key: str) 
 
 
 def compute_r1(ctx: "RunContext", row_key: str, checks: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    def coverage_record(
+        failed_cids: list[str],
+        excluded: list[dict[str, Any]] | None = None,
+        passed: list[dict[str, Any]] | None = None,
+        failed: list[dict[str, Any]] | None = None,
+        unobservable: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "checks_considered": list(HANDSHAKE_CHECKS),
+            "failed_checks": list(failed_cids),
+            "attempts_scored": len(passed or []) + len(failed or []) + len(unobservable or []),
+            "clean_failed_attempts": len(passed or []),
+            "failed_missing_half": len(failed or []),
+            "not_observable": len(unobservable or []),
+            "excluded_pre_client_hello": excluded or [],
+            "induced_failures_scored": False,
+            "rule": "only failures in K2, K3, K4, A4, A5, A6 with a ClientHello on the wire are scored; no induced failure is scored",
+        }
+
     def payload_not_applicable(reason: str, excluded: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-        extra: dict[str, Any] = {"excluded_pre_client_hello": excluded or []}
+        extra: dict[str, Any] = {
+            "excluded_pre_client_hello": excluded or [],
+            "r1_coverage": coverage_record([], excluded),
+        }
         return make_payload(
             "R1", row_key, ctx,
             result="not_applicable",
@@ -4961,6 +5011,7 @@ def compute_r1(ctx: "RunContext", row_key: str, checks: dict[str, dict[str, Any]
         "not_observable_count": len(unobservable),
         "excluded_pre_client_hello": excluded,
         "failed_checks": failed_cids,
+        "r1_coverage": coverage_record(failed_cids, excluded, passed, failed, unobservable),
     }
     payload = make_payload(
         "R1", row_key, ctx,
@@ -5910,6 +5961,7 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
         "attempt_attribution": [],
         "not_derived": [],
         "evidence_or_source": [],
+        "key_log_files": [],
     }
     expected_run_id = run_id or (ctx.run_id if ctx is not None else "")
     run_root = (RUNS_DIR / expected_run_id) if expected_run_id else None
@@ -5975,6 +6027,22 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
                     for run_item in items or []:
                         if isinstance(run_item, dict) and not run_item.get("startup_failure"):
                             real_runs.append(run_item)
+            if isinstance(runs, dict):
+                for peer, items in runs.items():
+                    if peer not in ("openssl", "go"):
+                        continue
+                    for run_item in items or []:
+                        if not isinstance(run_item, dict) or run_item.get("startup_failure"):
+                            continue
+                        keylog_rel = str(run_item.get("client_keylog") or "")
+                        keylog_path = ROOT / keylog_rel if keylog_rel else None
+                        if not keylog_rel or not keylog_path or not keylog_path.is_file():
+                            violations["key_log_files"].append({
+                                "row": key, "check": cid, "peer": peer,
+                                "attempt": run_item.get("attempt"),
+                                "attempt_id": run_item.get("attempt_id"),
+                                "client_keylog": keylog_rel or "missing",
+                            })
             attributions = payload.get("attempt_attribution") if isinstance(payload.get("attempt_attribution"), list) else []
             if real_runs or attributions:
                 if real_runs and not attributions:

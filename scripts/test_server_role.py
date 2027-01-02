@@ -363,7 +363,11 @@ class ServerRoleCheckControlTests(unittest.TestCase):
                 "result": "fail", "runs": {"openssl": [attempt([], "connection reset by peer")]},
             }
         }
-        self.assertEqual(h.compute_r1(ctx, "row/positive", positive)["result"], "pass")
+        positive_r1 = h.compute_r1(ctx, "row/positive", positive)
+        self.assertEqual(positive_r1["result"], "pass")
+        self.assertEqual(positive_r1["r1_coverage"]["induced_failures_scored"], False)
+        self.assertIn("K2", positive_r1["r1_coverage"]["checks_considered"])
+        self.assertEqual(positive_r1["r1_coverage"]["clean_failed_attempts"], 1)
         self.assertEqual(h.compute_r1(ctx, "row/negative", negative)["result"], "fail")
 
     def test_c1_classical_tier_mapping_and_evaluator(self) -> None:
@@ -739,8 +743,54 @@ class ServerRoleProvenanceAndGateTests(unittest.TestCase):
         gate2 = h.server_consistency_gate({"row/key": valid_case({"K1": k1})}, run_id="r")
         self.assertEqual(gate2["evidence_or_source"], [])
 
-    def test_batch_s1_product_adapters_and_configs(self) -> None:
-        for pid in h.BATCH_S1_PRODUCTS:
+    def test_go_ml_dsa_parameter_set_parsing(self) -> None:
+        out = h.parse_go_result({
+            "ok": True,
+            "peer_certificates": [{
+                "public_key_algorithm": "ML-DSA",
+                "public_key_parameter_set": "ML-DSA-65",
+                "public_key_oid": "2.16.840.1.101.3.4.3.18",
+                "signature_algorithm": "ML-DSA-65",
+            }],
+        }, "", "")
+        self.assertEqual(out["certificate_key"], "ML-DSA-65")
+        self.assertEqual(out["certificate_public_key_oid"], "2.16.840.1.101.3.4.3.18")
+
+    def test_k3_peer_wording_and_key_log_gate(self) -> None:
+        passing = {
+            "reference_ok": True,
+            "client_details": {"selected_group": "X25519MLKEM768"},
+            "proxy": {
+                "accept": {"supported_groups": ["X25519", "X25519MLKEM768"], "key_share_groups": ["X25519"]},
+                "server_hellos": [
+                    {"hrr": True, "selected_group": ""},
+                    {"hrr": False, "selected_group": "X25519MLKEM768"},
+                ],
+            },
+        }
+        result, outcome, detail = h.k3_outcome_from_runs([passing])
+        self.assertEqual(result, "not_tested")
+        self.assertEqual(outcome, "pass")
+        self.assertIn("OpenSSL-only", detail)
+        self.assertIn("two-peer condition", detail)
+        with tempfile.TemporaryDirectory() as tmp:
+            keylog = Path(tmp) / "attempt.keylog.txt"
+            keylog.write_text("CLIENT_HANDSHAKE_TRAFFIC_SECRET " + "11" * 32 + " " + "aa" * 32 + "\n", encoding="utf-8")
+            k2 = {
+                "result": "pass", "reason": "", "evidence": [str(keylog)],
+                "peers": [{"stack": "OpenSSL 3.5.10", "result": "pass"}],
+                "repeats": 1, "controls_passed": True,
+                "runs": {"openssl": [{"attempt": 1, "attempt_id": "a-1", "reference_ok": True, "client_keylog": str(keylog)}]},
+                "cell_provenance": {"source": "measured", "harness_commit": "test", "run_id": "r"},
+            }
+            gate = h.server_consistency_gate({"row/key": valid_case({"K2": k2})}, run_id="r")
+            self.assertEqual(gate["key_log_files"], [])
+            k2["runs"]["openssl"][0]["client_keylog"] = ""
+            gate2 = h.server_consistency_gate({"row/key": valid_case({"K2": k2})}, run_id="r")
+            self.assertEqual(len(gate2["key_log_files"]), 1)
+
+    def test_batch_product_adapters_and_configs(self) -> None:
+        for pid in h.BATCH_S1_PRODUCTS + h.BATCH_S2_PRODUCTS:
             self.assertIn(pid, h.PRODUCT_PORTS)
             self.assertTrue((h.SERVER_ROLE_DIR / "products" / pid / "enable-tls.sh").is_file(), pid)
             self.assertTrue(h.PRODUCT_MTLS_CONFIG.get(pid), pid)
@@ -748,6 +798,8 @@ class ServerRoleProvenanceAndGateTests(unittest.TestCase):
             h.assert_k_default_groups("K1", h.harness_config_texts(pid))
         self.assertEqual(h.subject_port("tomcat"), 8443)
         self.assertEqual(h.subject_preamble("caddy"), "direct")
+        self.assertEqual(h.subject_preamble("mysql"), "mysql")
+        self.assertEqual(h.subject_preamble("mariadb"), "mysql")
 
     def test_interrupted_marker_preserves_run_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
