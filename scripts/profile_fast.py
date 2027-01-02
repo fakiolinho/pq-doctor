@@ -98,6 +98,14 @@ def git_commit() -> str:
     return proc.stdout.strip() or "unknown"
 
 
+def git_head_commit() -> str:
+    proc = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=30, check=False,
+    )
+    return (proc.stdout or "").strip() or "unknown"
+
+
 def selected_case_rows(only_rows: set[str] | None = None) -> list[dict[str, Any]]:
     latest = lib.load_results().get("results", [])
     case_map = {}
@@ -171,6 +179,7 @@ def verify_docker_networks(count: int = 20) -> int:
 class Prepared:
     def __init__(self) -> None:
         self.run_harness_commit = git_commit()
+        self.baseline_commit = git_head_commit()
         self.run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
         self.out_dir = OVERLAY_DIR / "fast-pass" / self.run_id
         if self.out_dir.exists():
@@ -799,14 +808,56 @@ def current_row_values(prep: Prepared, key: str) -> tuple[dict[str, str], dict[s
     return values, param_results, present
 
 
+def _health_explanation_applies(
+    explanation: Any,
+    *,
+    base_results: list[str],
+    cur_results: list[str],
+    run_id: str,
+    baseline_id: str,
+) -> bool:
+    if isinstance(explanation, str):
+        # Legacy unscoped explanations (for example C4) keep their existing meaning.
+        return True
+    if not isinstance(explanation, dict):
+        return False
+    if not run_id or str(explanation.get("run_id") or "") != run_id:
+        return False
+    if not baseline_id or str(explanation.get("baseline") or "") != baseline_id:
+        return False
+    from_result = str(explanation.get("from") or "pass")
+    to_result = str(explanation.get("to") or "")
+    expected = explanation.get("expected_count")
+    if not to_result or not isinstance(expected, int) or expected < 0:
+        return False
+    changed = [
+        (base, cur) for base, cur in zip(base_results, cur_results)
+        if base == from_result and cur != from_result
+    ]
+    if len(changed) > expected:
+        return False
+    if any(cur != to_result for _, cur in changed):
+        return False
+    base_from = sum(1 for value in base_results if value == from_result)
+    cur_from = sum(1 for value in cur_results if value == from_result)
+    return base_from - cur_from == len(changed)
+
+
 def evaluate_health_gate(
     prep: Prepared,
     row_keys: list[str],
     accepted_cases: dict[str, dict[str, Any]],
     latest_rows: dict[str, dict[str, Any]],
-    explanations: dict[str, str] | None = None,
+    explanations: dict[str, Any] | None = None,
+    *,
+    run_id: str | None = None,
+    baseline_id: str | None = None,
 ) -> dict[str, Any]:
     explanations = explanations or {}
+    if run_id is None:
+        run_id = str(getattr(prep, "run_id", "") or "")
+    if baseline_id is None:
+        baseline_id = str(getattr(prep, "baseline_commit", "") or "")
     violations: list[dict[str, Any]] = []
     if not row_keys:
         return {"rows": 0, "checks": {}, "violations": [], "passed": True}
@@ -852,7 +903,18 @@ def evaluate_health_gate(
                 "threshold_pct": 10.0,
                 "detail": f"{could_count}/{n} rows ({100.0 * could_count / n:.1f}%) are could_not_test",
             })
-        if base_pass > 0 and drop_pct > 15.0 and cid not in explanations:
+        explanation = explanations.get(cid)
+        explained = (
+            cid in explanations
+            and _health_explanation_applies(
+                explanation,
+                base_results=base_results,
+                cur_results=cur_results,
+                run_id=run_id,
+                baseline_id=baseline_id,
+            )
+        )
+        if base_pass > 0 and drop_pct > 15.0 and not explained:
             violations.append({
                 "gate": "pass_drop",
                 "check": cid,

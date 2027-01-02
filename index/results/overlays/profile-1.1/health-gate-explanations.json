@@ -1,4 +1,12 @@
 {
-  "C1": "Accepted correction: C1 now judges the group the client lands on in the default handshake against both unrestricted reference servers (OpenSSL and Go default group lists, no group restriction). The 2026-12-30 snapshot server restricted classical groups; up to 33 clients that snapshot recorded as secp384r1 now negotiate X25519 by default, so C1 changes from pass to not_in_nist_catalog.",
+  "C1": {
+    "baseline": "090e1dd0e",
+    "baseline_description": "day-two accepted overlay before run 20270102T120555Z-a7956e (after repair run 20270102T103904Z-07c744)",
+    "run_id": "20270102T120555Z-a7956e",
+    "from": "pass",
+    "to": "not_in_nist_catalog",
+    "expected_count": 33,
+    "reason": "Accepted correction: C1 now judges the group the client lands on in the default handshake against both unrestricted reference servers (OpenSSL and Go default group lists, no group restriction). The 2026-12-30 snapshot server restricted classical groups; 33 clients that snapshot recorded as secp384r1 now negotiate X25519 by default, so C1 changes from pass to not_in_nist_catalog. This explanation applies only to the named baseline and run."
+  },
   "C4": "Accepted harness change: C4 now requires both reference servers to accept the client's first key share among the server's offered classical groups without HelloRetryRequest and records that per attempt. wolfSSL 5.9 offers only X25519MLKEM768 in its first ClientHello key_share and needs a HelloRetryRequest to reach SecP384r1, so its two rows change from pass to fail while the other five pass rows remain pass."
 }

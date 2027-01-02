@@ -129,6 +129,51 @@ class FiveCheckTests(unittest.TestCase):
         )
         self.assertEqual(mpc.parse_proxy_signature_algorithms(marker), ["0403", "0905"])
 
+    def test_c1_health_gate_explanation_is_scoped_to_baseline_and_run(self) -> None:
+        from types import SimpleNamespace
+        from unittest import mock
+        import profile_fast as fast
+
+        rows = [f"row/{i}" for i in range(33)]
+        accepted = {key: {"checks": {"C1": {"result": "pass"}}} for key in rows}
+        explanation = {
+            "C1": {
+                "baseline": "base123",
+                "run_id": "run123",
+                "from": "pass",
+                "to": "not_in_nist_catalog",
+                "expected_count": 33,
+            }
+        }
+
+        def fake_values(prep, key):
+            return {"C1": "not_in_nist_catalog"}, {}, True
+
+        with mock.patch.object(fast, "current_row_values", side_effect=fake_values):
+            same = fast.evaluate_health_gate(
+                SimpleNamespace(run_id="run123", baseline_commit="base123"),
+                rows, accepted, {}, explanation,
+            )
+            self.assertFalse(any(v.get("gate") == "pass_drop" and v.get("check") == "C1" for v in same["violations"]))
+            later_run = fast.evaluate_health_gate(
+                SimpleNamespace(run_id="run-later", baseline_commit="base123"),
+                rows, accepted, {}, explanation,
+            )
+            self.assertTrue(any(v.get("gate") == "pass_drop" and v.get("check") == "C1" for v in later_run["violations"]))
+            other_baseline = fast.evaluate_health_gate(
+                SimpleNamespace(run_id="run123", baseline_commit="other"),
+                rows, accepted, {}, explanation,
+            )
+            self.assertTrue(any(v.get("gate") == "pass_drop" and v.get("check") == "C1" for v in other_baseline["violations"]))
+            wrong_count = {
+                "C1": {**explanation["C1"], "expected_count": 32}
+            }
+            count_mismatch = fast.evaluate_health_gate(
+                SimpleNamespace(run_id="run123", baseline_commit="base123"),
+                rows, accepted, {}, wrong_count,
+            )
+            self.assertTrue(any(v.get("gate") == "pass_drop" and v.get("check") == "C1" for v in count_mismatch["violations"]))
+
 
 if __name__ == "__main__":
     unittest.main()
