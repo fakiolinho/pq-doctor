@@ -1,0 +1,45 @@
+attempt_id=a-94ac33e21d3b47f6 proxy_accept client=172.29.0.4:45138 upstream=172.29.0.11:8443 upstream_local=172.29.0.2:32966 client_hello_random=b5e69da6de39fcb38dafc65a881ee40a2fd94dcd6d09608e76f1528486813039 client_supported_groups=001d,0017,001e,0019,0018,0100,0101,0102,0103,0104 client_key_share_groups=001d
+attempt_id=a-94ac33e21d3b47f6 proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-94ac33e21d3b47f6 proxy_close
+attempt_id=a-94ac33e21d3b47f6 raw_server_log_begin
+<<< TLS 1.0, RecordHeader [length 0005]
+    16 03 01 02 00
+<<< TLS 1.3, Handshake [length 0200], ClientHello
+    01 00 01 fc 03 03 b5 e6 9d a6 de 39 fc b3 8d af
+    c6 5a 88 1e e4 0a 2f d9 4d cd 6d 09 60 8e 76 f1
+    52 84 86 81 30 39 20 13 61 08 a9 15 5f a7 4b 80
+    74 19 cc 3a de 18 00 9b 5f 1d 5e 01 7a f1 7f 1f
+    04 e3 82 6e 47 75 b3 00 3e 13 02 13 03 13 01 c0
+    2c c0 30 00 9f cc a9 cc a8 cc aa c0 2b c0 2f 00
+    9e c0 24 c0 28 00 6b c0 23 c0 27 00 67 c0 0a c0
+    14 00 39 c0 09 c0 13 00 33 00 9d 00 9c 00 3d 00
+    3c 00 35 00 2f 00 ff 01 00 01 75 00 00 00 0c 00
+    0a 00 00 07 73 75 62 6a 65 63 74 00 0b 00 04 03
+    00 01 02 00 0a 00 16 00 14 00 1d 00 17 00 1e 00
+    19 00 18 01 00 01 01 01 02 01 03 01 04 00 23 00
+    00 00 16 00 00 00 17 00 00 00 0d 00 2a 00 28 04
+    03 05 03 06 03 08 07 08 08 08 09 08 0a 08 0b 08
+    04 08 05 08 06 04 01 05 01 06 01 03 03 03 01 03
+    02 04 02 05 02 06 02 00 2b 00 09 08 03 04 03 03
+    03 02 03 01 00 2d 00 02 01 01 00 33 00 26 00 24
+    00 1d 00 20 92 a5 fb 8a 10 cf 8b 2d fa da f4 ee
+    db b0 2b fc 03 08 70 f3 16 d9 05 37 0a b7 f4 47
+    ca d2 fb 45 00 15 00 c8 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+28CD1594FFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:
+attempt_id=a-94ac33e21d3b47f6 raw_server_log_end
