@@ -1,0 +1,292 @@
+{
+  "schema_version": "1.13",
+  "tool": "pq-doctor",
+  "version": "0.65.1",
+  "generated_at_unix": 1798887997,
+  "scope": "probe",
+  "profile": "pq",
+  "asset": "postquantumindex.org:443",
+  "hostname": "ip-10-0-130-199",
+  "machine_id": "f5dfbcbb90fe91859a1758deeff9c5795ba501072a614621d3b1a1d0905cdf8b",
+  "os": "Ubuntu 26.04",
+  "counts": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "info": 0,
+    "total": 1
+  },
+  "coverage": {
+    "pq": 1,
+    "partial": 0,
+    "not_pq": 0,
+    "unknown": 0,
+    "total": 1,
+    "percent": 100
+  },
+  "findings": [
+    {
+      "id": "tls:postquantumindex.org-443",
+      "layer": "tls postquantumindex.org:443",
+      "status": "pq",
+      "detail": "TLS 1.3, negotiates X25519MLKEM768; cert EC P-384 (classical); chain: 3 certificates, links verified",
+      "check": "tls",
+      "evidence": {
+        "protocol": "tls",
+        "endpoint": "postquantumindex.org:443",
+        "version": "1.3",
+        "key_exchange": "X25519MLKEM768",
+        "pq_key_exchange": "X25519MLKEM768",
+        "mlkem768_refused": "server refused pure MLKEM768 (handshake_failure)",
+        "tls12_key_exchange": "X25519",
+        "signature": "ECDSA_NISTP384_SHA384",
+        "cert": {
+          "subject": "postquantumindex.org",
+          "issuer": "WE6",
+          "key_algorithm": "EC",
+          "key_size": 384,
+          "curve": "P-384",
+          "signature_algorithm": "ecdsa-with-SHA384",
+          "eku": [
+            "serverAuth"
+          ],
+          "sans": [
+            "postquantumindex.org",
+            "*.postquantumindex.org"
+          ],
+          "key_usage": [
+            "digitalSignature"
+          ],
+          "is_ca": false,
+          "ski": "4e4cdcafbfeee04f4ad8aa688e9df4c5699234aa",
+          "aki": "984bca659640f3890ee0feaeca6e10f59d2a0d00",
+          "policies": [
+            "2.23.140.1.2.1"
+          ],
+          "crl_urls": [
+            "http://c.pki.goog/we6/YHuTe2CP_w0.crl"
+          ],
+          "ca_issuer_urls": [
+            "http://i.pki.goog/we6.crt"
+          ],
+          "not_before_unix": 1798228718,
+          "not_after_unix": 1803409115,
+          "sha256": "71f9d612d46e84cc1e5059521d34ad31012f315f20c4a6ec69c5e6111e0a430e",
+          "pq": false
+        },
+        "chain": [
+          {
+            "subject": "postquantumindex.org",
+            "issuer": "WE6",
+            "key_algorithm": "EC",
+            "key_size": 384,
+            "curve": "P-384",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "eku": [
+              "serverAuth"
+            ],
+            "sans": [
+              "postquantumindex.org",
+              "*.postquantumindex.org"
+            ],
+            "key_usage": [
+              "digitalSignature"
+            ],
+            "is_ca": false,
+            "ski": "4e4cdcafbfeee04f4ad8aa688e9df4c5699234aa",
+            "aki": "984bca659640f3890ee0feaeca6e10f59d2a0d00",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://c.pki.goog/we6/YHuTe2CP_w0.crl"
+            ],
+            "ca_issuer_urls": [
+              "http://i.pki.goog/we6.crt"
+            ],
+            "not_before_unix": 1798228718,
+            "not_after_unix": 1803409115,
+            "sha256": "71f9d612d46e84cc1e5059521d34ad31012f315f20c4a6ec69c5e6111e0a430e",
+            "pq": false,
+            "ca": false,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "WE6",
+            "issuer": "GTS Root R4",
+            "key_algorithm": "EC",
+            "key_size": 384,
+            "curve": "P-384",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "eku": [
+              "serverAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "path_len": 0,
+            "ski": "984bca659640f3890ee0feaeca6e10f59d2a0d00",
+            "aki": "804cd6eb74ff4936a3d5d8fcb53ec56af0941d8c",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://c.pki.goog/r/r4.crl"
+            ],
+            "ca_issuer_urls": [
+              "http://i.pki.goog/r4.crt"
+            ],
+            "not_before_unix": 1797325200,
+            "not_after_unix": 1887544800,
+            "sha256": "924989440a69300e66252eaae1accc72fb2cbafff316077f2afb784c5a41c524",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "issuer_name_matches": true,
+            "signature_verified": true,
+            "expired": false,
+            "not_yet_valid": false
+          },
+          {
+            "subject": "GTS Root R4",
+            "issuer": "GlobalSign Root CA",
+            "key_algorithm": "EC",
+            "key_size": 384,
+            "curve": "P-384",
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "eku": [
+              "serverAuth",
+              "clientAuth"
+            ],
+            "key_usage": [
+              "digitalSignature",
+              "keyCertSign",
+              "cRLSign"
+            ],
+            "is_ca": true,
+            "ski": "804cd6eb74ff4936a3d5d8fcb53ec56af0941d8c",
+            "aki": "607b661a450d97ca89502f7d04cd34a8fffcfd4b",
+            "policies": [
+              "2.23.140.1.2.1"
+            ],
+            "crl_urls": [
+              "http://c.pki.goog/r/gsr1.crl"
+            ],
+            "ca_issuer_urls": [
+              "http://i.pki.goog/gsr1.crt"
+            ],
+            "not_before_unix": 1700019801,
+            "not_after_unix": 1832630442,
+            "sha256": "76b27b80a58027dc3cf1da68dac17010ed93997d0b603e2fadbe85012493b5a7",
+            "pq": false,
+            "ca": true,
+            "self_signed": false,
+            "expired": false,
+            "not_yet_valid": false
+          }
+        ],
+        "chain_valid": true,
+        "hostname_matches": true,
+        "client_auth_requested": false
+      }
+    }
+  ],
+  "exposure": {
+    "note": "An inventory of the classical public-key algorithms these rows show in use. It makes no claim about which algorithms are weakened.",
+    "statement": "https://www.whitehouse.gov/briefings-statements/2026/12/joint-statement-on-recent-advances-in-cryptographic-and-cybersecurity-capabilities/",
+    "signatures": [
+      {
+        "family": "ECDSA",
+        "algorithm": "EC P-384",
+        "role": "certificate key",
+        "count": 1,
+        "rows": [
+          "tls:postquantumindex.org-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ECDSA_NISTP384_SHA384",
+        "role": "handshake signature",
+        "count": 1,
+        "rows": [
+          "tls:postquantumindex.org-443"
+        ]
+      },
+      {
+        "family": "ECDSA",
+        "algorithm": "ecdsa-with-SHA384",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:postquantumindex.org-443"
+        ]
+      },
+      {
+        "family": "RSA",
+        "algorithm": "sha256WithRSAEncryption",
+        "role": "certificate signature",
+        "count": 1,
+        "rows": [
+          "tls:postquantumindex.org-443"
+        ]
+      }
+    ],
+    "certificates": [
+      {
+        "subject": "postquantumindex.org",
+        "issuer": "WE6",
+        "role": "leaf",
+        "key": "EC P-384",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA384",
+        "not_after_unix": 1803409115,
+        "id": "71f9d612d46e84cc1e5059521d34ad31012f315f20c4a6ec69c5e6111e0a430e",
+        "rows": [
+          "tls:postquantumindex.org-443"
+        ]
+      },
+      {
+        "subject": "GTS Root R4",
+        "issuer": "GlobalSign Root CA",
+        "role": "root/cross-signed",
+        "key": "EC P-384",
+        "family": "ECDSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "not_after_unix": 1832630442,
+        "id": "76b27b80a58027dc3cf1da68dac17010ed93997d0b603e2fadbe85012493b5a7",
+        "rows": [
+          "tls:postquantumindex.org-443"
+        ]
+      },
+      {
+        "subject": "WE6",
+        "issuer": "GTS Root R4",
+        "role": "intermediate",
+        "key": "EC P-384",
+        "family": "ECDSA",
+        "signature_algorithm": "ecdsa-with-SHA384",
+        "not_after_unix": 1887544800,
+        "id": "924989440a69300e66252eaae1accc72fb2cbafff316077f2afb784c5a41c524",
+        "rows": [
+          "tls:postquantumindex.org-443"
+        ]
+      }
+    ]
+  },
+  "contacted": [
+    {
+      "host": "postquantumindex.org",
+      "port": 443,
+      "why": "probe"
+    }
+  ]
+}
