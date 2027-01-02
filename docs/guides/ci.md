@@ -58,7 +58,7 @@ or concrete next step without opening the raw log:
 
 ```yaml
       - uses: actions/checkout@v4
-      - uses: fakiolinho/pq-doctor@v0.65.4
+      - uses: fakiolinho/pq-doctor@v0.66.0
         with:
           command: audit
           args: >-
@@ -70,7 +70,7 @@ or concrete next step without opening the raw log:
 Or probe a list of endpoints without a repository:
 
 ```yaml
-      - uses: fakiolinho/pq-doctor@v0.65.4
+      - uses: fakiolinho/pq-doctor@v0.66.0
         with:
           command: probe
           args: --strict https://shop.example.com https://api.example.com
@@ -93,7 +93,7 @@ jobs:
         run: pq-doctor probe --strict --fix https://shop.example.com https://api.example.com
 ```
 
-`install.sh` checks the download against the release's `SHA256SUMS` before installing it. Pin a version with `PQ_DOCTOR_VERSION=0.65.4` (put it before `sh`) so a new release can't change a build by itself.
+`install.sh` checks the download against the release's `SHA256SUMS` before installing it. Pin a version with `PQ_DOCTOR_VERSION=0.66.0` (put it before `sh`) so a new release can't change a build by itself.
 
 ### GitLab CI and Bitbucket Pipelines
 
@@ -107,7 +107,7 @@ no shell for a pipeline script):
 pq-doctor-code:
   image: debian:bookworm-slim
   variables:
-    PQ_DOCTOR_VERSION: "0.65.4"
+    PQ_DOCTOR_VERSION: "0.66.0"
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tar
   script:
@@ -128,7 +128,7 @@ pipelines:
         image: debian:bookworm-slim
         script:
           - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tar
-          - export PQ_DOCTOR_VERSION=0.65.4
+          - export PQ_DOCTOR_VERSION=0.66.0
           - asset="pq-doctor-x86_64-unknown-linux-musl.tar.gz"
           - base="https://github.com/fakiolinho/pq-doctor/releases/download/v${PQ_DOCTOR_VERSION}"
           - curl -fsSL -o "/tmp/${asset}" "${base}/${asset}"
@@ -147,7 +147,7 @@ To download the binary yourself, check it the same way. Never install a tarball 
 ```yaml
       - name: Install pq-doctor (checked against SHA256SUMS)
         run: |
-          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.65.4
+          base=https://github.com/fakiolinho/pq-doctor/releases/download/v0.66.0
           curl -sSfLO "$base/pq-doctor-x86_64-unknown-linux-musl.tar.gz"
           curl -sSfLO "$base/SHA256SUMS"
           sha256sum --check --ignore-missing SHA256SUMS
@@ -170,16 +170,16 @@ jobs:
   pq:
     permissions:
       contents: write
-    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.65.4
+    uses: fakiolinho/pq-doctor/.github/workflows/pq-badge.yml@v0.66.0
     with:
       targets: https://shop.example.com https://api.example.com
       # min-coverage: 90   # default 100
       # strict: true       # default true
       # label: post-quantum
-      # version: 0.65.4    # default: the same release as the workflow
+      # version: 0.66.0    # default: the same release as the workflow
 ```
 
-This section ships with `v0.65.4`: the reusable workflow is pinned to that tag, and `version` defaults to the same release. Pin `version` separately if you want a different scanner release.
+This section ships with `v0.66.0`: the reusable workflow is pinned to that tag, and `version` defaults to the same release. Pin `version` separately if you want a different scanner release.
 
 ```md
 [![post-quantum](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/badges/pq.json)](https://github.com/OWNER/REPO/actions/workflows/post-quantum.yml)
@@ -187,7 +187,7 @@ This section ships with `v0.65.4`: the reusable workflow is pinned to that tag, 
 
 The message is `passing` or `failing` plus `coverage.percent` (PQ rows out of judged rows, rounded down). `--strict` fails on a row that is not PQ ready; `--min-coverage` fails below the threshold; exit status 3 (nothing judged) is a yellow **no data**, not a pass. The publish step is skipped on pull requests, so a PR never updates the badge; call it from `schedule` or `workflow_dispatch`, not `pull_request_target`.
 
-It contacts only the `targets` you pass, and treats them as trusted input: do not build `targets` from event data. The badge is only as honest as those targets: `probe` measures each service's TLS, so put the target in the badge's alt text and link the run. For an image, use `docker save ... | pq-doctor image - --strict` in your own job and publish the same JSON; for a host, run `scan` on that host. Pin `version` (default `0.65.4`) so a new release can't change the gate by itself. A private repository's `badges` branch is not readable by shields.io. Use a [workflow status badge](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/adding-a-workflow-status-badge), or publish the JSON somewhere public yourself.
+It contacts only the `targets` you pass, and treats them as trusted input: do not build `targets` from event data. The badge is only as honest as those targets: `probe` measures each service's TLS, so put the target in the badge's alt text and link the run. For an image, use `docker save ... | pq-doctor image - --strict` in your own job and publish the same JSON; for a host, run `scan` on that host. Pin `version` (default `0.66.0`) so a new release can't change the gate by itself. A private repository's `badges` branch is not readable by shields.io. Use a [workflow status badge](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/adding-a-workflow-status-badge), or publish the JSON somewhere public yourself.
 
 ## Signed attestations and policy gates
 

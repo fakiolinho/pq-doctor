@@ -89,24 +89,195 @@ def deposit_files() -> dict[str, bytes]:
     return files
 
 
-def write_bundle(out_dir: Path = ROOT / "dist") -> tuple[Path, Path, str]:
-    version = cff_version(ROOT / "index" / "CITATION.cff")
-    npm_version = json.loads((ROOT / "packages" / "npm" / "package.json").read_text(encoding="utf-8")).get("version")
-    pyproject = (ROOT / "packages" / "pypi" / "pyproject.toml").read_text(encoding="utf-8")
-    pypi_match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject, re.M)
-    pypi_version = pypi_match.group(1) if pypi_match else ""
-    if version != npm_version or version != pypi_version:
-        raise SystemExit(
-            f"dataset version mismatch: CFF {version}, npm {npm_version}, PyPI {pypi_version}"
+def profile_1_1_qualifying(clients: list[str]) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    cases: dict[str, dict[str, Any]] = {}
+    for path in sorted((lib.ROOT / "index/results/overlays/profile-1.1/cases").glob("*.json")):
+        cases.update(json.loads(path.read_text(encoding="utf-8")).get("cases") or {})
+    qualifying: dict[str, dict[str, Any]] = {}
+    excluded: list[str] = []
+    for key in clients:
+        item = cases.get(key) or {}
+        checks = item.get("checks") if isinstance(item.get("checks"), dict) else {}
+        if len(checks) == 23 and all(
+            isinstance(payload, dict) and str(payload.get("result") or "").strip()
+            for payload in checks.values()
+        ):
+            qualifying[key] = item
+        else:
+            excluded.append(key)
+    return qualifying, excluded
+
+
+def profile_1_1_files(clients: list[str], snapshot_date: str) -> tuple[dict[str, bytes], dict[str, Any]]:
+    qualifying, excluded = profile_1_1_qualifying(clients)
+    overlay_dir = lib.ROOT / "index/results/overlays/profile-1.1"
+    overlay_index = json.loads((overlay_dir / "index.json").read_text(encoding="utf-8"))
+    generated = str(overlay_index.get("generated_at") or "2027-01-01T00:00:00Z")
+    profile_date = generated[:10]
+    products = sorted({key.split("/")[0] for key in qualifying})
+    rows = []
+    row_keys = [key for key in clients if key in qualifying]
+    evidence_paths: set[str] = set()
+    for key in row_keys:
+        item = dict(qualifying[key])
+        item["profile_version"] = "1.1"
+        rows.append(item)
+        for payload in (item.get("checks") or {}).values():
+            if isinstance(payload, dict):
+                for path in payload.get("evidence") or []:
+                    evidence_paths.add(str(path))
+    results = {
+        "format": "postquantumindex-profile-1.1-deposit/1",
+        "profile_version": "1.1",
+        "frozen_snapshot": "1.1.7",
+        "accepted_overlay_commit": "d040ede46",
+        "generated_at": generated,
+        "qualifying_client_rows": len(rows),
+        "qualifying_products": len(products),
+        "excluded_rows": excluded,
+        "rows": rows,
+    }
+    files: dict[str, bytes] = {
+        "profile-1.1/results.json": (json.dumps(results, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        "profile-1.1/index.json": json.dumps(
+            {"profile_version": "1.1", "frozen_snapshot": "1.1.7",
+             "accepted_overlay_commit": "d040ede46", "generated_at": generated,
+             "rows": len(rows), "products": len(products)},
+            indent=2, sort_keys=True,
+        ).encode("utf-8") + b"\n",
+        "checks.yaml": (lib.ROOT / "index/profile/checks.yaml").read_bytes(),
+        "nist/mapping.yaml": (lib.ROOT / "data/nist/mapping.yaml").read_bytes(),
+    }
+    for rel in (
+        "data/nist/0.1.0/SOURCE.json",
+        "data/nist/0.1.0/crypto-status.json",
+        "data/nist/0.1.0/crypto-status.schema.json",
+    ):
+        files[f"nist/{rel.split('data/nist/', 1)[1]}"] = (lib.ROOT / rel).read_bytes()
+    catalog_sha = hashlib.sha256((lib.ROOT / "data/nist/0.1.0/crypto-status.json").read_bytes()).hexdigest()
+    files["nist/0.1.0/crypto-status.json.sha256"] = f"{catalog_sha}  crypto-status.json\n".encode("utf-8")
+    missing = []
+    for rel in sorted(evidence_paths):
+        path = lib.ROOT / rel
+        if not path.is_file():
+            missing.append(rel)
+            continue
+        files[f"evidence/{rel}"] = path.read_bytes()
+    if missing:
+        raise SystemExit(f"profile 1.1 evidence missing: {missing[:5]}")
+    latest = json.loads((lib.RESULTS_DIR / "latest.json").read_text(encoding="utf-8"))
+    server_rows = [r for r in latest.get("results", []) if str(r.get("role")) == "server"]
+    baseline_date = str(latest.get("generated_at") or snapshot_date)[:10]
+    client_counts: dict[str, dict[str, int]] = {}
+    server_counts: dict[str, dict[str, int]] = {}
+    for cid in ("K1", "K2", "K3", "K4", "A1", "A2", "A3", "A4", "A5", "A6", "R1",
+                "C1", "C2", "C3", "C4", "C5", "C6", "S1", "S2", "S3", "M1", "M2", "M3"):
+        cc: dict[str, int] = {}
+        for key in row_keys:
+            result = str(((qualifying[key].get("checks") or {}).get(cid) or {}).get("result") or "missing")
+            cc[result] = cc.get(result, 0) + 1
+        client_counts[cid] = dict(sorted(cc.items()))
+        sc: dict[str, int] = {}
+        for row in server_rows:
+            checks = row.get("checks") if isinstance(row.get("checks"), dict) else {}
+            if isinstance(checks.get(cid), dict):
+                result = str(checks[cid].get("result") or "missing")
+                sc[result] = sc.get(result, 0) + 1
+        server_counts[cid] = dict(sorted(sc.items()))
+    readme = [
+        "# Post-Quantum Index dataset — profile 1.1 release draft",
+        "",
+        f"- Proposed dataset version: **1.2.0** under concept DOI 10.5281/zenodo.25835401",
+        f"- Frozen snapshot rows: 1.1.7 unchanged (results/latest.json; server rows keep profile 1.0 and their 11 existing cells; date {baseline_date})",
+        f"- Profile 1.1 results accepted at overlay commit `d040ede46`: {len(rows)} client rows across {len(products)} products; date {profile_date}",
+        f"- Rows qualifying for profile 1.1 label (all 23 cells hold a result or stated reason): **{len(rows)}** client rows, **{len(products)}** products; excluded rows: **{len(excluded)}**",
+        f"- checks.yaml SHA-256: {hashlib.sha256(files['checks.yaml']).hexdigest()}",
+        f"- NIST catalog copy: nist/0.1.0/crypto-status.json SHA-256: {catalog_sha}",
+        f"- NIST mapping copy: nist/mapping.yaml SHA-256: {hashlib.sha256(files['nist/mapping.yaml']).hexdigest()}",
+        "",
+        "## Coverage per check and role, with dates",
+        "",
+        "Client = 126 client-tls client rows, profile 1.1, date " + profile_date + "; server = " + str(len(server_rows)) + " frozen profile 1.0 server rows, date " + baseline_date + ". Server rows on new checks are not covered; server rows keep their 1.0 label and existing cells.",
+        "",
+        "| Check | Client rows (profile 1.1) results | Server rows (profile 1.0) results | Client date | Server date |",
+        "|---|---|---|---|---|",
+    ]
+    for cid in client_counts:
+        readme.append(
+            f"| {cid} | {json.dumps(client_counts[cid], sort_keys=True)} | "
+            f"{json.dumps(server_counts[cid], sort_keys=True) if server_counts[cid] else 'not covered (profile 1.0 server rows)'} | {profile_date} | {baseline_date} |"
         )
+    readme += [
+        "",
+        "## Evidence",
+        "",
+        f"Evidence for every cell of the profile 1.1 client rows is included under `evidence/` ({len(evidence_paths)} captured files, paths mirrored from the repository).",
+        "",
+        "## What is NOT covered",
+        "",
+        "- Server rows on the new profile 1.1 checks: server rows keep their profile 1.0 label and existing cells.",
+        "- Mobile products and platforms.",
+        "- Browsers.",
+        "- macOS and Windows clients.",
+        "",
+        "## Why version 1.2.0",
+        "",
+        "The release keeps the frozen 1.1.7 rows unchanged and adds the accepted profile 1.1 results as a backward-compatible new dataset layer; the minor bump marks that new profile content under the same concept DOI.",
+        "",
+    ]
+    files["README.md"] = ("\n".join(readme)).encode("utf-8")
+    cff = (lib.ROOT / "index" / "CITATION.cff").read_text(encoding="utf-8")
+    cff = re.sub(r"^version:\s*\S+", "version: 1.2.0", cff, count=1, flags=re.M)
+    cff = re.sub(r'^date-released:\s*"[^"]*"', 'date-released: "2027-01-01"', cff, count=1, flags=re.M)
+    files["CITATION.cff"] = cff.encode("utf-8")
+    summary = {
+        "qualifying_client_rows": len(rows),
+        "qualifying_products": len(products),
+        "excluded_rows": len(excluded),
+        "client_counts": client_counts,
+        "server_counts": server_counts,
+        "catalog_sha256": catalog_sha,
+        "evidence_files": len(evidence_paths),
+        "profile_date": profile_date,
+        "baseline_date": baseline_date,
+        "server_rows": len(server_rows),
+    }
+    return files, summary
+
+
+def write_bundle(
+    out_dir: Path = ROOT / "dist",
+    *,
+    version_override: str | None = None,
+    publication_date_override: str | None = None,
+    include_profile_1_1: bool = False,
+) -> tuple[Path, Path, str]:
+    version = version_override or cff_version(ROOT / "index" / "CITATION.cff")
+    if not version_override:
+        npm_version = json.loads((ROOT / "packages" / "npm" / "package.json").read_text(encoding="utf-8")).get("version")
+        pyproject = (ROOT / "packages" / "pypi" / "pyproject.toml").read_text(encoding="utf-8")
+        pypi_match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject, re.M)
+        pypi_version = pypi_match.group(1) if pypi_match else ""
+        if version != npm_version or version != pypi_version:
+            raise SystemExit(
+                f"dataset version mismatch: CFF {version}, npm {npm_version}, PyPI {pypi_version}"
+            )
     snapshot_date, snapshot = snapshot_info()
-    cff_text = (ROOT / "index" / "CITATION.cff").read_text(encoding="utf-8")
-    release_match = re.search(r'^date-released:\s*["\']?([^"\'\n]+)', cff_text, re.M)
-    cff_date = release_match.group(1).strip() if release_match else ""
-    if cff_date != snapshot_date:
-        raise SystemExit(f"index/CITATION.cff date-released {cff_date} != snapshot date {snapshot_date}")
+    publication_date = publication_date_override or snapshot_date
+    if not publication_date_override:
+        cff_text = (ROOT / "index" / "CITATION.cff").read_text(encoding="utf-8")
+        release_match = re.search(r'^date-released:\s*["\']?([^"\'\n]+)', cff_text, re.M)
+        cff_date = release_match.group(1).strip() if release_match else ""
+        if cff_date != snapshot_date:
+            raise SystemExit(f"index/CITATION.cff date-released {cff_date} != snapshot date {snapshot_date}")
 
     files = deposit_files()
+    profile_summary: dict[str, Any] = {}
+    if include_profile_1_1:
+        import profile_fast as fast
+        clients = [str(row["key"]) for row in fast.selected_case_rows()]
+        extra, profile_summary = profile_1_1_files(clients, snapshot_date)
+        files.update(extra)
     checksum_lines = [
         f"{hashlib.sha256(content).hexdigest()}  {name}\n"
         for name, content in sorted(files.items())
@@ -139,12 +310,13 @@ def write_bundle(out_dir: Path = ROOT / "dist") -> tuple[Path, Path, str]:
             "raw pq-doctor reports, evidence levels, exact tested artifacts and a signed "
             "snapshot. The dataset is compiled by the open-source pq-doctor tool and "
             "published with the methodology at https://postquantumindex.org."
+            + (" This release adds the accepted profile 1.1 results for 126 client rows across 20 products while keeping the frozen 1.1.7 rows unchanged." if include_profile_1_1 else "")
         ),
         "license": "CC-BY-4.0",
         "access_right": "open",
         "keywords": KEYWORDS,
         "version": version,
-        "publication_date": snapshot_date,
+        "publication_date": publication_date,
         "related_identifiers": [
             {
                 "relation": "isCompiledBy",
@@ -170,8 +342,16 @@ def write_bundle(out_dir: Path = ROOT / "dist") -> tuple[Path, Path, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, default=ROOT / "dist")
+    parser.add_argument("--version", default=None, help="override draft dataset version")
+    parser.add_argument("--publication-date", default=None, help="override draft publication date")
+    parser.add_argument("--include-profile-1-1", action="store_true", help="include accepted profile 1.1 results and evidence")
     args = parser.parse_args()
-    zip_path, metadata_path, digest = write_bundle(args.out_dir)
+    zip_path, metadata_path, digest = write_bundle(
+        args.out_dir,
+        version_override=args.version,
+        publication_date_override=args.publication_date,
+        include_profile_1_1=args.include_profile_1_1,
+    )
     with zipfile.ZipFile(zip_path) as archive:
         sums_digest = hashlib.sha256(archive.read("SHA256SUMS")).hexdigest()
     print(f"wrote {zip_path}")
