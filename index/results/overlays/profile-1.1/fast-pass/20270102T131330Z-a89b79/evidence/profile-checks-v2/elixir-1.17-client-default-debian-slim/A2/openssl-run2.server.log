@@ -1,0 +1,33 @@
+attempt_id=a-ed3291d039344d46 proxy_accept client=172.25.0.4:55800 upstream=172.25.0.6:8443 upstream_local=172.25.0.2:41552 client_hello_random=5250f468f210494aacde13a33656fc4311b2cda8a19eacfccf8a30f227900e7a client_supported_groups=001d,001e,0019,0018,0017,0021,0020,001f client_key_share_groups=001d client_signature_algorithms=0807,0808,0603,0503,0403,081c,081b,081a,080b,080a,0809,0806,0805,0804,0601,0501,0401,0603,0503,0403
+attempt_id=a-ed3291d039344d46 proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-ed3291d039344d46 proxy_close
+attempt_id=a-ed3291d039344d46 raw_server_log_begin
+<<< TLS 1.2, RecordHeader [length 0005]
+    16 03 03 01 3c
+<<< TLS 1.3, Handshake [length 013c], ClientHello
+    01 00 01 38 03 03 52 50 f4 68 f2 10 49 4a ac de
+    13 a3 36 56 fc 43 11 b2 cd a8 a1 9e ac fc cf 8a
+    30 f2 27 90 0e 7a 20 8e fe 8d 63 ca 8b 24 0e 07
+    1b 97 9d 75 b0 e0 55 90 20 b0 e2 3e f3 f9 d9 41
+    19 b3 32 56 a3 81 1e 00 32 00 ff 13 02 13 01 13
+    03 13 04 13 05 c0 2c c0 30 c0 ad c0 af cc a9 cc
+    a8 c0 2b c0 2f c0 ac c0 ae c0 2e c0 32 c0 2d c0
+    31 00 9f 00 a3 00 9e 00 a2 cc aa 01 00 00 bd 00
+    33 00 26 00 24 00 1d 00 20 37 b3 01 09 e0 63 64
+    af 4a f8 06 33 3f de 0b 42 85 5b f8 17 40 2c 8e
+    29 c3 44 db 94 20 a3 ba 67 00 0b 00 02 01 00 00
+    00 00 0c 00 0a 00 00 07 73 75 62 6a 65 63 74 00
+    2b 00 05 04 03 04 03 03 00 0a 00 12 00 10 00 1d
+    00 1e 00 19 00 18 00 17 00 21 00 20 00 1f 00 32
+    00 2c 00 2a 08 07 08 08 06 03 05 03 04 03 08 1c
+    08 1b 08 1a 08 0b 08 0a 08 09 08 06 08 05 08 04
+    06 01 05 01 04 01 06 03 05 03 04 03 02 01 00 0d
+    00 2a 00 28 08 07 08 08 06 03 05 03 04 03 08 1c
+    08 1b 08 1a 08 0b 08 0a 08 09 08 06 08 05 08 04
+    06 01 05 01 04 01 06 03 05 03 04 03
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+286D68AFFFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:
+attempt_id=a-ed3291d039344d46 raw_server_log_end

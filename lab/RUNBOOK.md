@@ -327,13 +327,13 @@ and verify `/readyz` and `/version`. If the public leaf is still P-256, run
    `/readyz` must be `{"ready":true,...}` and `/version` must report the
    expected full 40-character `commit` that exists on `main`.
 
-### Optional pull-deploy fallback
+### Unused pull-deploy updater files
 
-The signed pull-deploy updater files remain in `lab/deploy/` for a future
-tag-based fallback: `lab/deploy/setup-updater.sh` installs the timer, public
-key and root helper; `pq-lab-updater.timer` checks `lab-releases` every 15
-minutes and installs newer `lab-v<semver>` tags after signature and checksum
-verification. It is not required for push-to-main deploys.
+The `Lab` workflow no longer signs or publishes build artifacts to the
+`lab-releases` branch. The old pull-deploy updater files in `lab/deploy/`
+(`pq-lab-updater.py`, `pq-lab-updater.service`, `pq-lab-updater.timer`,
+`pq-lab-install`, `setup-updater.sh`) are no longer used by the workflow;
+they remain only as candidates for a later removal.
 
 ### Releasing a tag
 
@@ -344,9 +344,8 @@ verification. It is not required for push-to-main deploys.
    `main` and must not be reused.
 3. The `Lab` workflow guard checks that the tag matches `lab/Cargo.toml` and
    that the tagged commit is an ancestor of `main`; it fails otherwise. Tag
-   builds still produce the signed artifact on `lab-releases` when
-   `PQ_LAB_SIGNING_KEY` is configured. Push-to-main deploys do not depend on
-   a tag.
+   builds still run the guard and build the release artifact. Push-to-main
+   deploys do not depend on a tag.
 
 ## 6. Certificate renewal
 

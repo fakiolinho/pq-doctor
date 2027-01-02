@@ -236,6 +236,41 @@ def empty_payload(
     return payload
 
 
+def snapshot_peers(row: dict[str, Any], cid: str, result: str) -> list[dict[str, Any]]:
+    """Reference server peers the snapshot actually used, when recorded."""
+    checks = row.get("checks") if isinstance(row.get("checks"), dict) else {}
+    existing = checks.get(cid) if isinstance(checks.get(cid), dict) else {}
+    peers = existing.get("peers")
+    subject_stack = " ".join(
+        part for part in (str(row.get("tls_library") or ""), str(row.get("tls_library_version") or "")) if part
+    ).strip()
+    kept: list[dict[str, Any]] = []
+    if isinstance(peers, list):
+        for peer in peers:
+            if not isinstance(peer, dict):
+                continue
+            stack = str(peer.get("stack") or "").strip()
+            if not stack or stack == "unrecorded" or (subject_stack and stack == subject_stack):
+                continue
+            kept.append(dict(peer))
+    if kept:
+        return kept
+    return [{"stack": "peer not recorded in snapshot", "result": result}]
+
+
+def label_snapshot_cell(payload: dict[str, Any], row: dict[str, Any], cid: str) -> dict[str, Any]:
+    """Mark a cell derived from index/results/latest.json snapshot data."""
+    raw = row.get("raw_report")
+    version = str(row.get("pq_doctor_version") or "").strip()
+    payload["source"] = "snapshot"
+    payload["measured_at"] = str(row.get("tested_at") or "")
+    payload["tool"] = f"pq-doctor {version}" if version else "pq-doctor unknown"
+    if raw:
+        payload["evidence"] = [str(raw)]
+    payload["peers"] = snapshot_peers(row, cid, str(payload.get("result") or ""))
+    return payload
+
+
 class TierResolver:
     def __init__(self, as_of: str) -> None:
         self.as_of = as_of
@@ -485,7 +520,7 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         return None
     result = clean_result(
         "could_not_test" if payload.get("result") == "unstable" else payload.get("result"),
-        ("pass", "fail", "could_not_test", "interop_gap", "not_tested", "not_applicable"),
+        ("pass", "fail", "could_not_test", "interop_gap", "not_tested", "not_applicable", "deprecated", "not_in_nist_catalog"),
     )
     out: dict[str, Any] = {
         "result": result,
@@ -508,6 +543,11 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
         "interim_path_handshake", "ssh_host_keys", "ssh_negotiated_host_key",
         "ssh_host_key_tiers", "chosen_group", "evidence_commit", "parameter_sets",
         "cell_provenance", "controls_provenance", "attempt_attribution",
+        "source", "measured_at", "tool", "derived_from", "source_check",
+        "negotiated_group", "group_restriction", "wire_source",
+        "signature_algorithms", "mldsa_signature_algorithms", "signature_algorithms_source",
+        "clienthello_measured", "unmeasured_part", "peers_disagree", "go_peer_build",
+        "classical_ca_control",
     ):
         if extra in payload:
             out[extra] = payload[extra]
@@ -516,17 +556,25 @@ def structured_result_from(payload: dict[str, Any] | None, check_id: str) -> dic
 
 def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]) -> dict[str, Any] | None:
     field = {
+        "K1": "default_handshake",
         "K2": "pq_only_handshake",
         "K3": "retry_handshake",
         "A5": "mtls_handshake",
+        "A1": "client_signature_algorithms",
+        "A2": "mldsa_chain_handshake",
+        "C1": "classical_tier",
+        "C5": "mitigate_now",
     }.get(check_id)
     if field and isinstance(data.get(field), dict):
         raw_payload = data[field]
-        result = clean_result(raw_payload.get("result"), ("pass", "fail", "could_not_test", "not_tested"))
-        if raw_payload.get("result") == "unstable":
-            result = "could_not_test"
+        result = clean_result(
+            "could_not_test" if raw_payload.get("result") == "unstable" else raw_payload.get("result"),
+            ("pass", "fail", "could_not_test", "not_tested", "interop_gap", "deprecated", "not_in_nist_catalog"),
+        )
         payload = structured_result_from(raw_payload, check_id) or empty_payload(result, row)
         payload["result"] = result
+        if check_id == "A2" and isinstance(raw_payload.get("certificate"), dict):
+            payload["certificate"] = raw_payload["certificate"]
         if check_id == "K2" and row.get("role") == "client":
             offer = data.get("pq_only_offer", raw_payload.get("pq_only_offer"))
             if isinstance(offer, bool):
@@ -588,6 +636,10 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
         for entry in present:
             if isinstance(entry.get("controls_provenance"), dict):
                 payload["controls_provenance"] = entry["controls_provenance"]
+                break
+        for entry in present:
+            if isinstance(entry.get("go_peer_build"), dict):
+                payload["go_peer_build"] = entry["go_peer_build"]
                 break
         merged_attribution = []
         for entry in present:
@@ -709,6 +761,7 @@ def build_plan(
 
 CONSISTENCY_THRESHOLD = "b6c88a5e"
 GATED_CHECKS = ("K2", "K3", "A3", "A5", "A6", "C4", "C6")
+MEASURED_GATED_CHECKS = ("K1", "K2", "K3", "A3", "A5", "A6", "A1", "A2", "C4", "C6", "C1", "C5")
 R1_HANDSHAKE_CHECKS = ("K2", "K3", "A3", "A5", "A6", "C6")
 _ANCESTOR_CACHE: dict[str, bool] = {}
 
@@ -820,7 +873,8 @@ def _go_remote_addresses(text: str) -> set[str]:
 def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
     by_key = {str(row.get("key")): row for row in rows}
     violations: dict[str, list[dict[str, str]]] = {
-        "a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": [], "missing_reason": [],
+        "a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": [],
+        "missing_reason": [], "evidence_or_source": [],
     }
     param_field = {"ML-DSA-44": "all_mldsa_44", "ML-DSA-65": "all_mldsa_65", "ML-DSA-87": "all_mldsa_87"}
     for key, item in sorted(cases.items()):
@@ -837,8 +891,10 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
             if str(param_results.get(field_name) or "") == "fail":
                 violations["a2_a6"].append({"row": key, "parameter_set": used, "a6_field": field_name})
         # Gate b: gated measured cells must carry evidence commit >= b6c88a5e.
-        for cid in GATED_CHECKS:
+        for cid in MEASURED_GATED_CHECKS:
             payload = checks.get(cid) or {}
+            if str(payload.get("source") or "") == "snapshot" and not payload.get("cell_provenance"):
+                continue
             result = str(payload.get("result") or "")
             if result in ("not_applicable",):
                 continue
@@ -847,8 +903,10 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
                 if not evidence_commit_is_current(commit):
                     violations["evidence_commit"].append({"row": key, "check": cid, "result": result, "evidence_commit": commit or "missing"})
         # Gate c: a fail needs a captured TLS alert or a hello.
-        for cid in GATED_CHECKS:
+        for cid in MEASURED_GATED_CHECKS:
             payload = checks.get(cid) or {}
+            if str(payload.get("source") or "") == "snapshot" and not payload.get("cell_provenance"):
+                continue
             if str(payload.get("result") or "") != "fail":
                 continue
             if cid == "A6" and isinstance(payload.get("parameter_sets"), dict):
@@ -865,9 +923,27 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
             result = str(payload.get("result") or "")
             if result in ("fail", "could_not_test") and not str(payload.get("reason") or "").strip():
                 violations["missing_reason"].append({"row": key, "check": cid, "result": result})
+        # Gate f: every positive/negative cell has evidence provenance or an explicit snapshot source.
+        for cid, payload in checks.items():
+            if not isinstance(payload, dict):
+                continue
+            result = str(payload.get("result") or "")
+            if result not in ("pass", "fail", "deprecated", "interop_gap", "not_in_nist_catalog"):
+                continue
+            evidence = [str(item) for item in (payload.get("evidence") or []) if str(item).strip()]
+            snapshot_source = str(payload.get("source") or "") == "snapshot"
+            measured_at = str(payload.get("measured_at") or "").strip()
+            if not evidence and not (snapshot_source and measured_at):
+                violations["evidence_or_source"].append({
+                    "row": key, "check": cid, "result": result,
+                    "evidence": "none", "source": str(payload.get("source") or ""),
+                    "measured_at": measured_at,
+                })
         # Gate d: each measured attempt carries an attempt id in both client and server captures.
-        for cid in GATED_CHECKS:
+        for cid in MEASURED_GATED_CHECKS:
             payload = checks.get(cid) or {}
+            if str(payload.get("source") or "") == "snapshot" and not payload.get("cell_provenance"):
+                continue
             result = str(payload.get("result") or "")
             if result not in ("pass", "fail", "could_not_test"):
                 continue
@@ -989,10 +1065,14 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             checks[cid] = empty_payload("not_applicable", row, reason=reason)
             continue
         if cid == "K1":
-            verdict = str(row.get("verdict") or "unknown")
-            result = "pass" if verdict == "ready" and plan["key_exchange"] else "fail" if verdict in ("not_ready", "partial") else "could_not_test" if verdict == "unknown" else "not_tested"
-            extra = {"method": plan["key_exchange"]} if protocol == "ssh" and plan["key_exchange"] else {}
-            checks[cid] = empty_payload(result, row, **extra)
+            measured = evaluate_structured("K1", measurement, row)
+            if measured is not None:
+                checks[cid] = measured
+            else:
+                verdict = str(row.get("verdict") or "unknown")
+                result = "pass" if verdict == "ready" and plan["key_exchange"] else "fail" if verdict in ("not_ready", "partial") else "could_not_test" if verdict == "unknown" else "not_tested"
+                extra = {"method": plan["key_exchange"]} if protocol == "ssh" and plan["key_exchange"] else {}
+                checks[cid] = empty_payload(result, row, **extra)
         elif cid in ("K2", "K3", "A5", "A6"):
             payload = evaluate_structured(cid, measurement, row)
             if payload is None:
@@ -1021,8 +1101,11 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
                 else:
                     checks[cid] = empty_payload("not_tested", row, reason="no handshake at ML-KEM-1024 recorded")
         elif cid == "A1":
+            measured = evaluate_structured("A1", measurement, row) if role == "client" else None
             if role != "client":
                 checks[cid] = empty_payload("not_applicable", row, reason="role server does not apply")
+            elif measured is not None:
+                checks[cid] = measured
             elif "signature_algorithms" not in row and "mldsa_signature_algorithms" not in row:
                 checks[cid] = empty_payload("not_tested", row, reason="ClientHello signature_algorithms not captured")
             else:
@@ -1032,20 +1115,22 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
                 result = "pass" if offered else "fail" if (algorithms or "signature_algorithms" in row) else "not_tested"
                 checks[cid] = empty_payload(result, row, reason=None if offered else "no ML-DSA signature algorithm listed")
         elif cid == "A2":
+            measured = evaluate_structured("A2", measurement, row) if role == "client" else None
             if role != "client":
                 checks[cid] = empty_payload("not_applicable", row, reason="role server does not apply")
+            elif measured is not None:
+                checks[cid] = measured
+            elif row.get("signature_verdict") == "interop_gap" and isinstance(row.get("interop_gap_evidence"), dict):
+                checks[cid] = empty_payload("interop_gap", row)
             else:
-                if row.get("signature_verdict") == "interop_gap" and isinstance(row.get("interop_gap_evidence"), dict):
-                    checks[cid] = empty_payload("interop_gap", row)
+                chain = row.get("signature_mldsa_chain")
+                if not isinstance(chain, dict):
+                    result = "could_not_test" if row.get("signature_verdict") in ("unknown", "interop_gap") else "not_tested"
+                    checks[cid] = empty_payload(result, row, reason="all-ML-DSA chain result not stored")
                 else:
-                    chain = row.get("signature_mldsa_chain")
-                    if not isinstance(chain, dict):
-                        result = "could_not_test" if row.get("signature_verdict") in ("unknown", "interop_gap") else "not_tested"
-                        checks[cid] = empty_payload(result, row, reason="all-ML-DSA chain result not stored")
-                    else:
-                        value = str(chain.get("signature_verdict") or "")
-                        result = "pass" if value == "ready" else "fail" if value == "not_ready" else "could_not_test" if value == "unknown" else "not_tested"
-                        checks[cid] = empty_payload(result, row)
+                    value = str(chain.get("signature_verdict") or "")
+                    result = "pass" if value == "ready" else "fail" if value == "not_ready" else "could_not_test" if value == "unknown" else "not_tested"
+                    checks[cid] = empty_payload(result, row)
         elif cid == "A3":
             if role != "client":
                 checks[cid] = empty_payload("not_applicable", row, reason="role server does not apply")
@@ -1088,16 +1173,20 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         elif cid == "R1":
             checks[cid] = empty_payload("not_applicable", row)
         elif cid == "C1":
-            tier = tier_at(plan.get("c1_query", -1))
-            if not plan["key_exchange"]:
-                checks[cid] = dated_payload(cid, "not_tested", {}, reason="no key exchange recorded")
-            elif tier is None:
-                checks[cid] = dated_payload(cid, "not_tested", {}, reason="no NIST tier result")
+            measured = evaluate_structured("C1", measurement, row)
+            if measured is not None:
+                checks[cid] = measured
             else:
-                result, extra = tier_result(tier)
-                if result == "not_in_nist_catalog":
-                    extra["mapping_note"] = extra.get("reason")
-                checks[cid] = dated_payload(cid, result, extra, reason=extra.get("reason"))
+                tier = tier_at(plan.get("c1_query", -1))
+                if not plan["key_exchange"]:
+                    checks[cid] = dated_payload(cid, "not_tested", {}, reason="no key exchange recorded")
+                elif tier is None:
+                    checks[cid] = dated_payload(cid, "not_tested", {}, reason="no NIST tier result")
+                else:
+                    result, extra = tier_result(tier)
+                    if result == "not_in_nist_catalog":
+                        extra["mapping_note"] = extra.get("reason")
+                    checks[cid] = dated_payload(cid, result, extra, reason=extra.get("reason"))
         elif cid == "C2":
             if role != "server":
                 checks[cid] = empty_payload("not_applicable", row, reason="role client does not apply")
@@ -1241,25 +1330,29 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             else:
                 checks[cid] = empty_payload("not_tested", row, reason="no classical-only reference-server handshake stored")
         elif cid == "C5":
-            failed, reasons, sufficient = weak_c5_observation(row, raw, protocol, ev)
-            if failed:
-                checks[cid] = empty_payload("fail", row, reason="; ".join(reasons))
-            elif protocol == "ssh":
-                kex = [str(x) for x in (row.get("ssh_kex") or ev.get("ssh_kex") or [])]
-                if any("group-exchange" in item.lower() for item in kex) and not (
-                    isinstance(ev.get("ssh_group_exchange_min_bits"), int)
-                    or isinstance(row.get("ssh_group_exchange_min_bits"), int)
-                    or isinstance(measurement.get("ssh_group_exchange_min_bits"), int)
-                ) and isinstance(measurement.get("ssh_group_exchange_min_bits"), int) is False:
-                    checks[cid] = empty_payload("not_tested", row, reason="SSH group-exchange minimum not recorded")
-                elif not (measurement.get("ssh_user_keys") or row.get("ssh_user_keys")):
-                    checks[cid] = empty_payload("not_tested", row, reason="SSH user keys not recorded")
-                else:
-                    checks[cid] = empty_payload("pass", row)
-            elif sufficient:
-                checks[cid] = empty_payload("pass", row)
+            measured = evaluate_structured("C5", measurement, row)
+            if measured is not None:
+                checks[cid] = measured
             else:
-                checks[cid] = empty_payload("not_tested", row, reason="TLS 1.2 or IKE evidence not recorded")
+                failed, reasons, sufficient = weak_c5_observation(row, raw, protocol, ev)
+                if failed:
+                    checks[cid] = empty_payload("fail", row, reason="; ".join(reasons))
+                elif protocol == "ssh":
+                    kex = [str(x) for x in (row.get("ssh_kex") or ev.get("ssh_kex") or [])]
+                    if any("group-exchange" in item.lower() for item in kex) and not (
+                        isinstance(ev.get("ssh_group_exchange_min_bits"), int)
+                        or isinstance(row.get("ssh_group_exchange_min_bits"), int)
+                        or isinstance(measurement.get("ssh_group_exchange_min_bits"), int)
+                    ) and isinstance(measurement.get("ssh_group_exchange_min_bits"), int) is False:
+                        checks[cid] = empty_payload("not_tested", row, reason="SSH group-exchange minimum not recorded")
+                    elif not (measurement.get("ssh_user_keys") or row.get("ssh_user_keys")):
+                        checks[cid] = empty_payload("not_tested", row, reason="SSH user keys not recorded")
+                    else:
+                        checks[cid] = empty_payload("pass", row)
+                elif sufficient:
+                    checks[cid] = empty_payload("pass", row)
+                else:
+                    checks[cid] = empty_payload("not_tested", row, reason="TLS 1.2 or IKE evidence not recorded")
         elif cid == "C6":
             measured = structured_result_from(measurement.get("c6_interim_path"), "C6")
             checks[cid] = measured or empty_payload("not_tested", row, reason="no interim-path reference-server handshake stored")
@@ -1294,6 +1387,16 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         if dated_id in checks:
             checks[dated_id]["as_of"] = as_of
             checks[dated_id]["catalog_version"] = catalog_version
+    # These cells are derived from the latest.json snapshot, not measured by the fast pass.
+    for snapshot_id in ("K1", "A1", "A2", "C1", "C5"):
+        payload = checks.get(snapshot_id)
+        if not isinstance(payload, dict):
+            continue
+        if isinstance(payload.get("cell_provenance"), dict) or payload.get("evidence_commit"):
+            continue
+        label_snapshot_cell(payload, row, snapshot_id)
+    if role == "client" and isinstance(checks.get("K4"), dict):
+        label_snapshot_cell(checks["K4"], row, "K4")
     # R1 under owner rule A1: both halves must be captured for the failed
     # handshake: the refusing side sent a named TLS alert, and the other side
     # reported an error and exited within the handshake limit.
@@ -1558,34 +1661,15 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
             detail = f"no composite ML-DSA SSH host key offered: {', '.join(str(x) for x in (row.get('ssh_host_keys') or [])) or 'no host keys captured'}"
         payload["reason"] = (detail.splitlines()[0] if detail else "profile evidence recorded failure without captured detail")[:400]
     # note: R1 result also records alert_sender/alert_name per attempt in measurement runs.
-    # Levels unchanged: level 1 K1-K4, level 2 A1-A6; groups C/S/M sit beside.
-    levels: dict[str, str] = {}
-    for level in ("1", "2"):
-        applicable_ids = []
-        for item in checks_def:
-            if str(item.get("level")) != level:
-                continue
-            if not applies(item, role, protocol) or not transport:
-                continue
-            if item["id"] in ("A1", "A2", "A3") and role != "client":
-                continue
-            if item["id"] == "A4" and role != "server":
-                continue
-            applicable_ids.append(str(item["id"]))
-        values = [checks.get(cid, {}).get("result") for cid in applicable_ids]
-        if not values:
-            levels[level] = "incomplete"
-        elif any(v == "fail" for v in values):
-            levels[level] = "fail"
-        elif all(v == "pass" for v in values):
-            levels[level] = "pass"
-        else:
-            levels[level] = "incomplete"
+    # Levels come from the shared rule defined in checks.yaml.
+    level_result = index_profile.compute_profile_levels(
+        checks, role=role, protocol=protocol, checks_def=checks_def,
+    )
     out = {
         "key": row["key"],
         "profile_version": PROFILE_VERSION,
         "checks": checks,
-        "levels": levels,
+        "levels": level_result["levels"],
         "protocol": protocol,
         "role": role,
     }

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -1534,6 +1535,26 @@ def check_endpoint_history_freshness(
             f"(limit {max_age_hours} hours)"
         )
     return newest_name
+
+
+def enforce_endpoint_history_freshness(
+    history_dir: Path | None = None,
+    now: datetime | None = None,
+    max_age_hours: int = 48,
+    strict: bool | None = None,
+) -> str | None:
+    """Fail only where freshness is required; warn in generator/test builds."""
+    if strict is None:
+        strict = os.environ.get("PQ_REQUIRE_FRESH_ENDPOINTS", "").strip().lower() in ("1", "true", "yes")
+    try:
+        return check_endpoint_history_freshness(
+            history_dir=history_dir, now=now, max_age_hours=max_age_hours,
+        )
+    except SystemExit as exc:
+        if strict:
+            raise
+        print(f"warning: {exc}", file=sys.stderr)
+        return None
 
 
 def load_endpoints_data() -> dict[str, Any]:
@@ -3634,6 +3655,7 @@ CHECK_LABELS = {
     "not_applicable": "Not applicable",
     "could_not_test": "Could not test",
     "interop_gap": "Interop gap",
+    "not_evaluated": "Not evaluated",
 }
 
 
@@ -3668,7 +3690,24 @@ def level_summary_html(result: dict[str, Any]) -> str:
     parts = []
     for level in ("1", "2"):
         value = str(levels.get(level) or "incomplete")
-        parts.append(f'<span class="level-chip level-{esc(value)}" data-level="{level}">Level {level}: {esc(value)}</span>')
+        label = value.replace("_", " ")
+        parts.append(
+            f'<span class="level-chip level-{esc(value)}" data-level="{level}">'
+            f'Level {level}: {esc(label)}</span>'
+        )
+    higher = result.get("higher_parameter_sets")
+    if higher is None:
+        checks = result.get("checks") if isinstance(result.get("checks"), dict) else {}
+        k4 = checks.get("K4") if isinstance(checks.get("K4"), dict) else {}
+        higher = k4.get("result")
+    if higher is not None:
+        value = str(higher)
+        label = CHECK_LABELS.get(value, value.replace("_", " ").capitalize())
+        parts.append(
+            f'<span class="level-chip level-{esc(value)} higher-parameter-sets" '
+            f'data-higher-parameter-sets="{esc(value)}" title="Higher parameter sets">'
+            f'Higher parameter sets: {esc(label)}</span>'
+        )
     return '<div class="level-summary" aria-label="Profile level summary">' + "".join(parts) + "</div>"
 
 
@@ -3775,9 +3814,12 @@ def render_profile_page(
     base = site_base if site_base.endswith("/") else site_base + "/"
     rows = []
     for item in checks:
+        level_text = str(item.get("level") or "")
+        if level_text == "higher_parameter_sets":
+            level_text = "Higher parameter sets"
         rows.append(
             f'<tr id="check-{esc(item["id"])}"><td><code>{esc(item["id"])}</code></td>'
-            f'<td>{esc(str(item.get("level") or ""))}</td>'
+            f'<td>{esc(level_text)}</td>'
             f'<td><strong>{esc(str(item.get("title") or ""))}</strong></td>'
             f'<td>{esc(str(item.get("applies_to") or ""))}</td>'
             f'<td>{esc(str(item.get("pass_condition") or ""))}</td>'
@@ -3788,13 +3830,13 @@ def render_profile_page(
     dataset_fields = dataset_citation_fields(config)
     dataset_doi = dataset_fields["doi"]
     profile_plain = (
-        f"Fakiolas, M. ({citation_year(snapshot_date)}). Post-Quantum Index: measurement profile 1.0. "
+        f"Fakiolas, M. ({citation_year(snapshot_date)}). Post-Quantum Index: measurement profile 1.2. "
         f"Snapshot {snapshot_date}, sha256 {short_sha}. {base}profile/"
     )
     profile_bib = (
-        "@misc{pqindex_profile_1_0,\n"
+        "@misc{pqindex_profile_1_2,\n"
         "  author = {Fakiolas, Marios},\n"
-        "  title = {Post-Quantum Index: measurement profile 1.0},\n"
+        "  title = {Post-Quantum Index: measurement profile 1.2},\n"
         f"  year = {{{citation_year(snapshot_date)}}},\n"
         f"  publisher = {{{dataset_publisher(dataset_doi)}}},\n"
         f"  url = {{{base}profile/}},\n"
@@ -3802,12 +3844,14 @@ def render_profile_page(
         "}"
     )
     body = (
-        '<div class="eyebrow">Measurement profile 1.0</div>'
+        '<div class="eyebrow">Measurement profile 1.2</div>'
         "<h1>Post-Quantum Index measurement profile</h1>"
-        '<p class="lede">The eleven fixed checks behind each measured row: four confidentiality checks, six authentication checks and one robustness check. '
+        '<p class="lede">The fixed checks behind each measured row: key-exchange checks, authentication checks, robustness and the separate groups C, S and M. '
         'Each check is pass, fail or not tested only from stored evidence; there is no single combined rating.</p>'
         '<div class="callout"><strong>How to read a row:</strong> a check without the required handshake evidence is shown as <em>Not tested</em>, never as a fail. '
-        'Level 1 covers K1–K4; level 2 covers A1–A6. A level passes only when every applicable check passes, fails if any applicable check fails, and is otherwise incomplete.</div>'
+        'Level 1 covers K1–K3. Level 2 covers A1–A6 and is judged only when level 1 passes; otherwise it reads <em>not evaluated</em>. '
+        'K4 is reported separately as <strong>Higher parameter sets</strong> and is never folded into a level. '
+        'A level passes only when every applicable check passes, fails if any applicable check fails, and is otherwise incomplete.</div>'
         '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Level</th><th>Check</th><th>Applies to</th>'
         '<th>Pass condition</th><th>Required evidence</th><th>Source fields</th></tr></thead><tbody>'
         + "".join(rows)
@@ -6387,7 +6431,7 @@ def write_file(path: Path, content: str) -> None:
 
 def main() -> int:
     now = datetime.now(timezone.utc)
-    check_endpoint_history_freshness(now=now)
+    enforce_endpoint_history_freshness(now=now)
     config = lib.load_config()
     products = [p for p in lib.load_products() if p.get("published", True) is not False]
     lib.all_case_keys(products)

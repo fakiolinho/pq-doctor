@@ -1,0 +1,80 @@
+{
+  "worker": "0",
+  "network": "pq-worker-0",
+  "servers": [
+    {
+      "config_hash": "064d78166226dd30e981a42e",
+      "name": "pq-worker0-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt classical-only",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "classical-only",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 1,
+          "attempt_id": "a-d3ebf0cb025c4dbf"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 2,
+          "attempt_id": "a-9e03a7fd9c164ba1"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 3,
+          "attempt_id": "a-ff1fba5ba64e4c7a"
+        }
+      ],
+      "started_at": "2027-01-02T08:54:15Z"
+    },
+    {
+      "config_hash": "f60825f4306b2694306eb623",
+      "name": "pq-worker0-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519:secp256r1:secp384r1",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519:secp256r1:secp384r1",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 1,
+          "attempt_id": "a-dface000350d4929"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 2,
+          "attempt_id": "a-f1dd04e11b2e495f"
+        },
+        {
+          "cell": "python/3.8/client/default/alpine",
+          "check_id": "C4",
+          "attempt": 3,
+          "attempt_id": "a-d6415f086be74380"
+        }
+      ],
+      "started_at": "2027-01-02T08:53:53Z"
+    }
+  ]
+}

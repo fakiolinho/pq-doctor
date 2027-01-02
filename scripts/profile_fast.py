@@ -15,6 +15,7 @@ import os
 import queue
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -40,9 +41,19 @@ OVERLAY_DIR = overlay.OVERLAY_DIR
 V2_DIR = overlay.STAGED_V2_DIR
 P11_DIR = overlay.STAGED_11_DIR
 PEER_IMAGES = {"openssl": mpc.OPENSSL_IMAGE, "go": mpc.GO_RUNTIME}
-CHECKS = ("K2", "K3", "A5", "A6", "A3", "C4", "C6")
-V2_FIELDS = {"K2": "pq_only_handshake", "K3": "retry_handshake", "A5": "mtls_handshake"}
+CHECKS = ("K1", "K2", "K3", "A5", "A6", "A1", "A2", "A3", "C4", "C6", "C1", "C5")
+V2_FIELDS = {
+    "K1": "default_handshake",
+    "K2": "pq_only_handshake",
+    "K3": "retry_handshake",
+    "A5": "mtls_handshake",
+    "A1": "client_signature_algorithms",
+    "A2": "mldsa_chain_handshake",
+    "C1": "classical_tier",
+    "C5": "mitigate_now",
+}
 P11_FIELDS = {"A3": "a3_p384_chain", "C4": "c4_classical_fallback", "C6": "c6_interim_path"}
+V2_CHECK_IDS = tuple(V2_FIELDS) + ("A6",)
 
 
 def now() -> str:
@@ -76,6 +87,42 @@ def append_jsonl(path: Path, item: dict[str, Any], lock: threading.Lock | None =
             fh.write(line)
 
 
+def write_interrupted_marker(
+    prep: "Prepared",
+    reason: str,
+    *,
+    at_row: int | None = None,
+    violations: list[dict[str, Any]] | None = None,
+) -> None:
+    """Leave a durable trace when a run stops without completing."""
+    payload: dict[str, Any] = {
+        "run_id": prep.run_id,
+        "started_at": getattr(prep, "started_at", now()),
+        "stopped_at": now(),
+        "reason": reason,
+    }
+    if at_row is not None:
+        payload["at_row"] = at_row
+    if violations:
+        payload["violations"] = violations
+    try:
+        write_json(prep.out_dir / "INTERRUPTED.json", payload)
+        lines = [
+            f"# Interrupted run — {payload['run_id']}",
+            "",
+            f"- Run id: `{payload['run_id']}`",
+            f"- Started at (UTC): {payload['started_at']}",
+            f"- Stopped at (UTC): {payload['stopped_at']}",
+            f"- Reason: {reason}",
+        ]
+        if at_row is not None:
+            lines.append(f"- Stopped at row: {at_row}")
+        lines.append("")
+        (prep.out_dir / "INTERRUPTED.md").write_text("\n".join(lines), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def git_commit() -> str:
     proc = subprocess.run(
         ["git", "log", "-1", "--format=%h", "--", *cells.HARNESS_PATHS],
@@ -86,6 +133,14 @@ def git_commit() -> str:
         return value
     proc = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT), text=True, capture_output=True, timeout=30)
     return proc.stdout.strip() or "unknown"
+
+
+def git_head_commit() -> str:
+    proc = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=30, check=False,
+    )
+    return (proc.stdout or "").strip() or "unknown"
 
 
 def selected_case_rows(only_rows: set[str] | None = None) -> list[dict[str, Any]]:
@@ -161,6 +216,8 @@ def verify_docker_networks(count: int = 20) -> int:
 class Prepared:
     def __init__(self) -> None:
         self.run_harness_commit = git_commit()
+        self.baseline_commit = git_head_commit()
+        self.started_at = now()
         self.run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
         self.out_dir = OVERLAY_DIR / "fast-pass" / self.run_id
         if self.out_dir.exists():
@@ -519,7 +576,7 @@ def controls_key(prep: Prepared) -> str:
     payload = {
         "harness_commit": prep.run_harness_commit,
         "peer_versions": prep.peer_versions,
-        "check_definition_hashes": {cid: cells.check_definition_hash(cid) for cid in CHECKS},
+        "measurement_hashes": {cid: cells.measurement_hash(cid) for cid in CHECKS},
         "judging_date": cells.judging_date(),
         "catalog_version": cells.catalog_version(),
     }
@@ -596,7 +653,7 @@ def run_controls_once(prep: Prepared, force: bool = False) -> None:
         "key": key,
         "harness_commit": prep.run_harness_commit,
         "peer_versions": prep.peer_versions,
-        "check_definition_hashes": {cid: cells.check_definition_hash(cid) for cid in CHECKS},
+        "measurement_hashes": {cid: cells.measurement_hash(cid) for cid in CHECKS},
         "judging_date": cells.judging_date(),
         "catalog_version": cells.catalog_version(),
         "run_at": now(),
@@ -753,7 +810,16 @@ def current_row_values(prep: Prepared, key: str) -> tuple[dict[str, str], dict[s
             p11.update(rp)
     present = bool(v2 or p11)
     values: dict[str, str] = {}
-    for cid, field in (("K2", "pq_only_handshake"), ("K3", "retry_handshake"), ("A5", "mtls_handshake")):
+    for cid, field in (
+        ("K1", "default_handshake"),
+        ("K2", "pq_only_handshake"),
+        ("K3", "retry_handshake"),
+        ("A5", "mtls_handshake"),
+        ("A1", "client_signature_algorithms"),
+        ("A2", "mldsa_chain_handshake"),
+        ("C1", "classical_tier"),
+        ("C5", "mitigate_now"),
+    ):
         payload = v2.get(field) if isinstance(v2.get(field), dict) else {}
         values[cid] = str(payload.get("result") or "could_not_test") if v2 else "could_not_test"
     cases = v2.get("signature_cases") if isinstance(v2.get("signature_cases"), dict) else {}
@@ -780,14 +846,56 @@ def current_row_values(prep: Prepared, key: str) -> tuple[dict[str, str], dict[s
     return values, param_results, present
 
 
+def _health_explanation_applies(
+    explanation: Any,
+    *,
+    base_results: list[str],
+    cur_results: list[str],
+    run_id: str,
+    baseline_id: str,
+) -> bool:
+    if isinstance(explanation, str):
+        # Legacy unscoped explanations (for example C4) keep their existing meaning.
+        return True
+    if not isinstance(explanation, dict):
+        return False
+    if not run_id or str(explanation.get("run_id") or "") != run_id:
+        return False
+    if not baseline_id or str(explanation.get("baseline") or "") != baseline_id:
+        return False
+    from_result = str(explanation.get("from") or "pass")
+    to_result = str(explanation.get("to") or "")
+    expected = explanation.get("expected_count")
+    if not to_result or not isinstance(expected, int) or expected < 0:
+        return False
+    changed = [
+        (base, cur) for base, cur in zip(base_results, cur_results)
+        if base == from_result and cur != from_result
+    ]
+    if len(changed) > expected:
+        return False
+    if any(cur != to_result for _, cur in changed):
+        return False
+    base_from = sum(1 for value in base_results if value == from_result)
+    cur_from = sum(1 for value in cur_results if value == from_result)
+    return base_from - cur_from == len(changed)
+
+
 def evaluate_health_gate(
     prep: Prepared,
     row_keys: list[str],
     accepted_cases: dict[str, dict[str, Any]],
     latest_rows: dict[str, dict[str, Any]],
-    explanations: dict[str, str] | None = None,
+    explanations: dict[str, Any] | None = None,
+    *,
+    run_id: str | None = None,
+    baseline_id: str | None = None,
 ) -> dict[str, Any]:
     explanations = explanations or {}
+    if run_id is None:
+        run_id = str(getattr(prep, "run_id", "") or "")
+    if baseline_id is None:
+        baseline_id = str(getattr(prep, "baseline_commit", "") or "")
     violations: list[dict[str, Any]] = []
     if not row_keys:
         return {"rows": 0, "checks": {}, "violations": [], "passed": True}
@@ -833,7 +941,18 @@ def evaluate_health_gate(
                 "threshold_pct": 10.0,
                 "detail": f"{could_count}/{n} rows ({100.0 * could_count / n:.1f}%) are could_not_test",
             })
-        if base_pass > 0 and drop_pct > 15.0 and cid not in explanations:
+        explanation = explanations.get(cid)
+        explained = (
+            cid in explanations
+            and _health_explanation_applies(
+                explanation,
+                base_results=base_results,
+                cur_results=cur_results,
+                run_id=run_id,
+                baseline_id=baseline_id,
+            )
+        )
+        if base_pass > 0 and drop_pct > 15.0 and not explained:
             violations.append({
                 "gate": "pass_drop",
                 "check": cid,
@@ -936,7 +1055,7 @@ def process_row(
             for cid, field in P11_FIELDS.items()
         }
     else:
-        v2_ok = _v2_reusable(existing_v2, provs) if not force else {cid: False for cid in ("K2", "K3", "A5", "A6")}
+        v2_ok = _v2_reusable(existing_v2, provs) if not force else {cid: False for cid in V2_CHECK_IDS}
         p11_ok = _p11_reusable(existing_p11, provs) if not force else {cid: False for cid in ("A3", "C4", "C6")}
         if force_checks:
             for cid in force_checks:
@@ -944,7 +1063,7 @@ def process_row(
                     v2_ok[cid] = False
                 if cid in p11_ok:
                     p11_ok[cid] = False
-    missing_v2 = [cid for cid in ("K2", "K3", "A5", "A6") if not v2_ok[cid]]
+    missing_v2 = [cid for cid in V2_CHECK_IDS if not v2_ok[cid]]
     missing_p11 = [cid for cid in ("A3", "C4", "C6") if not p11_ok[cid]]
     reused = [cid for cid in CHECKS if cid not in missing_v2 and cid not in missing_p11]
     outcome: dict[str, Any] = {
@@ -1061,6 +1180,15 @@ def refresh_overlay(as_of: str) -> None:
     )
 
 
+def current_branch() -> str:
+    proc = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=30, check=False,
+    )
+    value = (proc.stdout or "").strip()
+    return value if value and value != "HEAD" else "main"
+
+
 def commit_batch(paths: list[str], message: str) -> None:
     existing = [p for p in dict.fromkeys(paths) if (ROOT / p).exists()]
     if not existing:
@@ -1071,31 +1199,33 @@ def commit_batch(paths: list[str], message: str) -> None:
     if not staged:
         return
     subprocess.run(["git", "commit", "-m", message], cwd=str(ROOT), check=True, timeout=300)
-    push = subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=str(ROOT), text=True, capture_output=True, timeout=300, check=False)
+    branch = current_branch()
+    push = subprocess.run(["git", "push", "origin", f"HEAD:{branch}"], cwd=str(ROOT), text=True, capture_output=True, timeout=300, check=False)
     print(f"[git] {message}: {time.time()-started:.2f}s push_rc={push.returncode}", flush=True)
 
 
 def verify_origin_overlay(run_id: str) -> tuple[bool, str]:
-    """Every run ends by proving its run id is present on origin/main."""
+    """Every run ends by proving its run id is present on the current origin branch."""
+    branch = current_branch()
     fetch = subprocess.run(
-        ["git", "fetch", "origin", "main"],
+        ["git", "fetch", "origin", branch],
         cwd=str(ROOT), text=True, capture_output=True, timeout=300, check=False,
     )
     if fetch.returncode != 0:
-        return False, f"git fetch origin main failed: {(fetch.stderr or fetch.stdout).strip()[:300]}"
+        return False, f"git fetch origin {branch} failed: {(fetch.stderr or fetch.stdout).strip()[:300]}"
     rev_proc = subprocess.run(
-        ["git", "rev-parse", "origin/main"], cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
+        ["git", "rev-parse", f"origin/{branch}"], cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
     )
     rev = (rev_proc.stdout or "").strip()
     summary_rel = f"index/results/overlays/profile-1.1/fast-pass/{run_id}/summary.json"
     exists = subprocess.run(
-        ["git", "cat-file", "-e", f"origin/main:{summary_rel}"],
+        ["git", "cat-file", "-e", f"origin/{branch}:{summary_rel}"],
         cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
     )
     if exists.returncode != 0:
-        return False, f"origin/main {rev or 'unknown'} does not contain {summary_rel}"
+        return False, f"origin/{branch} {rev or 'unknown'} does not contain {summary_rel}"
     show = subprocess.run(
-        ["git", "show", f"origin/main:{summary_rel}"],
+        ["git", "show", f"origin/{branch}:{summary_rel}"],
         cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
     )
     try:
@@ -1103,16 +1233,16 @@ def verify_origin_overlay(run_id: str) -> tuple[bool, str]:
     except json.JSONDecodeError:
         summary = {}
     if str(summary.get("run_id") or "") != run_id:
-        return False, f"origin/main {rev} summary for {run_id} reports run_id={summary.get('run_id')!r}"
+        return False, f"origin/{branch} {rev} summary for {run_id} reports run_id={summary.get('run_id')!r}"
     cited = subprocess.run(
-        ["git", "grep", "-q", run_id, "origin/main", "--",
+        ["git", "grep", "-q", run_id, f"origin/{branch}", "--",
          "index/results/overlays/profile-1.1/cases",
          "index/results/overlays/profile-1.1/index.json"],
         cwd=str(ROOT), text=True, capture_output=True, timeout=120, check=False,
     )
     if cited.returncode != 0:
-        return False, f"origin/main {rev} overlay does not cite run id {run_id}"
-    return True, f"origin/main {rev} contains and cites run {run_id}"
+        return False, f"origin/{branch} {rev} overlay does not cite run id {run_id}"
+    return True, f"origin/{branch} {rev} contains and cites run {run_id}"
 
 
 def main() -> int:
@@ -1168,6 +1298,16 @@ def main() -> int:
         print("Refusing cell reuse and provenance writes. Commit the harness paths and rerun.", flush=True)
         return 3
     prep = Prepared()
+
+    def _stop_on_signal(signum: int, _frame: Any) -> None:
+        write_interrupted_marker(prep, f"stopped by signal {signum}")
+        raise SystemExit(3)
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _stop_on_signal)
+        except (OSError, ValueError):
+            pass
     resource_stop, resource_thread, resource_state = start_resource_sampler(prep.out_dir)
     os.environ["PQ_HARNESS_COMMIT"] = prep.run_harness_commit
     print(f"[start] run_id={prep.run_id} rows={len(rows)} workers={args.workers} harness_commit={prep.run_harness_commit}", flush=True)
@@ -1242,6 +1382,16 @@ def main() -> int:
                         task_queue.task_done()
                     except queue.Empty:
                         break
+                detail = "; ".join(
+                    f"{item.get('check')} {item.get('gate')}: {item.get('detail')}"
+                    for item in health.get("violations") or []
+                ) or "health gate failed"
+                write_interrupted_marker(
+                    prep,
+                    f"health gate STOP at row {len(completed)}: {detail}",
+                    at_row=len(completed),
+                    violations=health.get("violations") or [],
+                )
                 print(f"[health] STOP at row {len(completed)}; no overlay changes or commits", flush=True)
                 break
         now_ts = time.time()
@@ -1348,6 +1498,16 @@ def main() -> int:
         with_resource = dict(resource_state)
         with_resource["finished_at"] = now()
         write_json(prep.out_dir / "resource-summary.json", with_resource)
+        detail = "; ".join(
+            f"{item.get('check')} {item.get('gate')}: {item.get('detail')}"
+            for item in final_health.get("violations") or []
+        ) or "health gate failed"
+        write_interrupted_marker(
+            prep,
+            f"final health gate STOP: {detail}",
+            at_row=len(rows),
+            violations=final_health.get("violations") or [],
+        )
         print(f"[health] STOP at final gate; no overlay changes or commits", flush=True)
         return 3
     wall = time.time() - overall_start

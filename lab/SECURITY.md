@@ -28,10 +28,10 @@ connections.
   bundle with `provision.sh`, verifies `/readyz` and the `/version` commit,
   restores the firewall even on failure, and rolls back the previous binary,
   hostnames and roots if provisioning or verification fails. The older
-  pull-deploy updater files remain as an optional fallback; they verify an
-  Ed25519 signature and checksum and roll back on failed readiness. No private
-  key material is stored in the repository or on the server except the
-  server's TLS keys and the owner's offline test CA roots.
+  pull-deploy updater files remain in `lab/deploy/` but are no longer used by
+  the workflow; they are candidates for later removal. No private key
+  material is stored in the repository or on the server except the server's
+  TLS keys and the owner's offline test CA roots.
 
 ## Test CA name constraints
 

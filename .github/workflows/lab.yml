@@ -223,7 +223,21 @@ jobs:
           test ! -e /var/lib/pq-lab/deploy-backup
           echo "deploy path verified; backup absent on success and failure"
 
-          # Full deploys with stubs: provision failure, readiness failure, reissue failure.
+          # Refuse unsafe DEPLOY_SCRIPT_DIR values before creating the staging directory.
+          stage_dirs_before="$(find /tmp -maxdepth 1 -type d -name 'pq-lab-stage.*' -print | sort)"
+          for bad_dir in /etc /tmp/pq-lab-deploy.x/../../etc; do
+            if DEPLOY_SCRIPT_DIR="$bad_dir" COMMIT=test-deploy-path DEPLOY_BUNDLE="$RUNNER_TEMP/pq-lab-bundle.tgz" \
+              DEPLOY_BUNDLE_SCRIPT="$PWD/lab/scripts/deploy_bundle.sh" DEPLOY_VERIFY_ONLY=1 \
+              bash lab/scripts/deploy_remote.sh >/tmp/bad-script-dir.out 2>&1; then
+              echo "expected unsafe DEPLOY_SCRIPT_DIR to be refused: $bad_dir" >&2
+              exit 1
+            fi
+            grep -Fq "DEPLOY_SCRIPT_DIR must" /tmp/bad-script-dir.out || { cat /tmp/bad-script-dir.out >&2; exit 1; }
+          done
+          stage_dirs_after="$(find /tmp -maxdepth 1 -type d -name 'pq-lab-stage.*' -print | sort)"
+          test "$stage_dirs_before" = "$stage_dirs_after" || { echo "unsafe DEPLOY_SCRIPT_DIR left a staging directory behind" >&2; exit 1; }
+
+          # Full deploys with stubs: provision failure, readiness failure, reissue failure, success.
           mkdir -p /etc/pq-lab/public /etc/pq-lab/roots /usr/local/bin
           printf '{}\n' > /etc/pq-lab/hostnames.json
           printf 'oldroot\n' > /etc/pq-lab/roots/root.pem
@@ -235,45 +249,112 @@ jobs:
           mkdir -p /tmp/test-stubs
           printf '#!/bin/sh\nexit 0\n' > /tmp/test-stubs/systemctl
           printf '#!/bin/sh\nexit 0\n' > /tmp/test-stubs/sleep
-          printf '#!/bin/sh\nexit 1\n' > /tmp/test-stubs/curl
+          cat > /tmp/test-stubs/curl <<'CURL'
+          #!/bin/sh
+          case "$*" in
+            *"/readyz"*)
+              [ "$(cat /tmp/test-stubs/curl-mode 2>/dev/null)" = "ready" ] || exit 1
+              printf '{"ready":true}\n'
+              ;;
+            *"/version"*)
+              [ "$(cat /tmp/test-stubs/curl-mode 2>/dev/null)" = "ready" ] || exit 1
+              printf '{"commit":"%s"}\n' "$(cat /tmp/test-stubs/commit 2>/dev/null)"
+              ;;
+            *) exit 1 ;;
+          esac
+          CURL
+          printf 'fail\n' > /tmp/test-stubs/curl-mode
+          printf 'test-deploy-path\n' > /tmp/test-stubs/commit
           chmod +x /tmp/test-stubs/*
           export PATH="/tmp/test-stubs:$PATH"
           make_test_bundle() {
             local provision_exit="$1" reissue_exit="$2" out="$3"
             rm -rf /tmp/test-bundle-stage && mkdir /tmp/test-bundle-stage
             tar -xzf "$RUNNER_TEMP/pq-lab-bundle.tgz" -C /tmp/test-bundle-stage
-            printf '#!/bin/sh\nexit %s\n' "$provision_exit" > /tmp/test-bundle-stage/provision.sh
+            cat > /tmp/test-bundle-stage/provision.sh <<PROVISION
+          #!/bin/sh
+          printf 'new-binary\n' > /usr/local/bin/pq-lab
+          printf '{"new":true}\n' > /etc/pq-lab/hostnames.json
+          printf 'newroot\n' > /etc/pq-lab/roots/root.pem
+          exit $provision_exit
+          PROVISION
             printf '#!/bin/sh\nexit %s\n' "$reissue_exit" > /tmp/test-bundle-stage/issue-public-cert.sh
+            chmod +x /tmp/test-bundle-stage/provision.sh /tmp/test-bundle-stage/issue-public-cert.sh
             tar -czf "$out" -C /tmp/test-bundle-stage .
           }
+          assert_old_files() {
+            test "$(cat /usr/local/bin/pq-lab)" = "old-binary" || { echo "rollback did not restore /usr/local/bin/pq-lab: $(cat /usr/local/bin/pq-lab)" >&2; exit 1; }
+            test "$(cat /etc/pq-lab/hostnames.json)" = "{}" || { echo "rollback did not restore /etc/pq-lab/hostnames.json: $(cat /etc/pq-lab/hostnames.json)" >&2; exit 1; }
+            test "$(cat /etc/pq-lab/roots/root.pem)" = "oldroot" || { echo "rollback did not restore /etc/pq-lab/roots/root.pem: $(cat /etc/pq-lab/roots/root.pem)" >&2; exit 1; }
+          }
           run_full_deploy() {
-            local bundle="$1" expected_rc="$2"
+            local bundle="$1" expected_rc="$2" expected_msg="$3" label="$4"
+            local out="/tmp/full-deploy-${label}.out"
             set +e
             COMMIT=test-deploy-path DEPLOY_BUNDLE="$bundle" \
               DEPLOY_BUNDLE_SCRIPT="$PWD/lab/scripts/deploy_bundle.sh" \
               DEPLOY_BACKUP=/var/lib/pq-lab/deploy-backup \
-              bash lab/scripts/deploy_remote.sh >/tmp/full-deploy-${expected_rc}.out 2>&1
+              bash lab/scripts/deploy_remote.sh >"$out" 2>&1
             rc=$?
             set -e
-            test "$rc" -eq "$expected_rc" || { cat /tmp/full-deploy-${expected_rc}.out >&2; echo "expected exit $expected_rc got $rc" >&2; exit 1; }
-            test "$(cat /usr/local/bin/pq-lab)" = "old-binary"
-            test "$(cat /etc/pq-lab/hostnames.json)" = "{}"
-            test "$(cat /etc/pq-lab/roots/root.pem)" = "oldroot"
+            test "$rc" -eq "$expected_rc" || { cat "$out" >&2; echo "expected exit $expected_rc got $rc" >&2; exit 1; }
+            grep -Fq "$expected_msg" "$out" || { cat "$out" >&2; echo "missing expected output: $expected_msg" >&2; exit 1; }
+            assert_old_files
             test ! -e /var/lib/pq-lab/deploy-backup
           }
-          # Provision fails -> rollback restores old files byte for byte.
+          # Provision fails after replacing files -> rollback restores old files byte for byte.
           make_test_bundle 1 0 /tmp/test-provision-fail.tgz
-          run_full_deploy /tmp/test-provision-fail.tgz 1
-          # Provision succeeds, readiness fails -> rollback restores old files.
+          run_full_deploy /tmp/test-provision-fail.tgz 1 "restoring previous pq-lab" provision-fail
+          # Provision succeeds after replacing files, readiness fails -> rollback restores old files.
           make_test_bundle 0 0 /tmp/test-readiness-fail.tgz
-          run_full_deploy /tmp/test-readiness-fail.tgz 1
+          run_full_deploy /tmp/test-readiness-fail.tgz 1 "restoring previous pq-lab" readiness-fail
           # Reissue fails (P-256 leaf) -> no backup folder created.
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
             -keyout /etc/pq-lab/public/key.pem -out /etc/pq-lab/public/fullchain.pem \
             -days 1 -subj /CN=test-lab-p256 >/dev/null 2>&1
           make_test_bundle 0 1 /tmp/test-reissue-fail.tgz
-          run_full_deploy /tmp/test-reissue-fail.tgz 1
-          echo "deploy rollback and failure paths verified"
+          run_full_deploy /tmp/test-reissue-fail.tgz 1 "public certificate reissue failed" reissue-fail
+          # Success: provision replaces files, readiness and commit match, exit 0, backup kept.
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \
+            -keyout /etc/pq-lab/public/key.pem -out /etc/pq-lab/public/fullchain.pem \
+            -days 1 -subj /CN=test-lab >/dev/null 2>&1
+          printf 'ready\n' > /tmp/test-stubs/curl-mode
+          make_test_bundle 0 0 /tmp/test-success.tgz
+          set +e
+          COMMIT=test-deploy-path DEPLOY_BUNDLE=/tmp/test-success.tgz \
+            DEPLOY_BUNDLE_SCRIPT="$PWD/lab/scripts/deploy_bundle.sh" \
+            DEPLOY_BACKUP=/var/lib/pq-lab/deploy-backup \
+            bash lab/scripts/deploy_remote.sh >/tmp/full-deploy-success.out 2>&1
+          rc=$?
+          set -e
+          test "$rc" -eq 0 || { cat /tmp/full-deploy-success.out >&2; echo "expected success deploy exit 0, got $rc" >&2; exit 1; }
+          grep -Fq "backup kept for live verification" /tmp/full-deploy-success.out
+          test "$(cat /usr/local/bin/pq-lab)" = "new-binary"
+          test "$(cat /etc/pq-lab/hostnames.json)" = '{"new":true}'
+          test "$(cat /etc/pq-lab/roots/root.pem)" = "newroot"
+          test -f /var/lib/pq-lab/deploy-backup/pq-lab
+          test "$(cat /var/lib/pq-lab/deploy-backup/pq-lab)" = "old-binary"
+          test "$(cat /var/lib/pq-lab/deploy-backup/hostnames.json)" = "{}"
+          test "$(cat /var/lib/pq-lab/deploy-backup/roots/root.pem)" = "oldroot"
+          rm -rf /var/lib/pq-lab/deploy-backup
+          echo "deploy rollback, failure, and success paths verified"
+
+          # Simulate actions/download-artifact dropping the executable bit.
+          ARTIFACT_ROUNDTRIP="$RUNNER_TEMP/artifact-round-trip"
+          rm -rf "$ARTIFACT_ROUNDTRIP"
+          mkdir -p "$ARTIFACT_ROUNDTRIP"
+          cp -a dist/. "$ARTIFACT_ROUNDTRIP/"
+          chmod -x "$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64" "$ARTIFACT_ROUNDTRIP/pq-lab-linux-x86_64"
+          if [ -x "$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64" ]; then
+            echo "artifact round trip should have non-executable pq-doctor" >&2
+            exit 1
+          fi
+          # Apply this same chmod line as the deploy job; removing it fails the check below.
+          chmod +x "$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64" "$ARTIFACT_ROUNDTRIP/pq-lab-linux-x86_64"
+          test -x "$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64"
+          test -x "$ARTIFACT_ROUNDTRIP/pq-lab-linux-x86_64"
+          PQ_DOCTOR_BIN="$ARTIFACT_ROUNDTRIP/pq-doctor-linux-x86_64" bash -c '[ -x "$PQ_DOCTOR_BIN" ]'
+          echo "artifact permissions round trip verified"
 
   review-diff:
     name: Lab behaviour diff (review artifact)
@@ -316,8 +397,6 @@ jobs:
   release:
     name: Release build (Linux x86_64, Debian 13)
     needs: [guard, test]
-    permissions:
-      contents: write
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/lab-v'))
     runs-on: ubuntu-latest
     container: debian:13
@@ -350,84 +429,13 @@ jobs:
           strip dist/pq-lab-linux-x86_64 dist/pq-doctor-linux-x86_64 || true
           (cd dist && sha256sum pq-lab-linux-x86_64 pq-doctor-linux-x86_64 > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            printf '%s\n' "$GITHUB_REF_NAME" > dist/TAG
-          else
-            printf 'untagged\n' > dist/TAG
-          fi
           cat dist/SHA256SUMS
-          cat dist/TAG
           cat dist/COMMIT
-      - name: Sign SHA256SUMS on a lab-v* tag
-        if: github.ref_type == 'tag'
-        env:
-          PQ_LAB_SIGNING_KEY: ${{ secrets.PQ_LAB_SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -z "${PQ_LAB_SIGNING_KEY:-}" ]; then
-            echo "::error::set repository secret PQ_LAB_SIGNING_KEY (Ed25519 private key PEM)"
-            exit 1
-          fi
-          trap 'rm -f "$RUNNER_TEMP/pq-lab-signing.key"' EXIT
-          printf '%s\n' "$PQ_LAB_SIGNING_KEY" > "$RUNNER_TEMP/pq-lab-signing.key"
-          chmod 600 "$RUNNER_TEMP/pq-lab-signing.key"
-          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/pq-lab-signing.key" \
-            -in dist/SHA256SUMS -out dist/SHA256SUMS.sig
-          rm -f "$RUNNER_TEMP/pq-lab-signing.key"
-          test -s dist/SHA256SUMS.sig
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pq-lab-linux-x86_64
           path: dist/*
           if-no-files-found: error
-      - name: Publish release artifact to the pull-deploy branch
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          WORK="$RUNNER_TEMP/lab-releases"
-          rm -rf "$WORK"
-          if git ls-remote --exit-code --heads "$REMOTE" lab-releases >/dev/null 2>&1; then
-            git clone --depth 1 --branch lab-releases "$REMOTE" "$WORK"
-          else
-            mkdir -p "$WORK"
-            git -C "$WORK" init -b lab-releases
-            git -C "$WORK" remote add origin "$REMOTE"
-          fi
-          mkdir -p "$WORK/releases/$TAG"
-          for f in pq-lab-linux-x86_64 SHA256SUMS SHA256SUMS.sig TAG COMMIT; do
-            cp "dist/$f" "$WORK/releases/$TAG/$f"
-          done
-          TAG="$TAG" COMMIT="$GITHUB_SHA" python3 - "$WORK/index.json" <<'INDEX'
-          import json, os, re, sys
-          from pathlib import Path
-          p = Path(sys.argv[1])
-          data = json.loads(p.read_text()) if p.exists() else {"releases": []}
-          tag, commit = os.environ["TAG"], os.environ["COMMIT"]
-          releases = [r for r in data.get("releases", []) if r.get("tag") != tag]
-          releases.append({
-              "tag": tag,
-              "commit": commit,
-              "binary": f"releases/{tag}/pq-lab-linux-x86_64",
-              "sha256sums": f"releases/{tag}/SHA256SUMS",
-              "signature": f"releases/{tag}/SHA256SUMS.sig",
-              "tag_file": f"releases/{tag}/TAG",
-              "commit_file": f"releases/{tag}/COMMIT",
-          })
-          def key(r):
-              m = re.fullmatch(r"lab-v(\d+)\.(\d+)\.(\d+)", r["tag"])
-              return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
-          releases.sort(key=key)
-          p.write_text(json.dumps({"releases": releases}, indent=2) + "\n")
-          INDEX
-          git -C "$WORK" config user.name "github-actions[bot]"
-          git -C "$WORK" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C "$WORK" add index.json "releases/$TAG"
-          git -C "$WORK" commit -m "release: $TAG"
-          git -C "$WORK" push origin HEAD:lab-releases
 
   deploy:
     name: Deploy main to live (lab-production)
@@ -450,6 +458,8 @@ jobs:
         with:
           name: pq-lab-linux-x86_64
           path: dist
+      - name: Restore executable bits on release artifacts
+        run: chmod +x dist/pq-doctor-linux-x86_64 dist/pq-lab-linux-x86_64
       - name: Fetch reviewed behaviour-diff artifact
         id: reviewed
         env:

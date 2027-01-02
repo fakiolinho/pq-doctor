@@ -1,0 +1,8 @@
+attempt_id=a-1d7b1143ede844fc proxy_accept client=172.26.0.4:55338 upstream=172.26.0.16:8443 upstream_local=172.26.0.2:50250 client_hello_random=eedde28a166a527e73b9e44eda8e1176218f8acae6fc6a04176f5ba98a0dfd77 client_supported_groups=001d,0017,001e,0019,0018 client_key_share_groups=001d
+attempt_id=a-1d7b1143ede844fc proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-1d7b1143ede844fc proxy_close
+attempt_id=a-1d7b1143ede844fc raw_server_log_begin
+tcp_accept remote=172.26.0.2:50250
+client_hello supported_groups=X25519,SecP256r1,0x001e,SecP521r1,SecP384r1 hello_retry_request=false
+2027/01/02 09:35:18 http: TLS handshake error from 172.26.0.2:50250: tls: peer doesn't support any of the certificate's signature algorithms
+attempt_id=a-1d7b1143ede844fc raw_server_log_end

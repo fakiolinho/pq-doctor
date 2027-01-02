@@ -9,6 +9,7 @@ the run could_not_test.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -39,12 +40,13 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def openssl_client_command(extra: str = "") -> str:
+def openssl_client_command(extra: str = "", *, tls13: bool = True) -> str:
+    tls_flag = "-tls1_3 " if tls13 else ""
     return (
         "set -eu; "
         "printf 'GET /cdn-cgi/trace HTTP/1.1\\r\\nHost: subject\\r\\nConnection: close\\r\\n\\r\\n' "
         "| openssl s_client -connect subject:8443 -servername subject "
-        "-CAfile /harness/tls/tls.crt -tls1_3 -quiet "
+        "-CAfile /harness/tls/tls.crt " + tls_flag + "-quiet "
         + extra
         + " | grep -q '^kex='"
     )
@@ -189,7 +191,139 @@ def run_q2_controls() -> dict[str, Any]:
     # A6 trust-anchor control: Node 22 with the test CA must verify all three
     # ML-DSA parameter chains; without the CA it must report could_not_test.
     checks["A6"] = run_a6_control()
+    checks.update(run_five_controls())
     return _write_controls("q2", checks)
+
+
+def _selected_group(peer_row: dict[str, Any]) -> str:
+    for run_item in peer_row.get("runs") or []:
+        group = mpc.canonical_group(str(run_item.get("negotiated_group") or run_item.get("group") or ""))
+        if group:
+            return group
+    return ""
+
+
+def run_five_controls() -> dict[str, Any]:
+    """Positive/negative controls for K1, A1, A2, C1 and C5."""
+    out_dir = CONTROLS_ROOT / "q2-five"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    mpc.ensure_image(mpc.OPENSSL_IMAGE)
+    mpc.ensure_image(GO_IMAGE)
+    mpc.ensure_image(NODE_IMAGE)
+    lab = mpc.DockerLab(out_dir, worker_id="ctl5")
+    checks: dict[str, Any] = {}
+    try:
+        # Unrestricted default server handshake with a modern client.
+        positive_peer = _run_control_handshake(
+            lab, check_id="K1-control-positive", peer="openssl",
+            client_image=GO_IMAGE, client_command=go_client_command(),
+            cert_dir=mpc.CLASSICAL_REF_DIR, ca=mpc.CLASSICAL_REF_CA, mode="plain",
+        )
+        k1_pos = mpc.evaluate_k1_peers(copy.deepcopy([positive_peer]))
+        a1_pos = mpc.evaluate_a1_peers(copy.deepcopy([positive_peer]))
+        c1_pos = mpc.evaluate_c1_from_k1(copy.deepcopy([positive_peer]))
+        c5_pos = mpc.evaluate_c5_peers(copy.deepcopy([positive_peer]))
+
+        # Client restricted to classical X25519: server must still accept it (unrestricted control).
+        x25519_peer = _run_control_handshake(
+            lab, check_id="K1-control-negative", peer="openssl",
+            client_image=mpc.OPENSSL_IMAGE,
+            client_command=openssl_client_command("-groups X25519"),
+            cert_dir=mpc.CLASSICAL_REF_DIR, ca=mpc.CLASSICAL_REF_CA, mode="plain",
+            timeout=30,
+        )
+        k1_neg = mpc.evaluate_k1_peers(copy.deepcopy([x25519_peer]))
+        c1_neg = mpc.evaluate_c1_from_k1(copy.deepcopy([x25519_peer]))
+        go_unrestricted = _run_control_handshake(
+            lab, check_id="K1-control-unrestricted-go", peer="go",
+            client_image=mpc.OPENSSL_IMAGE,
+            client_command=openssl_client_command("-groups X25519"),
+            cert_dir=mpc.CLASSICAL_REF_DIR, ca=mpc.CLASSICAL_REF_CA, mode="plain",
+            timeout=30,
+        )
+        unrestricted_ok = (
+            peer_result(x25519_peer) == "pass"
+            and _selected_group(x25519_peer) == "X25519"
+            and peer_result(go_unrestricted) == "pass"
+            and _selected_group(go_unrestricted) == "X25519"
+        )
+        k1_entry = _control_entry(
+            "pass", peer_result(k1_pos), evidence_of(k1_pos),
+            "fail", peer_result(k1_neg), evidence_of(k1_neg),
+            {
+                "note": "positive is Go 1.27 default (X25519MLKEM768); negative is OpenSSL client restricted to X25519; both reference servers are unrestricted default configurations",
+                "server_unrestricted": {
+                    "expected": "accepted X25519 on OpenSSL and Go default servers",
+                    "result": f"openssl={peer_result(x25519_peer)}:{_selected_group(x25519_peer)},go={peer_result(go_unrestricted)}:{_selected_group(go_unrestricted)}",
+                    "passed": unrestricted_ok,
+                    "evidence": evidence_of(x25519_peer) + evidence_of(go_unrestricted),
+                },
+            },
+        )
+        checks["K1"] = k1_entry
+
+        # A1 positive from the Go default ClientHello (offers ML-DSA); negative OpenSSL without ML-DSA sigalgs.
+        a1_neg_peer = _run_control_handshake(
+            lab, check_id="A1-control-negative", peer="openssl",
+            client_image=mpc.OPENSSL_IMAGE,
+            client_command=openssl_client_command("-sigalgs ecdsa_secp256r1_sha256"),
+            cert_dir=mpc.CLASSICAL_REF_DIR, ca=mpc.CLASSICAL_REF_CA, mode="plain",
+            timeout=30,
+        )
+        a1_neg = mpc.evaluate_a1_peers(copy.deepcopy([a1_neg_peer]))
+        checks["A1"] = _control_entry(
+            "pass", peer_result(a1_pos), evidence_of(a1_pos),
+            "fail", peer_result(a1_neg), evidence_of(a1_neg),
+            {"note": "A1 reads signature_algorithms from the proxy-captured ClientHello; positive Go 1.27 offers ML-DSA, negative OpenSSL offers only ecdsa_secp256r1_sha256"},
+        )
+
+        # C1 positive X25519MLKEM768 (pass); negative X25519 alone (not_in_nist_catalog).
+        checks["C1"] = _control_entry(
+            "pass", peer_result(c1_pos), evidence_of(c1_pos),
+            "not_in_nist_catalog", peer_result(c1_neg), evidence_of(c1_neg),
+            {"note": "C1 judges the default-handshake negotiated group on both peers against the NIST catalog; X25519 alone maps to not_in_nist_catalog"},
+        )
+
+        # A2: OpenSSL client verifies all-ML-DSA chain (pass); without CA trust -> could_not_test.
+        cert_dir = ROOT / "index" / "harness" / "tls" / "mldsa"
+        a2_pos_peer = _run_control_handshake(
+            lab, check_id="A2-control-positive", peer="openssl",
+            client_image=mpc.OPENSSL_IMAGE, client_command=openssl_client_command(),
+            cert_dir=cert_dir, ca=cert_dir / "ca.crt", mode="plain",
+            timeout=60,
+        )
+        a2_pos = mpc.evaluate_a2_peers(copy.deepcopy([a2_pos_peer]))
+        a2_neg_peer = _run_control_handshake(
+            lab, check_id="A2-control-negative", peer="openssl",
+            client_image=mpc.OPENSSL_IMAGE,
+            client_command=openssl_client_command("-sigalgs ecdsa_secp256r1_sha256"),
+            cert_dir=cert_dir, ca=cert_dir / "ca.crt", mode="plain",
+            timeout=60,
+        )
+        a2_neg = mpc.evaluate_a2_peers(copy.deepcopy([a2_neg_peer]))
+        checks["A2"] = _control_entry(
+            "pass", peer_result(a2_pos), evidence_of(a2_pos),
+            "fail", peer_result(a2_neg), evidence_of(a2_neg),
+            {"note": "reference server presents the all-ML-DSA ML-DSA-65 chain; positive verifies it, negative offers only ecdsa_secp256r1_sha256 and fails"},
+        )
+
+        # C5: modern client offers no DSA -> not_tested (TLS 1.2 evidence missing); DSA client -> fail.
+        c5_neg_peer = _run_control_handshake(
+            lab, check_id="C5-control-negative", peer="openssl",
+            client_image=mpc.OPENSSL_IMAGE,
+            client_command=openssl_client_command("-sigalgs dsa_sha256:ecdsa_secp256r1_sha256", tls13=False),
+            cert_dir=mpc.CLASSICAL_REF_DIR, ca=mpc.CLASSICAL_REF_CA, mode="plain",
+            timeout=30,
+        )
+        c5_neg = mpc.evaluate_c5_peers(copy.deepcopy([c5_neg_peer]))
+        checks["C5"] = _control_entry(
+            "not_tested", peer_result(c5_pos), evidence_of(c5_pos),
+            "fail", peer_result(c5_neg), evidence_of(c5_neg),
+            {"note": "C5 measures DSA/weak offers from the proxy ClientHello; positive modern client has no DSA offer and stays not_tested because TLS 1.2 evidence is not measured; negative client offers dsa_sha256 -> fail"},
+        )
+    finally:
+        lab.close()
+    return checks
 
 
 def run_a6_control() -> dict[str, Any]:

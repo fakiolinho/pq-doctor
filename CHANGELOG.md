@@ -4,6 +4,10 @@ All notable changes to pq-doctor are listed here. The format follows [Keep a Cha
 
 ## Unreleased
 
+### Changed
+
+- **Profile 1.2 level rule and K3 client applicability.** K4 is reported separately as `higher_parameter_sets`, level 1 covers K1–K3, level 2 covers A1–A6 and is `not_evaluated` unless level 1 passes, and the K3 definition states that it applies only when a retry onto a post-quantum group can be triggered. Profile 1.2 overlay recomputes levels from the stored profile 1.1 cells; no cell is re-measured and no measured result changed. Data schema 1.3 adds the `not_evaluated` level value and `higher_parameter_sets` field.
+
 ### Fixed
 
 - **Docs: OpenSSH 8.9 already offers sntrup761**, after its ECDH methods. The SSH server finding named 9.8 or older as a typical cause of not PQ ready; it is 8.8 or older. Contributed by @thedaemon-wizard in #391; follow-ups fix the SSH client finding and fixtures.

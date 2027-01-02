@@ -1,0 +1,36 @@
+attempt_id=a-d71a85839b3b4bfd proxy_accept client=172.28.0.4:41218 upstream=172.28.0.15:8443 upstream_local=172.28.0.2:44382 client_hello_random=2c3e96df70e4012cf1120876ed48f35b0959dcc2c9304771e926be05ceb8fbb2 client_supported_groups=001d,0017,001e,0019,0018,0100,0101,0102,0103,0104 client_key_share_groups=001d
+attempt_id=a-d71a85839b3b4bfd proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-d71a85839b3b4bfd proxy_close
+attempt_id=a-d71a85839b3b4bfd raw_server_log_begin
+<<< TLS 1.0, RecordHeader [length 0005]
+    16 03 01 01 68
+<<< TLS 1.3, Handshake [length 0168], ClientHello
+    01 00 01 64 03 03 2c 3e 96 df 70 e4 01 2c f1 12
+    08 76 ed 48 f3 5b 09 59 dc c2 c9 30 47 71 e9 26
+    be 05 ce b8 fb b2 20 18 62 15 bd 94 49 16 c6 07
+    f1 27 10 6e b4 45 53 19 dc 43 e9 01 67 2c 20 1b
+    34 1b a0 a0 e2 c5 2c 00 76 13 02 13 03 13 01 c0
+    2f c0 2b c0 30 c0 2c 00 9e c0 27 00 67 c0 28 00
+    6b 00 a3 00 9f cc a9 cc a8 cc aa c0 af c0 ad c0
+    a3 c0 9f c0 5d c0 61 c0 57 c0 53 00 a2 c0 ae c0
+    ac c0 a2 c0 9e c0 5c c0 60 c0 56 c0 52 c0 24 00
+    6a c0 23 00 40 c0 0a c0 14 00 39 00 38 c0 09 c0
+    13 00 33 00 32 00 9d c0 a1 c0 9d c0 51 00 9c c0
+    a0 c0 9c c0 50 00 3d 00 3c 00 35 00 2f 00 ff 01
+    00 00 a5 00 00 00 0c 00 0a 00 00 07 73 75 62 6a
+    65 63 74 00 0b 00 04 03 00 01 02 00 0a 00 16 00
+    14 00 1d 00 17 00 1e 00 19 00 18 01 00 01 01 01
+    02 01 03 01 04 00 23 00 00 00 16 00 00 00 17 00
+    00 00 0d 00 2a 00 28 04 03 05 03 06 03 08 07 08
+    08 08 09 08 0a 08 0b 08 04 08 05 08 06 04 01 05
+    01 06 01 03 03 03 01 03 02 04 02 05 02 06 02 00
+    2b 00 05 04 03 04 03 03 00 2d 00 02 01 01 00 33
+    00 26 00 24 00 1d 00 20 30 9f e1 90 6e 5f 91 25
+    b8 1b 41 2d 41 60 ef f2 fc 5b e7 27 62 11 f6 d8
+    0b 04 f7 2a 26 59 88 3a
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+286D82ABFFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:
+attempt_id=a-d71a85839b3b4bfd raw_server_log_end

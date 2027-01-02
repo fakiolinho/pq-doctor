@@ -1,0 +1,36 @@
+attempt_id=a-7be8b9217375477d proxy_accept client=172.28.0.4:49180 upstream=172.28.0.3:8443 upstream_local=172.28.0.2:48254 client_hello_random=653e39f3a0190fbbdcf60e9d1dcca73cb7217e5389602b2fd279ab95b6c1ec70 client_supported_groups=001d,0017,001e,0019,0018,0100,0101,0102,0103,0104 client_key_share_groups=001d
+attempt_id=a-7be8b9217375477d proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-7be8b9217375477d proxy_close
+attempt_id=a-7be8b9217375477d raw_server_log_begin
+<<< TLS 1.0, RecordHeader [length 0005]
+    16 03 01 01 68
+<<< TLS 1.3, Handshake [length 0168], ClientHello
+    01 00 01 64 03 03 65 3e 39 f3 a0 19 0f bb dc f6
+    0e 9d 1d cc a7 3c b7 21 7e 53 89 60 2b 2f d2 79
+    ab 95 b6 c1 ec 70 20 0b 66 1e 74 fd e4 73 56 9b
+    ab bd 79 9e 2b 5a a5 86 f4 72 04 f4 6a a3 e3 dd
+    fa 3d b6 90 a6 60 90 00 76 13 02 13 03 13 01 c0
+    2f c0 2b c0 30 c0 2c 00 9e c0 27 00 67 c0 28 00
+    6b 00 a3 00 9f cc a9 cc a8 cc aa c0 af c0 ad c0
+    a3 c0 9f c0 5d c0 61 c0 57 c0 53 00 a2 c0 ae c0
+    ac c0 a2 c0 9e c0 5c c0 60 c0 56 c0 52 c0 24 00
+    6a c0 23 00 40 c0 0a c0 14 00 39 00 38 c0 09 c0
+    13 00 33 00 32 00 9d c0 a1 c0 9d c0 51 00 9c c0
+    a0 c0 9c c0 50 00 3d 00 3c 00 35 00 2f 00 ff 01
+    00 00 a5 00 00 00 0c 00 0a 00 00 07 73 75 62 6a
+    65 63 74 00 0b 00 04 03 00 01 02 00 0a 00 16 00
+    14 00 1d 00 17 00 1e 00 19 00 18 01 00 01 01 01
+    02 01 03 01 04 00 23 00 00 00 16 00 00 00 17 00
+    00 00 0d 00 2a 00 28 04 03 05 03 06 03 08 07 08
+    08 08 09 08 0a 08 0b 08 04 08 05 08 06 04 01 05
+    01 06 01 03 03 03 01 03 02 04 02 05 02 06 02 00
+    2b 00 05 04 03 04 03 03 00 2d 00 02 01 01 00 33
+    00 26 00 24 00 1d 00 20 b9 e3 9a 62 93 e2 67 31
+    0b 4d 80 3a f2 c4 c4 1e 79 4d 20 b7 4d 03 65 28
+    a2 17 7b e7 4b e0 5c 41
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+280DA4BCFFFF0000:error:0A000065:SSL routines:final_key_share:no suitable key share:ssl/statem/extensions.c:1411:
+attempt_id=a-7be8b9217375477d raw_server_log_end
