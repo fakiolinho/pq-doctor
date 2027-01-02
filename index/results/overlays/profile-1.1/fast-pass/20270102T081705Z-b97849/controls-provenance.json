@@ -1,0 +1,64 @@
+{
+  "key": "e8309f3eb5f5063df88823e4fcbb9f37320479282eb5dced17c81d55c9dd025c",
+  "harness_commit": "256872dca",
+  "peer_versions": {
+    "openssl": "OpenSSL 3.5.10 [alpine/openssl:3.5.10 sha256:152afa9aebae5980fee5f44fabcca91e0b4386468371a4acb5111ee20eceb0d2]",
+    "go": "Go 1.27.5 crypto/tls [golang:1.27 sha256:0f727b569a2c41306beb7f7313bccdbefa3d72873b67a21404a63de5ede4cb07]"
+  },
+  "check_definition_hashes": {
+    "K2": "121805812cc13de8ec9175cef2d2e66d1f17a0e38d210e3b6445984fb57c376b",
+    "K3": "9fc9b3d2a0204315d946a2d856f6266eea2c37d4c066178c093bc611909d216d",
+    "A5": "b88c53fbfd43818d786390e22e37b11c9b117936aeb7617595468ecb8b8904a5",
+    "A6": "afc56d1088d93a1e39537ce56e576905f5475815aa4197e27cadd2541ad9e048",
+    "A3": "16093b4ee18ffb791d088e4142c23f267a9ee76073acd80a6906eb2df1c26084",
+    "C4": "4ac20eb7af2fbcf8e72124ed08c46f3de0f897cb7612c400147d55694dd9b919",
+    "C6": "179e3b23f8f61696070bfd6f8fd8901185be6fdf4dc62fe9a3c7fe8766fbd354"
+  },
+  "judging_date": "2027-01-02",
+  "catalog_version": "0.1.0",
+  "run_at": "2027-01-02T08:21:14Z",
+  "passed": true,
+  "queues": {
+    "q2": {
+      "returncode": 0,
+      "passed": true
+    },
+    "q3": {
+      "returncode": 0,
+      "passed": true
+    },
+    "q4": {
+      "returncode": 0,
+      "passed": true
+    }
+  },
+  "b7_controls": {
+    "positive_pq": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nHTTP/1.0 200 ok\nContent-type: text/plain\n\nError opening 'cdn-cgi/trace' mode='r'\n28FD3F85FFFF0000:error:80000002:system library:BIO_new_file:No such file or directory:crypto/bio/bss_file.c:67:calling fopen(cdn-cgi/trace, r)\n28FD3F85FFFF0000:error:10000080:BIO routines:BIO_new_file:no such file:crypto/bio/bss_file.c:75:"
+    },
+    "negative_classical": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nPeer Temp Key: X25519, 253 bits\nDONE"
+    },
+    "mldsa": {
+      "passed": true,
+      "output": "Connecting to 127.0.0.1\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate: CN=subject\nHash used: UNDEF\nSignature type: mldsa44\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nHTTP/1.0 200 ok\nContent-type: text/plain\n\nError opening 'cdn-cgi/trace' mode='r'\n286D4982FFFF0000:error:80000002:system library:BIO_new_file:No such file or directory:crypto/bio/bss_file.c:67:calling fopen(cdn-cgi/trace, r)\n286D4982FFFF0000:error:10000080:BIO routines:BIO_new_file:no such file:crypto/bio/bss_file.c:75:"
+    },
+    "passed": true
+  },
+  "files": {
+    "q2": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270102T081705Z-b97849/controls/q2.json",
+      "sha256": "b7c60d1e1e6cf6071c336638cbfca750932c30aa1881a51525802ce458efd188"
+    },
+    "q3": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270102T081705Z-b97849/controls/q3.json",
+      "sha256": "573b17b1bc3e8eae6a99e84f0bf497f42f0a46040dc8e3f5818fb2e3e6d83bff"
+    },
+    "q4": {
+      "path": "index/results/overlays/profile-1.1/fast-pass/20270102T081705Z-b97849/controls/q4.json",
+      "sha256": "1565c619985c24cbea5396299fb39399de8bbde8af3ea840bc9407d21618c5d2"
+    }
+  }
+}

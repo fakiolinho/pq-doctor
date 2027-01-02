@@ -1,0 +1,8 @@
+attempt_id=a-74ed29f4ff71435e proxy_accept client=192.168.16.4:45694 upstream=192.168.16.5:8443 upstream_local=192.168.16.2:34986 client_hello_random=35a582884bdd194916e0bac9fd0b4c084494a6d72ad665e4aba970e4abe211fb client_supported_groups=001d,0017,001e,0019,0018 client_key_share_groups=001d
+attempt_id=a-74ed29f4ff71435e proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-74ed29f4ff71435e proxy_close
+attempt_id=a-74ed29f4ff71435e raw_server_log_begin
+tcp_accept remote=192.168.16.2:34986
+client_hello supported_groups=X25519,SecP256r1,0x001e,SecP521r1,SecP384r1 hello_retry_request=false
+2027/01/02 08:30:08 http: TLS handshake error from 192.168.16.2:34986: tls: no key exchanges supported by both client and server
+attempt_id=a-74ed29f4ff71435e raw_server_log_end
