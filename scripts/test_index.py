@@ -2510,6 +2510,17 @@ class IndexTests(unittest.TestCase):
                     history_dir=history, now=datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
                 )
             self.assertIn("newest file 2026-12-30.json", str(exc.exception))
+            with mock.patch.dict("os.environ", {"PQ_REQUIRE_FRESH_ENDPOINTS": ""}):
+                self.assertIsNone(
+                    build_index_site.enforce_endpoint_history_freshness(
+                        history_dir=history, now=datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
+                    )
+                )
+            with mock.patch.dict("os.environ", {"PQ_REQUIRE_FRESH_ENDPOINTS": "1"}):
+                with self.assertRaises(SystemExit):
+                    build_index_site.enforce_endpoint_history_freshness(
+                        history_dir=history, now=datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
+                    )
 
     def test_notice_code_is_highlighted_and_notice_heading_has_no_top_gap(self):
         import build_index_site
