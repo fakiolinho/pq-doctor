@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One-time (idempotent) provisioning for the PQ LAB server.
 # Run as root on Debian 13 by the owner, with a staged bundle from a signed
-# lab-v<semver> release. The pull-deploy updater is installed separately with
-# lab/deploy/setup-updater.sh. It does not create cloud resources, DNS records
-# or payment methods.
+# lab-v<semver> release. The pull-deploy updater is retired; provision.sh does
+# not install it. It does not create cloud resources, DNS records or payment
+# methods.
 set -euo pipefail
 
 STAGE="${1:?usage: provision.sh <staged-bundle-dir>}"
