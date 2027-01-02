@@ -1,0 +1,633 @@
+{
+  "worker": "2",
+  "network": "pq-worker-2",
+  "servers": [
+    {
+      "config_hash": "28a51ec8b747aae3597a6783",
+      "name": "pq-worker2-srv-go-18",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt interim",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "interim",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "C6",
+          "attempt": 1,
+          "attempt_id": "a-1f0ebf27dfac435c"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "C6",
+          "attempt": 2,
+          "attempt_id": "a-106743c61fda44a2"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "C6",
+          "attempt": 3,
+          "attempt_id": "a-f04755b0a45f4263"
+        }
+      ],
+      "started_at": "2027-01-02T10:40:12Z"
+    },
+    {
+      "config_hash": "312fecb8e4242110875f65c2",
+      "name": "pq-worker2-srv-go-16",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "2e4767c3d235d4a675784d5db62f9815e8f3ff7d7d11c1915a9d085d5f1a2120",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A3",
+          "attempt": 1,
+          "attempt_id": "a-233a628879d9417c"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A3",
+          "attempt": 2,
+          "attempt_id": "a-72715286bfbc4f12"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A3",
+          "attempt": 3,
+          "attempt_id": "a-6686a961be0447fd"
+        }
+      ],
+      "started_at": "2027-01-02T10:40:07Z"
+    },
+    {
+      "config_hash": "32181820d75fb74d78c8a8bb",
+      "name": "pq-worker2-srv-go-8",
+      "peer": "go",
+      "command": "/reference_server /tls/server.crt /tls/server.key /tls/ca.crt mtls",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "cert_name": "server.crt",
+        "key_name": "server.key",
+        "ca_name": "ca.crt",
+        "mode": "mtls",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-861dca18dddb430a"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-31ac96cab8344e02"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-3e45486d4aab4b16"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-e4c42635bba94598"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-9f78213e67f04d4a"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-b7317cb88a444014"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:44Z"
+    },
+    {
+      "config_hash": "4bcdd310c7effd2a6e97247a",
+      "name": "pq-worker2-srv-openssl-7",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/server.crt -key /tls/server.key -CAfile /tls/ca.crt -Verify 2 -verify_return_error -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "e2b11f81d2828e2dd30728260f8b8b09166a79213ec26f0455a204dc833d7a16",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": true,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-f126259e3d9e4ff8"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-daf719393e0c4775"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-4e333de2ff70497c"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-dff4bdecf0324733"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 1,
+          "attempt_id": "a-f37940de3e2f43ba"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 2,
+          "attempt_id": "a-82a5244a38b74cf7"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5",
+          "attempt": 3,
+          "attempt_id": "a-2f00d892d49f441d"
+        },
+        {
+          "cell": "java/27/client/default/temurin-jdk",
+          "check_id": "A5-control",
+          "attempt": 1,
+          "attempt_id": "a-843f638e72b64d20"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:37Z"
+    },
+    {
+      "config_hash": "543ac917f3277d66de436092",
+      "name": "pq-worker2-srv-go-14",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "452ed7f3ff24609ec5f425e13792dafd9c3f329a09c7a26e3eb44244670e443e",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 1,
+          "attempt_id": "a-f9f314ba3d6d4ad1"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 2,
+          "attempt_id": "a-1ac1ebd46d0745e8"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 3,
+          "attempt_id": "a-c4ce9ce215e9444a"
+        }
+      ],
+      "started_at": "2027-01-02T10:40:01Z"
+    },
+    {
+      "config_hash": "69988597d809bd1821543c08",
+      "name": "pq-worker2-srv-go-12",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "a599b43a696bc7adf70c9b5404698dc867ae8a9f9b38a1feeb4814980d0e9d56",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 1,
+          "attempt_id": "a-582c39a6a33b49ac"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 2,
+          "attempt_id": "a-d14c13acf3874dfa"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 3,
+          "attempt_id": "a-f045be9f35a44b15"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:57Z"
+    },
+    {
+      "config_hash": "7cac7aa76b306c8918bec539",
+      "name": "pq-worker2-srv-openssl-17",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1 -sigalgs ecdsa_secp384r1_sha384",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:secp384r1",
+        "mtls": false,
+        "sigalgs": "ecdsa_secp384r1_sha384",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "C6",
+          "attempt": 1,
+          "attempt_id": "a-d6e4e6a869ce47fa"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "C6",
+          "attempt": 2,
+          "attempt_id": "a-f4a16784588e4b2b"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "C6",
+          "attempt": 3,
+          "attempt_id": "a-8ea4c19ec8564ed7"
+        }
+      ],
+      "started_at": "2027-01-02T10:40:10Z"
+    },
+    {
+      "config_hash": "901481b49a29f1c3afa3f985",
+      "name": "pq-worker2-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache -groups X25519MLKEM768",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "X25519MLKEM768",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "K2",
+          "attempt": 1,
+          "attempt_id": "a-db815d1cf2944947"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "K2",
+          "attempt": 2,
+          "attempt_id": "a-d21bc5ff32494f9d"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "K2",
+          "attempt": 3,
+          "attempt_id": "a-4e1dea20b5f9477a"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "K2",
+          "attempt": 1,
+          "attempt_id": "a-9a4943f058934282"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "K2",
+          "attempt": 2,
+          "attempt_id": "a-250adace938b4b7f"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "K2",
+          "attempt": 3,
+          "attempt_id": "a-7fb28fe1a6974622"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:21Z"
+    },
+    {
+      "config_hash": "b3188b35837bf2d3d696d9a1",
+      "name": "pq-worker2-srv-openssl-9",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "d2889be755697f87afcba3c27c63048ce712dab08ac0577c14a338495cba20e6",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 1,
+          "attempt_id": "a-5bbe1688d97f4b19"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 2,
+          "attempt_id": "a-f6b30be84d424752"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 3,
+          "attempt_id": "a-a75fb4b18b5b42fb"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:52Z"
+    },
+    {
+      "config_hash": "b5dd3131b89695c9958c0eb0",
+      "name": "pq-worker2-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt pqonly",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "pqonly",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "K2",
+          "attempt": 1,
+          "attempt_id": "a-a25992765be44d30"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "K2",
+          "attempt": 2,
+          "attempt_id": "a-366f279348fa4298"
+        },
+        {
+          "cell": "erlang/27/client/default/alpine325",
+          "check_id": "K2",
+          "attempt": 3,
+          "attempt_id": "a-e1f38c1f3ca94ba5"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "K2",
+          "attempt": 1,
+          "attempt_id": "a-3914983641c24b2e"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "K2",
+          "attempt": 2,
+          "attempt_id": "a-bd068a2f19614aeb"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "K2",
+          "attempt": 3,
+          "attempt_id": "a-e8aa21a72cdc4e43"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:24Z"
+    },
+    {
+      "config_hash": "d11dcd20bca6dad094a8b26f",
+      "name": "pq-worker2-srv-go-10",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "84f30d522f07d213e0693cbee7d533d37353b00202419373dbf6a855f3481404",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "6c32002f5f04964ef7879f28eabaf6914d14597db54af4ec12aa2424965a4ec6",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 1,
+          "attempt_id": "a-1e8c458434534fcf"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 2,
+          "attempt_id": "a-7aa567a255694912"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_44",
+          "attempt": 3,
+          "attempt_id": "a-459a9d930e524b2d"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:54Z"
+    },
+    {
+      "config_hash": "d3783ad3e09e44fcafbffcc5",
+      "name": "pq-worker2-srv-openssl-11",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "43efcf554856f4db517d22648febf89cf3c73d2c01307d58d5d1656457dd7a41",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 1,
+          "attempt_id": "a-2f451a0331184ed1"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 2,
+          "attempt_id": "a-06e887f830344cb4"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_65",
+          "attempt": 3,
+          "attempt_id": "a-da40ae95f0554080"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:56Z"
+    },
+    {
+      "config_hash": "d4a4a42ecde2f50f9792e136",
+      "name": "pq-worker2-srv-openssl-6",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "71dcb3c8a26f643839fe8c78e28a71f46d59b9674853e8904f7a5238e9063bae",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "K3-preflight",
+          "attempt": 1,
+          "attempt_id": "a-6b9ff26ec17c41df"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:36Z"
+    },
+    {
+      "config_hash": "d8ad18b356cd21a9ac39f0cf",
+      "name": "pq-worker2-srv-openssl-15",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "ea8eedfae2daaa273f356a62c567701fa35bd3517db64ab4ee4d7f92d172023b",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A3",
+          "attempt": 1,
+          "attempt_id": "a-17823366d47c414e"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A3",
+          "attempt": 2,
+          "attempt_id": "a-ac89c70a9cc747ce"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A3",
+          "attempt": 3,
+          "attempt_id": "a-0090925036154714"
+        }
+      ],
+      "started_at": "2027-01-02T10:40:05Z"
+    },
+    {
+      "config_hash": "e3e843a0d61a0c30b5196b61",
+      "name": "pq-worker2-srv-openssl-13",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "09721b5ef3fcf7e6369a2fe05aff7adceabf9a9e9114b51f57f3b612f6a14fca",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 1,
+          "attempt_id": "a-d044089d9ebd4992"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 2,
+          "attempt_id": "a-267d9156fdd34bed"
+        },
+        {
+          "cell": "node/23/client/default/debian",
+          "check_id": "A6-all_mldsa_87",
+          "attempt": 3,
+          "attempt_id": "a-56f44f652d144880"
+        }
+      ],
+      "started_at": "2027-01-02T10:39:59Z"
+    }
+  ]
+}

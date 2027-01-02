@@ -236,6 +236,32 @@ def empty_payload(
     return payload
 
 
+def snapshot_peers(row: dict[str, Any], cid: str, result: str) -> list[dict[str, Any]]:
+    """Peers the snapshot row actually used for a snapshot-derived cell."""
+    checks = row.get("checks") if isinstance(row.get("checks"), dict) else {}
+    existing = checks.get(cid) if isinstance(checks.get(cid), dict) else {}
+    peers = existing.get("peers")
+    if isinstance(peers, list) and peers:
+        return [dict(peer) for peer in peers if isinstance(peer, dict)]
+    stack = " ".join(
+        part for part in (str(row.get("tls_library") or ""), str(row.get("tls_library_version") or "")) if part
+    ).strip() or "unknown"
+    return [{"stack": stack, "result": result}]
+
+
+def label_snapshot_cell(payload: dict[str, Any], row: dict[str, Any], cid: str) -> dict[str, Any]:
+    """Mark a cell derived from index/results/latest.json snapshot data."""
+    raw = row.get("raw_report")
+    version = str(row.get("pq_doctor_version") or "").strip()
+    payload["source"] = "snapshot"
+    payload["measured_at"] = str(row.get("tested_at") or "")
+    payload["tool"] = f"pq-doctor {version}" if version else "pq-doctor unknown"
+    if raw:
+        payload["evidence"] = [str(raw)]
+    payload["peers"] = snapshot_peers(row, cid, str(payload.get("result") or ""))
+    return payload
+
+
 class TierResolver:
     def __init__(self, as_of: str) -> None:
         self.as_of = as_of
@@ -820,7 +846,8 @@ def _go_remote_addresses(text: str) -> set[str]:
 def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
     by_key = {str(row.get("key")): row for row in rows}
     violations: dict[str, list[dict[str, str]]] = {
-        "a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": [], "missing_reason": [],
+        "a2_a6": [], "evidence_commit": [], "fail_without_capture": [], "attempt_attribution": [],
+        "missing_reason": [], "evidence_or_source": [],
     }
     param_field = {"ML-DSA-44": "all_mldsa_44", "ML-DSA-65": "all_mldsa_65", "ML-DSA-87": "all_mldsa_87"}
     for key, item in sorted(cases.items()):
@@ -865,6 +892,22 @@ def consistency_gate_violations(cases: dict[str, dict[str, Any]], rows: list[dic
             result = str(payload.get("result") or "")
             if result in ("fail", "could_not_test") and not str(payload.get("reason") or "").strip():
                 violations["missing_reason"].append({"row": key, "check": cid, "result": result})
+        # Gate f: every positive/negative cell has evidence provenance or an explicit snapshot source.
+        for cid, payload in checks.items():
+            if not isinstance(payload, dict):
+                continue
+            result = str(payload.get("result") or "")
+            if result not in ("pass", "fail", "deprecated", "interop_gap", "not_in_nist_catalog"):
+                continue
+            evidence = [str(item) for item in (payload.get("evidence") or []) if str(item).strip()]
+            snapshot_source = str(payload.get("source") or "") == "snapshot"
+            measured_at = str(payload.get("measured_at") or "").strip()
+            if not evidence and not (snapshot_source and measured_at):
+                violations["evidence_or_source"].append({
+                    "row": key, "check": cid, "result": result,
+                    "evidence": "none", "source": str(payload.get("source") or ""),
+                    "measured_at": measured_at,
+                })
         # Gate d: each measured attempt carries an attempt id in both client and server captures.
         for cid in GATED_CHECKS:
             payload = checks.get(cid) or {}
@@ -1294,6 +1337,11 @@ def compute_row(plan: dict[str, Any], results: list[dict[str, Any]], checks_def:
         if dated_id in checks:
             checks[dated_id]["as_of"] = as_of
             checks[dated_id]["catalog_version"] = catalog_version
+    # These cells are derived from the latest.json snapshot, not measured by the fast pass.
+    if role == "client":
+        for snapshot_id in ("K1", "A1", "A2", "C1", "C5", "K4"):
+            if isinstance(checks.get(snapshot_id), dict):
+                label_snapshot_cell(checks[snapshot_id], row, snapshot_id)
     # R1 under owner rule A1: both halves must be captured for the failed
     # handshake: the refusing side sent a named TLS alert, and the other side
     # reported an error and exited within the handshake limit.
