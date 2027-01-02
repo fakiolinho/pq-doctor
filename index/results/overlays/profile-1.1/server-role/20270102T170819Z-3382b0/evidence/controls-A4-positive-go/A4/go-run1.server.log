@@ -1,0 +1,80 @@
+  Length = 69
+  Inner Content Type = ApplicationData (23)
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 316
+  Inner Content Type = ApplicationData (23)
+Sent TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 19
+  Inner Content Type = Alert (21)
+    Level=warning(1), description=close notify(0)
+
+Received TLS Record
+Header:
+  Version = TLS 1.2 (0x303)
+  Content Type = ApplicationData (23)
+  Length = 19
+  Inner Content Type = Alert (21)
+    Level=warning(1), description=close notify(0)
+
+Received TLS Record
+Header:
+  Version = TLS 1.0 (0x301)
+  Content Type = Handshake (22)
+  Length = 1537
+    ClientHello, Length=1533
+      client_version=0x303 (TLS 1.2)
+      Random:
+        gmt_unix_time=0x6BA475F4
+        random_bytes (len=28): 760589403EFCED8FE21003391E83C5F0571B55646B9B1CD37C4A3A69
+      session_id (len=32): C53B24BB0BAB67FDCFF60CE9B35BEE3DD412EA88679D7E61861433305BC3E5F4
+      cipher_suites (len=6)
+        {0x13, 0x01} TLS_AES_128_GCM_SHA256
+        {0x13, 0x02} TLS_AES_256_GCM_SHA384
+        {0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256
+      compression_methods (len=1)
+        No Compression (0x00)
+      extensions, length = 1454
+        extension_type=server_name(0), length=12
+          0000 - 00 0a 00 00 07 73 75 62-6a 65 63 74            .....subject
+        extension_type=ec_point_formats(11), length=2
+          uncompressed (0)
+        extension_type=renegotiate(65281), length=1
+            <EMPTY>
+        extension_type=extended_master_secret(23), length=0
+        extension_type=signed_certificate_timestamps(18), length=0
+        extension_type=status_request(5), length=5
+          0000 - 01 00 00 00 00                                 .....
+        extension_type=supported_groups(10), length=16
+          X25519MLKEM768 (4588)
+          SecP256r1MLKEM768 (4587)
+          SecP384r1MLKEM1024 (4589)
+          secp384r1 (P-384) (24)
+          secp521r1 (P-521) (25)
+          ecdh_x25519 (29)
+          secp256r1 (P-256) (23)
+        extension_type=signature_algorithms(13), length=22
+          mldsa44 (0x0904)
+          mldsa65 (0x0905)
+          mldsa87 (0x0906)
+          rsa_pss_rsae_sha256 (0x0804)
+          ecdsa_secp256r1_sha256 (0x0403)
+          ed25519 (0x0807)
+          rsa_pss_rsae_sha384 (0x0805)
+          rsa_pss_rsae_sha512 (0x0806)
+          ecdsa_secp384r1_sha384 (0x0503)
+          ecdsa_secp521r1_sha512 (0x0603)
+        extension_type=signature_algorithms_cert(50), length=26
+          0000 - 00 18 08 04 04 03 08 07-08 05 08 06 04 01 05   ...............
+          000f - 01 06 01 05 03 06 03 02-01 02 03               ...........
+        extension_type=supported_versions(43), length=3
+          TLS 1.3 (772)
+        extension_type=key_share(51), length=1323
+            NamedGroup: X25519MLKEM768 (4588)
+
+28ED7D88FFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:
