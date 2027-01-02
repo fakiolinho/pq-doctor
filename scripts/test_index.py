@@ -1238,8 +1238,8 @@ class IndexTests(unittest.TestCase):
                 self.assertEqual(item["checks"]["C3"]["reason"], "certificate supplied by the harness", key)
             if item["protocol"] == "blockchain":
                 self.assertTrue(all(value["result"] == "not_applicable" for value in item["checks"].values()), key)
-        self.assertEqual(c1.get("not_in_nist_catalog"), 42)
-        self.assertEqual(c1.get("pass"), 228)
+        self.assertEqual(c1.get("not_in_nist_catalog"), 75)
+        self.assertEqual(c1.get("pass"), 195)
         self.assertEqual(c1.get("deprecated"), 10)
         self.assertEqual(c1.get("not_tested"), 11)
         product_default_origins = [

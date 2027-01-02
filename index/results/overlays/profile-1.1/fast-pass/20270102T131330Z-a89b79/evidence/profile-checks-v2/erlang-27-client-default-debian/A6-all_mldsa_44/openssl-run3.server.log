@@ -1,0 +1,33 @@
+attempt_id=a-0f19817d4f7b4a32 proxy_accept client=172.28.0.4:34320 upstream=172.28.0.12:8443 upstream_local=172.28.0.2:50386 client_hello_random=0659ec6938510fe8532adadf134310f5b2fd303fd543908aacc4b8883c3cd288 client_supported_groups=001d,001e,0019,0018,0017,0021,0020,001f client_key_share_groups=001d client_signature_algorithms=0807,0808,0603,0503,0403,081c,081b,081a,080b,080a,0809,0806,0805,0804,0601,0501,0401,0603,0503,0403
+attempt_id=a-0f19817d4f7b4a32 proxy_alert direction=server_to_client level=2 description=40
+attempt_id=a-0f19817d4f7b4a32 proxy_close
+attempt_id=a-0f19817d4f7b4a32 raw_server_log_begin
+<<< TLS 1.2, RecordHeader [length 0005]
+    16 03 03 01 3c
+<<< TLS 1.3, Handshake [length 013c], ClientHello
+    01 00 01 38 03 03 06 59 ec 69 38 51 0f e8 53 2a
+    da df 13 43 10 f5 b2 fd 30 3f d5 43 90 8a ac c4
+    b8 88 3c 3c d2 88 20 a0 41 ca b4 2e 0e 55 cd 3c
+    c0 3a 9f 6f 86 98 b6 ee 2f 01 f5 31 f3 bf 25 25
+    85 c2 eb 3f 44 13 bf 00 32 00 ff 13 02 13 01 13
+    03 13 04 13 05 c0 2c c0 30 c0 ad c0 af cc a9 cc
+    a8 c0 2b c0 2f c0 ac c0 ae c0 2e c0 32 c0 2d c0
+    31 00 9f 00 a3 00 9e 00 a2 cc aa 01 00 00 bd 00
+    33 00 26 00 24 00 1d 00 20 14 1d b5 7c 90 a4 8f
+    b6 8a 99 15 12 d1 41 33 21 4f 70 86 1f 18 dc 30
+    70 1b 8c 77 f6 e9 ef 1c 09 00 0b 00 02 01 00 00
+    00 00 0c 00 0a 00 00 07 73 75 62 6a 65 63 74 00
+    0a 00 12 00 10 00 1d 00 1e 00 19 00 18 00 17 00
+    21 00 20 00 1f 00 32 00 2c 00 2a 08 07 08 08 06
+    03 05 03 04 03 08 1c 08 1b 08 1a 08 0b 08 0a 08
+    09 08 06 08 05 08 04 06 01 05 01 04 01 06 03 05
+    03 04 03 02 01 00 0d 00 2a 00 28 08 07 08 08 06
+    03 05 03 04 03 08 1c 08 1b 08 1a 08 0b 08 0a 08
+    09 08 06 08 05 08 04 06 01 05 01 04 01 06 03 05
+    03 04 03 00 2b 00 05 04 03 04 03 03
+>>> TLS 1.2, RecordHeader [length 0005]
+    15 03 03 00 02
+>>> TLS 1.3, Alert [length 0002], fatal handshake_failure
+    02 28
+286D7B95FFFF0000:error:0A000076:SSL routines:tls_choose_sigalg:no suitable signature algorithm:ssl/t1_lib.c:4636:
+attempt_id=a-0f19817d4f7b4a32 raw_server_log_end
