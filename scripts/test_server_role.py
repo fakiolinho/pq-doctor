@@ -739,6 +739,16 @@ class ServerRoleProvenanceAndGateTests(unittest.TestCase):
         gate2 = h.server_consistency_gate({"row/key": valid_case({"K1": k1})}, run_id="r")
         self.assertEqual(gate2["evidence_or_source"], [])
 
+    def test_batch_s1_product_adapters_and_configs(self) -> None:
+        for pid in h.BATCH_S1_PRODUCTS:
+            self.assertIn(pid, h.PRODUCT_PORTS)
+            self.assertTrue((h.SERVER_ROLE_DIR / "products" / pid / "enable-tls.sh").is_file(), pid)
+            self.assertTrue(h.PRODUCT_MTLS_CONFIG.get(pid), pid)
+            self.assertEqual(h.find_group_overrides(h.harness_config_texts(pid)), [], pid)
+            h.assert_k_default_groups("K1", h.harness_config_texts(pid))
+        self.assertEqual(h.subject_port("tomcat"), 8443)
+        self.assertEqual(h.subject_preamble("caddy"), "direct")
+
     def test_interrupted_marker_preserves_run_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             run_dir = Path(tmp) / "run-123"

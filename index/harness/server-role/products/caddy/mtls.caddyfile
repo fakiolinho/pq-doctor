@@ -1,0 +1,13 @@
+{
+    auto_https off
+    admin off
+}
+https://:443 {
+    tls /harness/tls/tls.crt /harness/tls/tls.key {
+        client_auth {
+            mode require_and_verify
+            trust_pool file /harness/tls/ca.crt
+        }
+    }
+    respond "ok"
+}

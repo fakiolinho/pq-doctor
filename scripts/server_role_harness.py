@@ -153,10 +153,10 @@ PRODUCT_MARKERS = {
     "postgresql": ("database system is ready to accept connections",),
     "openssh": ("Server listening on",),
     "caddy": ("serving initial configuration", "Caddy serving", "server is listening"),
-    "traefik": ("Configuration loaded", "Starting provider", "Server listening"),
-    "envoy": ("starting main dispatch loop", "all dependencies initialized", "listener_0"),
+    "traefik": (),
+    "envoy": (),
     "tomcat": ("Server startup in", "Starting ProtocolHandler"),
-    "openlitespeed": ("litespeed", "listening", "LiteSpeed"),
+    "openlitespeed": (),
     "mysql": ("ready for connections",),
     "mariadb": ("ready for connections",),
     "redis": ("Ready to accept connections",),
@@ -189,7 +189,7 @@ PRODUCT_MTLS_CONFIG = {
     "apache-httpd": "mtls.conf",
     "haproxy": "mtls.cfg",
     "caddy": "mtls.caddyfile",
-    "traefik": "mtls-dynamic.yml",
+    "traefik": "mtls-traefik.yml",
     "envoy": "mtls.yaml",
     "tomcat": "mtls-server.xml",
     "openlitespeed": "mtls-httpd_config.conf",
@@ -5111,7 +5111,7 @@ def prestart_tls_subjects(ctx: "RunContext", lab: RowLab, product, case, row_key
             cert_dir=kwargs["cert_dir"], mtls=kwargs["mtls"], config_name=kwargs["config_name"],
         )
         return key, subj
-    workers = min(4 if product_id == "postgresql" else 10, max(1, len(specs)))
+    workers = min(4, max(1, len(specs)))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futs = [pool.submit(start_one, item) for item in specs]
         for fut in concurrent.futures.as_completed(futs):

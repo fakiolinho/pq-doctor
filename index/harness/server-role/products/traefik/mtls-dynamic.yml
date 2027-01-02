@@ -1,0 +1,24 @@
+tls:
+  certificates:
+    - certFile: /harness/tls/tls.crt
+      keyFile: /harness/tls/tls.key
+  options:
+    default:
+      clientAuth:
+        caFiles:
+          - /harness/tls/ca.crt
+        clientAuthType: RequireAndVerifyClientCert
+http:
+  routers:
+    catchall:
+      rule: "PathPrefix(`/`)"
+      entryPoints:
+        - websecure
+      service: noop
+      tls:
+        options: default
+  services:
+    noop:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:1"
