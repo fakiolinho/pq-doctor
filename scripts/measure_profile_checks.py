@@ -11,6 +11,7 @@ published 1.1.7 snapshot or package files.
 from __future__ import annotations
 
 import argparse
+import copy
 import fcntl
 import hashlib
 import json
@@ -42,6 +43,20 @@ GO_RUNTIME = "golang:1.27"
 GO_STACK = "Go 1.27.5 crypto/tls"
 HRR_RANDOM = bytes.fromhex("cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c")
 REPEATS = 3
+MLDSA_SIG_SCHEMES = {"0904": "ML-DSA-44", "0905": "ML-DSA-65", "0906": "ML-DSA-87"}
+DSA_SIG_SCHEMES = {"0202", "0402", "0502", "0602"}
+PQ_GROUP_NAMES = {
+    "X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024",
+    "MLKEM512", "MLKEM768", "MLKEM1024",
+}
+OPENSSL_DEFAULT_GROUPS = [
+    "X25519MLKEM768", "X25519", "SecP256r1", "SecP384r1", "SecP521r1",
+    "X448", "ffdhe2048", "ffdhe3072",
+]
+GO_DEFAULT_GROUPS = [
+    "X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM1024",
+    "SecP384r1", "SecP521r1", "X25519", "SecP256r1",
+]
 
 # Timing instrumentation (thread-local so worker threads do not mix counters).
 _TIMING_LOCAL = threading.local()
@@ -1587,6 +1602,13 @@ def parse_proxy_client_hello(marker: str) -> tuple[list[str], list[str]]:
     return convert(m.group(1)), convert(m.group(2))
 
 
+def parse_proxy_signature_algorithms(marker: str) -> list[str]:
+    m = re.search(r"client_signature_algorithms=(\S*)", str(marker or ""))
+    if not m:
+        return []
+    return [token.strip().lower() for token in m.group(1).split(",") if token.strip()]
+
+
 def parse_go_client_hello(text: str) -> tuple[list[str], bool]:
     supported: list[str] = []
     hrr = False
@@ -1929,6 +1951,7 @@ def run_handshake(
         reason = capability_reason or could_reason or fail_reason
         # Per-attempt C4-required ClientHello/HRR/negotiated-group fields.
         wire_supported, wire_shares = parse_proxy_client_hello(proxy_marker)
+        detail["wire_signature_algorithms"] = parse_proxy_signature_algorithms(proxy_marker)
         trace_supported: list[str] = []
         trace_shares: list[str] = []
         if peer == "openssl" and trace:
@@ -2083,6 +2106,287 @@ def check_payload(rows: list[dict[str, Any]], extra: dict[str, Any] | None = Non
     return payload
 
 
+def _set_peer_result(peer_row: dict[str, Any]) -> dict[str, Any]:
+    outcomes = [str(item.get("outcome") or ("pass" if item.get("passed") else "fail")) for item in (peer_row.get("runs") or [])]
+    if not outcomes:
+        peer_row["result"] = "not_tested"
+    elif "could_not_test" in outcomes:
+        peer_row["result"] = "could_not_test"
+    elif "not_tested" in outcomes:
+        peer_row["result"] = "not_tested" if all(value == "not_tested" for value in outcomes) else "could_not_test"
+    elif len(set(outcomes)) > 1:
+        peer_row["result"] = "unstable"
+    elif all(value == "pass" for value in outcomes):
+        peer_row["result"] = "pass"
+    else:
+        peer_row["result"] = "fail"
+    return peer_row
+
+
+def evaluate_k1_peers(peers: list[dict[str, Any]]) -> dict[str, Any]:
+    for peer_row in peers:
+        for run_item in peer_row.get("runs") or []:
+            prior = str(run_item.get("outcome") or "")
+            group = canonical_group(str(run_item.get("negotiated_group") or run_item.get("group") or ""))
+            run_item["negotiated_group"] = group
+            if prior == "could_not_test":
+                run_item["passed"] = False
+                continue
+            ok = bool(run_item.get("response_ok")) and group in PQ_GROUP_NAMES
+            run_item["passed"] = ok
+            run_item["outcome"] = "pass" if ok else "fail"
+            if not ok and not run_item.get("reason"):
+                run_item["reason"] = f"default handshake negotiated {group or 'no group'}, not hybrid/pure ML-KEM"[:400]
+        _set_peer_result(peer_row)
+    per_peer = {
+        str(peer_row.get("peer")): [
+            canonical_group(str(item.get("negotiated_group") or item.get("group") or ""))
+            for item in (peer_row.get("runs") or [])
+        ]
+        for peer_row in peers
+    }
+    all_groups = [group for groups in per_peer.values() for group in groups if group]
+    return check_payload(peers, {
+        "negotiated_group": all_groups[0] if all_groups else "",
+        "selected_groups": all_groups,
+        "peer_selected_groups": per_peer,
+        "server_groups": {"openssl": list(OPENSSL_DEFAULT_GROUPS), "go": list(GO_DEFAULT_GROUPS)},
+        "group_restriction": "none (reference servers use default groups)",
+        "wire_source": "server_side_and_proxy_wire",
+    })
+
+
+def evaluate_a1_peers(peers: list[dict[str, Any]]) -> dict[str, Any]:
+    all_sigs: list[str] = []
+    all_mldsa: list[str] = []
+    for peer_row in peers:
+        for run_item in peer_row.get("runs") or []:
+            prior = str(run_item.get("outcome") or "")
+            if prior == "could_not_test":
+                run_item["passed"] = False
+                continue
+            sigs = [str(s).lower() for s in (run_item.get("wire_signature_algorithms") or [])]
+            if not sigs:
+                run_item["passed"] = False
+                run_item["outcome"] = "could_not_test"
+                run_item["reason"] = "proxy ClientHello signature_algorithms not captured"
+                continue
+            mldsa = [MLDSA_SIG_SCHEMES[s] for s in sigs if s in MLDSA_SIG_SCHEMES]
+            for sig in sigs:
+                if sig not in all_sigs:
+                    all_sigs.append(sig)
+            for name in mldsa:
+                if name not in all_mldsa:
+                    all_mldsa.append(name)
+            ok = bool(mldsa)
+            run_item["passed"] = ok
+            run_item["outcome"] = "pass" if ok else "fail"
+            run_item["signature_algorithms_source"] = "proxy_wire_clienthello"
+            if not ok:
+                run_item["reason"] = "no ML-DSA signature algorithm offered in ClientHello (proxy capture)"
+        _set_peer_result(peer_row)
+    payload = check_payload(peers, {
+        "signature_algorithms": all_sigs,
+        "mldsa_signature_algorithms": all_mldsa,
+        "signature_algorithms_source": "proxy_wire_clienthello",
+        "derived_from": "K1",
+    })
+    if payload.get("result") == "fail" and not payload.get("reason"):
+        payload["reason"] = "no ML-DSA signature algorithm offered in ClientHello (proxy capture)"
+    return payload
+
+
+def evaluate_c1_from_k1(peers: list[dict[str, Any]]) -> dict[str, Any]:
+    import profile_1_1_overlay as overlay
+
+    as_of = os.environ.get("PQ_PROFILE_AS_OF") or time.strftime("%Y-%m-%d", time.gmtime())
+    per_peer_groups: dict[str, list[str]] = {}
+    for peer_row in peers:
+        groups: list[str] = []
+        for run_item in peer_row.get("runs") or []:
+            if str(run_item.get("outcome") or "") in ("could_not_test", "not_tested"):
+                continue
+            group = canonical_group(str(run_item.get("negotiated_group") or run_item.get("group") or ""))
+            if group:
+                groups.append(group)
+        per_peer_groups[str(peer_row.get("peer"))] = groups
+    all_groups = [group for groups in per_peer_groups.values() for group in groups]
+    evidence = [item for peer_row in peers for item in (peer_row.get("evidence") or [])]
+    repeats = min((int(peer_row.get("repeats") or 0) for peer_row in peers), default=0)
+    payload: dict[str, Any] = {
+        "result": "not_tested",
+        "evidence": evidence,
+        "peers": [
+            {
+                "stack": OPENSSL_STACK if peer_row.get("peer") == "openssl" else GO_STACK,
+                "result": "not_tested",
+                "evidence": peer_row.get("evidence") or [],
+            }
+            for peer_row in peers
+        ],
+        "repeats": repeats,
+        "controls_passed": True,
+        "runs": {str(peer_row.get("peer")): peer_row.get("runs") or [] for peer_row in peers},
+        "derived_from": "K1",
+        "source_check": "K1",
+        "as_of": as_of,
+        "catalog_version": "0.1.0",
+        "peer_selected_groups": per_peer_groups,
+        "selected_groups": all_groups,
+        "negotiated_group": all_groups[0] if all_groups else "",
+        "server_groups": {"openssl": list(OPENSSL_DEFAULT_GROUPS), "go": list(GO_DEFAULT_GROUPS)},
+        "group_restriction": "none (reference servers use default groups)",
+    }
+    empty = [peer for peer, groups in per_peer_groups.items() if not groups]
+    if empty:
+        payload["result"] = "could_not_test"
+        payload["reason"] = f"no negotiated group captured on default handshake for peer(s): {', '.join(empty)}"
+        return payload
+    unique_per_peer = {peer: sorted(set(groups)) for peer, groups in per_peer_groups.items()}
+    if any(len(groups) > 1 for groups in unique_per_peer.values()) or len({tuple(groups) for groups in unique_per_peer.values()}) > 1:
+        payload["result"] = "interop_gap"
+        payload["reason"] = "peers disagree on default negotiated group: " + json.dumps(unique_per_peer, sort_keys=True)
+        for peer_item in payload["peers"]:
+            peer_item["result"] = "interop_gap"
+        return payload
+    group = next(iter(next(iter(unique_per_peer.values()))))
+    resolver = overlay.TierResolver(as_of)
+    idx = resolver.add(overlay.NIST_NAMESPACE_TLS, group, use="ke-initiate")
+    results, catalog_version = resolver.run()
+    tier = results[idx] if 0 <= idx < len(results) else None
+    result, extra = overlay.tier_result(tier)
+    payload["result"] = result
+    payload["catalog_version"] = catalog_version
+    for key, value in extra.items():
+        if value is not None:
+            payload[key] = value
+    for peer_item in payload["peers"]:
+        peer_item["result"] = result
+    return payload
+
+
+def evaluate_c5_peers(peers: list[dict[str, Any]]) -> dict[str, Any]:
+    all_sigs: list[str] = []
+    all_groups: list[str] = []
+    for peer_row in peers:
+        for run_item in peer_row.get("runs") or []:
+            prior = str(run_item.get("outcome") or "")
+            if prior == "could_not_test":
+                run_item["passed"] = False
+                continue
+            sigs = [str(s).lower() for s in (run_item.get("wire_signature_algorithms") or [])]
+            groups = [canonical_group(str(g)) for g in (run_item.get("supported_groups") or [])]
+            for sig in sigs:
+                if sig not in all_sigs:
+                    all_sigs.append(sig)
+            for group in groups:
+                if group not in all_groups:
+                    all_groups.append(group)
+            dsa = sorted(sig for sig in sigs if sig in DSA_SIG_SCHEMES)
+            weak_groups = [
+                group for group in groups
+                if any(token in group.lower() for token in ("ffdhe1024", "ffdhe1536", "modp1024", "modp1536"))
+            ]
+            if dsa:
+                run_item["passed"] = False
+                run_item["outcome"] = "fail"
+                run_item["reason"] = "DSA offered or accepted"
+            elif weak_groups:
+                run_item["passed"] = False
+                run_item["outcome"] = "fail"
+                run_item["reason"] = "weak group offered or accepted: " + ", ".join(weak_groups)
+            else:
+                run_item["passed"] = False
+                run_item["outcome"] = "not_tested"
+                run_item["reason"] = "TLS 1.2 or IKE evidence not recorded (ClientHello shows no DSA or weak finite-field offer)"
+        _set_peer_result(peer_row)
+    outcomes = [str(peer_row.get("result") or "") for peer_row in peers]
+    if "fail" in outcomes:
+        result = "fail"
+    elif "could_not_test" in outcomes:
+        result = "could_not_test"
+    elif outcomes and all(value == "not_tested" for value in outcomes):
+        result = "not_tested"
+    elif outcomes and all(value == "pass" for value in outcomes):
+        result = "pass"
+    else:
+        result = "could_not_test"
+    reason = ""
+    if result == "fail":
+        reason = next(
+            (
+                str(run_item.get("reason"))
+                for peer_row in peers
+                for run_item in (peer_row.get("runs") or [])
+                if run_item.get("outcome") == "fail" and run_item.get("reason")
+            ),
+            "weak algorithm offered or accepted",
+        )
+    elif result == "not_tested":
+        reason = "TLS 1.2 or IKE evidence not recorded (ClientHello shows no DSA or weak finite-field offer)"
+    return check_payload(peers, {
+        "result": result,
+        "reason": reason,
+        "clienthello_measured": {
+            "signature_algorithms": all_sigs,
+            "supported_groups": all_groups,
+            "dsa_offered": any(sig in DSA_SIG_SCHEMES for sig in all_sigs),
+        },
+        "unmeasured_part": "TLS 1.2 handshake and IKE evidence are not measured by the fast pass",
+        "derived_from": "K1",
+    })
+
+
+def evaluate_a2_peers(peers: list[dict[str, Any]], certificate: dict[str, Any] | None = None) -> dict[str, Any]:
+    for peer_row in peers:
+        for run_item in peer_row.get("runs") or []:
+            prior = str(run_item.get("outcome") or "")
+            if prior == "could_not_test":
+                run_item["passed"] = False
+                continue
+            group = canonical_group(str(run_item.get("negotiated_group") or run_item.get("group") or ""))
+            ok = bool(run_item.get("response_ok")) and bool(group)
+            run_item["passed"] = ok
+            run_item["outcome"] = "pass" if ok else "fail"
+            if not ok and not run_item.get("reason"):
+                run_item["reason"] = "all-ML-DSA chain handshake did not complete"
+        _set_peer_result(peer_row)
+    peer_results = [str(peer_row.get("result") or "") for peer_row in peers]
+    if peer_results and all(value == "pass" for value in peer_results):
+        result = "pass"
+    elif peer_results and all(value == "fail" for value in peer_results):
+        result = "fail"
+    elif any(value == "pass" for value in peer_results) and any(value == "fail" for value in peer_results):
+        result = "interop_gap"
+    elif any(value == "could_not_test" for value in peer_results):
+        result = "could_not_test"
+    else:
+        result = "fail"
+    reason = ""
+    if result == "interop_gap":
+        reason = "peers disagree on all-ML-DSA chain completion: " + ", ".join(
+            f"{peer_row.get('peer')}={peer_row.get('result')}" for peer_row in peers
+        )
+    elif result in ("fail", "could_not_test"):
+        reason = next(
+            (
+                str(run_item.get("reason"))
+                for peer_row in peers
+                for run_item in (peer_row.get("runs") or [])
+                if run_item.get("reason")
+            ),
+            "all-ML-DSA chain handshake failed",
+        )
+    extra: dict[str, Any] = {
+        "result": result,
+        "reason": reason,
+        "peers_disagree": result == "interop_gap",
+    }
+    if certificate:
+        extra["certificate"] = certificate
+    return check_payload(peers, extra)
+
+
 def profile_control_file() -> Path:
     override = os.environ.get("PQ_PROFILE_CONTROL_FILE")
     if override:
@@ -2156,7 +2460,7 @@ def measure_row(
 ) -> dict[str, Any]:
     if case.get("harness") != "client-tls" or case.get("role") != "client":
         raise SystemExit("measure_profile_checks currently supports client-tls client rows")
-    selected = [str(c).lower() for c in (checks or ["k2", "k3", "a5", "a6"])]
+    selected = [str(c).lower() for c in (checks or ["k1", "k2", "k3", "a5", "a6", "a1", "a2", "c1", "c5"])]
     image = str(case["platform"])
     if not image:
         raise SystemExit("case has no platform image")
@@ -2184,12 +2488,72 @@ def measure_row(
         k3_peers: list[dict[str, Any]] = []
         a5_peers: list[dict[str, Any]] = []
         a6_cases: dict[str, Any] = {}
+        default_peers: list[dict[str, Any]] = []
+        a2_peers: list[dict[str, Any]] = []
         k2 = existing.get("pq_only_handshake") if isinstance(existing.get("pq_only_handshake"), dict) else None
         k3 = existing.get("retry_handshake") if isinstance(existing.get("retry_handshake"), dict) else None
         a5 = existing.get("mtls_handshake") if isinstance(existing.get("mtls_handshake"), dict) else None
+        k1 = existing.get("default_handshake") if isinstance(existing.get("default_handshake"), dict) else None
+        a1 = existing.get("client_signature_algorithms") if isinstance(existing.get("client_signature_algorithms"), dict) else None
+        a2 = existing.get("mldsa_chain_handshake") if isinstance(existing.get("mldsa_chain_handshake"), dict) else None
+        c1 = existing.get("classical_tier") if isinstance(existing.get("classical_tier"), dict) else None
+        c5 = existing.get("mitigate_now") if isinstance(existing.get("mitigate_now"), dict) else None
         k2_override = profile_control_failure("K2") if "k2" in selected else ""
         k3_override = profile_control_failure("K3") if "k3" in selected else ""
         a5_override = profile_control_failure("A5") if "a5" in selected else ""
+        k1_override = profile_control_failure("K1") if "k1" in selected else ""
+        a1_override = profile_control_failure("A1") if "a1" in selected else ""
+        a2_override = profile_control_failure("A2") if "a2" in selected else ""
+        c1_override = profile_control_failure("C1") if "c1" in selected else ""
+        c5_override = profile_control_failure("C5") if "c5" in selected else ""
+        if any(c in selected for c in ("k1", "a1", "c1", "c5")):
+            # K1/A1/C1/C5 share the default handshake against unrestricted reference servers.
+            default_peers = [
+                run_handshake(
+                    lab, check_id="K1", peer="openssl", client_image=image,
+                    client_command=client_command, cert_dir=CLASSICAL_REF_DIR,
+                    ca=CLASSICAL_REF_CA, mode="plain", repeats=repeats,
+                ),
+                run_handshake(
+                    lab, check_id="K1", peer="go", client_image=image,
+                    client_command=client_command, cert_dir=CLASSICAL_REF_DIR,
+                    ca=CLASSICAL_REF_CA, mode="plain", repeats=repeats,
+                ),
+            ]
+            if "k1" in selected:
+                k1 = control_failure_payload(k1_override, result) if k1_override else evaluate_k1_peers(copy.deepcopy(default_peers))
+            if "a1" in selected:
+                a1 = control_failure_payload(a1_override, result) if a1_override else evaluate_a1_peers(copy.deepcopy(default_peers))
+            if "c1" in selected:
+                c1 = control_failure_payload(c1_override, result) if c1_override else evaluate_c1_from_k1(copy.deepcopy(default_peers))
+            if "c5" in selected:
+                c5 = control_failure_payload(c5_override, result) if c5_override else evaluate_c5_peers(copy.deepcopy(default_peers))
+        if "a2" in selected:
+            if a2_override:
+                a2 = control_failure_payload(a2_override, result)
+            else:
+                cert_dir = ROOT / "index" / "harness" / "tls" / "mldsa"
+                go_dir = lab.tmp_path / "a2-go"
+                go_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(cert_dir / "leaf.crt", go_dir / "leaf.crt")
+                shutil.copy2(cert_dir / "ca.crt", go_dir / "ca.crt")
+                convert_go_key(cert_dir / "leaf.key", go_dir / "leaf.key")
+                a2_peers = [
+                    run_handshake(
+                        lab, check_id="A2", peer="openssl", client_image=image,
+                        client_command=client_command, cert_dir=cert_dir,
+                        ca=cert_dir / "ca.crt", mode="plain", repeats=repeats,
+                    ),
+                    run_handshake(
+                        lab, check_id="A2", peer="go", client_image=image,
+                        client_command=client_command, cert_dir=go_dir,
+                        ca=go_dir / "ca.crt", mode="plain", repeats=repeats,
+                    ),
+                ]
+                a2 = evaluate_a2_peers(
+                    a2_peers,
+                    certificate_record(cert_dir / "leaf.crt", cert_dir / "ca.crt", "ML-DSA-65 all-ML-DSA chain"),
+                )
         if "k2" in selected:
             if k2_override:
                 k2 = control_failure_payload(k2_override, result)
@@ -2402,7 +2766,7 @@ def measure_row(
             lab.close()
 
     commit = evidence_commit()
-    for payload in (k2, k3, a5):
+    for payload in (k1, k2, k3, a5, a1, a2, c1, c5):
         if isinstance(payload, dict):
             payload.setdefault("evidence_commit", commit)
     if "a6" in selected:
@@ -2438,6 +2802,8 @@ def measure_row(
         add("K2", k2_peers)
         add("K3", k3_peers)
         add("A5", a5_peers)
+        add("K1", default_peers)
+        add("A2", a2_peers)
         for name in ("all_mldsa_44", "all_mldsa_65", "all_mldsa_87"):
             peers_runs = (a6_cases.get(name) or {}).get("runs") or {}
             for peer_name, runs in peers_runs.items():
@@ -2445,7 +2811,7 @@ def measure_row(
                 if run_item is not None:
                     summary[f"A6-{name}:{peer_name}"] = bool(run_item.get("passed"))
         return summary
-    if any((k2_peers, k3_peers, a5_peers, a6_cases)):
+    if any((k2_peers, k3_peers, a5_peers, a6_cases, default_peers, a2_peers)):
         repetitions = [
             {
                 "attempt": attempt,
@@ -2485,9 +2851,14 @@ def measure_row(
         "case_key": str(result.get("key")),
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "pq_only_offer": pq_only_offer,
+        "default_handshake": k1,
         "pq_only_handshake": k2,
         "retry_handshake": k3,
         "mtls_handshake": a5,
+        "client_signature_algorithms": a1,
+        "mldsa_chain_handshake": a2,
+        "classical_tier": c1,
+        "mitigate_now": c5,
         "signature_cases": signature_cases,
         "controls": {
             "positive_pq": {"passed": controls.get("positive_pq", {}).get("passed"), "evidence": rel(controls_dir / "controls.json")},
@@ -2515,7 +2886,7 @@ def measure_row(
         stored["profile_controls"] = {
             "evidence": rel(profile_controls),
             "failed_checks": [
-                cid for cid in ("K2", "K3", "A5", "A6") if profile_control_failure(cid)
+                cid for cid in ("K1", "K2", "K3", "A5", "A6", "A1", "A2", "C1", "C5") if profile_control_failure(cid)
             ],
         }
     evidence_files: list[dict[str, Any]] = []
@@ -2536,7 +2907,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case-key", required=True)
     parser.add_argument("--out-root", type=Path, default=ROOT / "index" / "results" / "evidence" / "profile-checks-v2")
-    parser.add_argument("--checks", default="k2,k3,a5,a6")
+    parser.add_argument("--checks", default="k1,k2,k3,a5,a6,a1,a2,c1,c5")
     args = parser.parse_args()
     products = lib.load_products()
     product, case = lib.find_case(products, args.case_key)

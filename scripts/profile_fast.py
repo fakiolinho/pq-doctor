@@ -40,9 +40,19 @@ OVERLAY_DIR = overlay.OVERLAY_DIR
 V2_DIR = overlay.STAGED_V2_DIR
 P11_DIR = overlay.STAGED_11_DIR
 PEER_IMAGES = {"openssl": mpc.OPENSSL_IMAGE, "go": mpc.GO_RUNTIME}
-CHECKS = ("K2", "K3", "A5", "A6", "A3", "C4", "C6")
-V2_FIELDS = {"K2": "pq_only_handshake", "K3": "retry_handshake", "A5": "mtls_handshake"}
+CHECKS = ("K1", "K2", "K3", "A5", "A6", "A1", "A2", "A3", "C4", "C6", "C1", "C5")
+V2_FIELDS = {
+    "K1": "default_handshake",
+    "K2": "pq_only_handshake",
+    "K3": "retry_handshake",
+    "A5": "mtls_handshake",
+    "A1": "client_signature_algorithms",
+    "A2": "mldsa_chain_handshake",
+    "C1": "classical_tier",
+    "C5": "mitigate_now",
+}
 P11_FIELDS = {"A3": "a3_p384_chain", "C4": "c4_classical_fallback", "C6": "c6_interim_path"}
+V2_CHECK_IDS = tuple(V2_FIELDS) + ("A6",)
 
 
 def now() -> str:
@@ -753,7 +763,16 @@ def current_row_values(prep: Prepared, key: str) -> tuple[dict[str, str], dict[s
             p11.update(rp)
     present = bool(v2 or p11)
     values: dict[str, str] = {}
-    for cid, field in (("K2", "pq_only_handshake"), ("K3", "retry_handshake"), ("A5", "mtls_handshake")):
+    for cid, field in (
+        ("K1", "default_handshake"),
+        ("K2", "pq_only_handshake"),
+        ("K3", "retry_handshake"),
+        ("A5", "mtls_handshake"),
+        ("A1", "client_signature_algorithms"),
+        ("A2", "mldsa_chain_handshake"),
+        ("C1", "classical_tier"),
+        ("C5", "mitigate_now"),
+    ):
         payload = v2.get(field) if isinstance(v2.get(field), dict) else {}
         values[cid] = str(payload.get("result") or "could_not_test") if v2 else "could_not_test"
     cases = v2.get("signature_cases") if isinstance(v2.get("signature_cases"), dict) else {}
@@ -936,7 +955,7 @@ def process_row(
             for cid, field in P11_FIELDS.items()
         }
     else:
-        v2_ok = _v2_reusable(existing_v2, provs) if not force else {cid: False for cid in ("K2", "K3", "A5", "A6")}
+        v2_ok = _v2_reusable(existing_v2, provs) if not force else {cid: False for cid in V2_CHECK_IDS}
         p11_ok = _p11_reusable(existing_p11, provs) if not force else {cid: False for cid in ("A3", "C4", "C6")}
         if force_checks:
             for cid in force_checks:
@@ -944,7 +963,7 @@ def process_row(
                     v2_ok[cid] = False
                 if cid in p11_ok:
                     p11_ok[cid] = False
-    missing_v2 = [cid for cid in ("K2", "K3", "A5", "A6") if not v2_ok[cid]]
+    missing_v2 = [cid for cid in V2_CHECK_IDS if not v2_ok[cid]]
     missing_p11 = [cid for cid in ("A3", "C4", "C6") if not p11_ok[cid]]
     reused = [cid for cid in CHECKS if cid not in missing_v2 and cid not in missing_p11]
     outcome: dict[str, Any] = {
