@@ -1,0 +1,80 @@
+{
+  "worker": "0",
+  "network": "pq-worker-0",
+  "servers": [
+    {
+      "config_hash": "d3783ad3e09e44fcafbffcc5",
+      "name": "pq-worker0-srv-openssl-2",
+      "peer": "openssl",
+      "command": "openssl s_server -accept 8443 -cert /tls/leaf.crt -key /tls/leaf.key -tls1_3 -WWW -trace -msg -no_ticket -no_cache",
+      "config": {
+        "peer": "openssl",
+        "cert_dir_hash": "43efcf554856f4db517d22648febf89cf3c73d2c01307d58d5d1656457dd7a41",
+        "www_hash": "2d976118853e00d36a40ac99e7911e9fcc2660742ef2cc8750e96df3979f25a4",
+        "groups": "",
+        "mtls": false,
+        "sigalgs": "",
+        "tickets": "disabled",
+        "session_cache": "disabled"
+      },
+      "served": [
+        {
+          "cell": "wolfssl/5.9/client/default/alpine",
+          "check_id": "A2",
+          "attempt": 1,
+          "attempt_id": "a-0350f955714f459c"
+        },
+        {
+          "cell": "wolfssl/5.9/client/default/alpine",
+          "check_id": "A2",
+          "attempt": 2,
+          "attempt_id": "a-bdfe732cbdc34695"
+        },
+        {
+          "cell": "wolfssl/5.9/client/default/alpine",
+          "check_id": "A2",
+          "attempt": 3,
+          "attempt_id": "a-09b53b696ec04de2"
+        }
+      ],
+      "started_at": "2027-01-02T12:35:17Z"
+    },
+    {
+      "config_hash": "f538966bb7319df6609eab3f",
+      "name": "pq-worker0-srv-go-4",
+      "peer": "go",
+      "command": "/reference_server /tls/leaf.crt /tls/leaf.key /tls/ca.crt plain",
+      "config": {
+        "peer": "go",
+        "cert_dir_hash": "a599b43a696bc7adf70c9b5404698dc867ae8a9f9b38a1feeb4814980d0e9d56",
+        "cert_name": "leaf.crt",
+        "key_name": "leaf.key",
+        "ca_name": "ca.crt",
+        "mode": "plain",
+        "server_binary": "aedaf7387755147afea5bf843ed216d763b0f4c8d601258e3b457fad7ae2269e",
+        "tickets": "disabled"
+      },
+      "served": [
+        {
+          "cell": "wolfssl/5.9/client/default/alpine",
+          "check_id": "A2",
+          "attempt": 1,
+          "attempt_id": "a-cd6ffb1611cf4ca7"
+        },
+        {
+          "cell": "wolfssl/5.9/client/default/alpine",
+          "check_id": "A2",
+          "attempt": 2,
+          "attempt_id": "a-ede27a38eb724fdb"
+        },
+        {
+          "cell": "wolfssl/5.9/client/default/alpine",
+          "check_id": "A2",
+          "attempt": 3,
+          "attempt_id": "a-a9c6526220ee4a3d"
+        }
+      ],
+      "started_at": "2027-01-02T12:35:24Z"
+    }
+  ]
+}

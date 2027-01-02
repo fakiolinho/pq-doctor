@@ -1,0 +1,61 @@
+{
+  "key": "openssl/3.3/client/default/alpine",
+  "worker": 1,
+  "started_at": "2027-01-02T12:12:37Z",
+  "reused": [
+    "K2",
+    "K3",
+    "A5",
+    "A6",
+    "A3",
+    "C4",
+    "C6"
+  ],
+  "ran": [
+    "K1",
+    "A1",
+    "A2",
+    "C1",
+    "C5"
+  ],
+  "timing": {
+    "categories": {
+      "client_container_start": 0.1788,
+      "client_start": 0.8306,
+      "handshake": 2.3628,
+      "server_logs": 0.2577,
+      "tcp_connect": 0.0111,
+      "tls_handshake": 0.4758,
+      "wait": 0.7208
+    },
+    "by_check": {
+      "A2": {
+        "categories": {
+          "handshake": 1.2822,
+          "server_logs": 0.1343,
+          "wait": 0.397
+        },
+        "total": 1.8135
+      },
+      "K1": {
+        "categories": {
+          "handshake": 1.0806,
+          "server_logs": 0.1233,
+          "wait": 0.3237
+        },
+        "total": 1.5276
+      }
+    },
+    "event_count": 73
+  },
+  "wall_seconds": 23.36,
+  "ok": true,
+  "retry_checks": [
+    "A1",
+    "A2",
+    "C1",
+    "C5",
+    "K1"
+  ],
+  "start_limit_used": 5.0
+}

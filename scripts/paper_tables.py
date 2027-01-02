@@ -41,6 +41,14 @@ def build_tables(latest: dict[str, Any] | None = None) -> dict[str, Any]:
     products = lib.load_products()
     by_id = {str(p["id"]): p for p in products}
     rows = [row for row in latest.get("results", []) if isinstance(row, dict)]
+    # Read levels through the one shared rule in checks.yaml; presentation-only
+    # table columns stay derived from the mapped row payload.
+    row_levels = {
+        str(row.get("key")): index_profile.compute_levels(
+            row.get("checks") or {}, role=str(row.get("role") or ""),
+        )
+        for row in rows
+    }
     transport = [
         row for row in rows
         if lib.measurement_kind(by_id.get(str(row.get("id")), {})) != "transaction-signatures"

@@ -1,0 +1,67 @@
+{
+  "key": "openssl/3.3/client/default/alpine",
+  "worker": 0,
+  "started_at": "2027-01-02T09:40:27Z",
+  "reused": [],
+  "ran": [
+    "K2",
+    "K3",
+    "A5",
+    "A6",
+    "A3",
+    "C4",
+    "C6"
+  ],
+  "timing": {
+    "categories": {
+      "client_container_start": 18.6489,
+      "client_start": 4.302,
+      "handshake": 8.2382,
+      "server_logs": 0.0303,
+      "tcp_connect": 0.4065,
+      "tls_handshake": 0.9495,
+      "wait": 0.7794
+    },
+    "by_check": {
+      "A5": {
+        "categories": {
+          "handshake": 3.9657,
+          "server_logs": 0.0027,
+          "wait": 0.3196
+        },
+        "total": 4.288
+      },
+      "A5-control": {
+        "categories": {
+          "handshake": 0.702,
+          "server_logs": 0.0058,
+          "wait": 0.062
+        },
+        "total": 0.7698
+      },
+      "K2": {
+        "categories": {
+          "handshake": 2.927,
+          "server_logs": 0.0198,
+          "wait": 0.3433
+        },
+        "total": 3.2901
+      },
+      "K3-preflight": {
+        "categories": {
+          "handshake": 0.6435,
+          "server_logs": 0.0021,
+          "wait": 0.0546
+        },
+        "total": 0.7001
+      }
+    },
+    "event_count": 73
+  },
+  "wall_seconds": 67.51,
+  "ok": false,
+  "retry_checks": [],
+  "start_limit_used": 5.0,
+  "error": "Command '['docker', 'exec', '-i', 'pq-worker0-proxy-1', 'sh', '-c', 'cat > /tmp/pq-proxy/current.json.tmp && mv /tmp/pq-proxy/current.json.tmp /tmp/pq-proxy/current.json']' returned non-zero exit status 1.",
+  "trace_tail": ""
+}

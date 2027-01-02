@@ -1,0 +1,91 @@
+{
+  "key": "ruby/3.1/client/default/debian",
+  "worker": 4,
+  "started_at": "2027-01-02T09:33:55Z",
+  "reused": [],
+  "ran": [
+    "K2",
+    "K3",
+    "A5",
+    "A6",
+    "A3",
+    "C4",
+    "C6"
+  ],
+  "timing": {
+    "categories": {
+      "client_container_start": 24.4469,
+      "client_start": 11.8506,
+      "handshake": 30.5152,
+      "server_logs": 0.6825,
+      "tcp_connect": 5.9185,
+      "tls_handshake": 3.7702,
+      "wait": 1.889
+    },
+    "by_check": {
+      "A5": {
+        "categories": {
+          "handshake": 8.7994,
+          "server_logs": 0.1552,
+          "wait": 0.3417
+        },
+        "total": 9.2963
+      },
+      "A5-control": {
+        "categories": {
+          "handshake": 1.7766,
+          "server_logs": 0.0055,
+          "wait": 0.0979
+        },
+        "total": 1.88
+      },
+      "A6-all_mldsa_44": {
+        "categories": {
+          "handshake": 4.6809,
+          "server_logs": 0.0879,
+          "wait": 0.3754
+        },
+        "total": 5.1442
+      },
+      "A6-all_mldsa_65": {
+        "categories": {
+          "handshake": 5.0668,
+          "server_logs": 0.0878,
+          "wait": 0.3818
+        },
+        "total": 5.5364
+      },
+      "A6-all_mldsa_87": {
+        "categories": {
+          "handshake": 5.1225,
+          "server_logs": 0.3002,
+          "wait": 0.3301
+        },
+        "total": 5.7527
+      },
+      "K2": {
+        "categories": {
+          "handshake": 4.3621,
+          "server_logs": 0.0041,
+          "wait": 0.3117
+        },
+        "total": 4.6779
+      },
+      "K3-preflight": {
+        "categories": {
+          "handshake": 0.7068,
+          "server_logs": 0.0419,
+          "wait": 0.0504
+        },
+        "total": 0.7991
+      }
+    },
+    "event_count": 181
+  },
+  "wall_seconds": 122.6,
+  "ok": false,
+  "retry_checks": [],
+  "start_limit_used": 5.0,
+  "error": "command failed (1): docker cp /private/var/folders/t7/l99vc0ds0y76v58240qpl08w0000gn/T/pq-profile-v2-hqbo0mhy/client-tls/. pq-worker4-client-22:/harness/tls\n\ntime=\"2027-01-02T11:35:49+02:00\" level=error msg=\"Can't add file /private/var/folders/t7/l99vc0ds0y76v58240qpl08w0000gn/T/pq-profile-v2-hqbo0mhy/client-tls/. to tar: io: read/write on closed pipe\"\nCannot connect to the Docker daemon at unix:///Users/marios/.docker/run/docker.sock. Is the docker daemon running?\n",
+  "trace_tail": ""
+}
