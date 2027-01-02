@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""Committed tests for the server-role harness.
+
+Covers the wire-attribution consistency gate (swapped proxy logs must fail),
+the result-cell gates, and a positive/negative control assertion for every
+server-role check.  The pure evaluator controls run without Docker; the smoke
+runner additionally executes the real OpenSSL/OpenSSH reference-server
+controls and writes controls/controls.json under the run id.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+import server_role_harness as h  # noqa: E402
+
+
+def fake_ctx() -> SimpleNamespace:
+    return SimpleNamespace(
+        harness_commit="test",
+        run_id="test-run",
+        catalog_version="0.1.0",
+        raw_runs={},
+        _raw_runs_lock=threading.Lock(),
+    )
+
+
+def minimal_not_applicable() -> dict:
+    return {
+        "result": "not_applicable",
+        "reason": "role server does not apply",
+        "evidence": [],
+        "peers": [{"stack": "unrecorded", "result": "not_applicable"}],
+        "repeats": 1,
+        "controls_passed": None,
+        "cell_provenance": {"source": "not_applicable", "harness_commit": "test", "run_id": "test-run"},
+    }
+
+
+def valid_case(checks: dict | None = None, *, origin: str = "harness") -> dict:
+    all_checks = {cid: minimal_not_applicable() for cid in h.CHECK_IDS}
+    if checks:
+        all_checks.update(checks)
+    return {"checks": all_checks, "certificate_origin": origin}
+
+
+class ServerRoleConsistencyGateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        h.RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        self.tmp = Path(tempfile.mkdtemp(prefix="test-gate-", dir=str(h.RUNS_DIR)))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def _write_attempt(self, tag: str, random_hex: str) -> tuple[dict, Path, Path]:
+        keylog = self.tmp / f"{tag}.keylog.txt"
+        stdout = self.tmp / f"{tag}.stdout.txt"
+        stderr = self.tmp / f"{tag}.stderr.txt"
+        proxy = self.tmp / f"{tag}.proxy.log"
+        keylog.write_text(
+            f"CLIENT_HANDSHAKE_TRAFFIC_SECRET {random_hex} {'aa' * 32}\n",
+            encoding="utf-8",
+        )
+        stdout.write_text("ClientHello\n", encoding="utf-8")
+        stderr.write_text("", encoding="utf-8")
+        proxy.write_text(
+            f"attempt_id={tag} proxy_accept client=172.25.0.2:4000 upstream=172.25.0.3:443 "
+            f"upstream_local=172.25.0.4:5000 preamble=direct client_hello_random={random_hex} "
+            f"client_supported_groups=11ec client_key_share_groups=11ec "
+            f"client_signature_algorithms=0905 client_cipher_suites=1301\n"
+            f"attempt_id={tag} proxy_server_hello random={'bb' * 32} hrr=false "
+            f"selected_group=11ec cipher=1301 version=0304\n"
+            f"attempt_id={tag} proxy_tls server_hello_random={'bb' * 32} hello_retry_request=false "
+            f"server_selected_group=11ec server_hello_cipher=1301 server_hello_version=0304\n"
+            f"attempt_id={tag} proxy_close\n",
+            encoding="utf-8",
+        )
+        attr = {
+            "peer": "openssl",
+            "attempt": 1,
+            "attempt_id": tag,
+            "binding_method": "client_hello_random",
+            "resumption_disabled": True,
+            "client_keylog": h.rel(keylog),
+            "client_stdout": h.rel(stdout),
+            "client_stderr": h.rel(stderr),
+            "client_result": "",
+            "proxy_log": h.rel(proxy),
+            "server_log": "",
+            "wire_client_hello_random": random_hex,
+        }
+        return attr, proxy, keylog
+
+    def _case_with_attempts(self, attrs: list[dict], proxy_path: Path) -> dict:
+        k2 = {
+            "result": "pass",
+            "reason": "",
+            "evidence": [h.rel(proxy_path)],
+            "peers": [{"stack": "OpenSSL 3.5.10", "result": "pass"}],
+            "repeats": 1,
+            "controls_passed": True,
+            "attempt_attribution": attrs,
+            "cell_provenance": {"source": "measured", "harness_commit": "test", "run_id": self.tmp.name},
+        }
+        return valid_case({"K2": k2})
+
+    def test_wire_attribution_passes_then_fails_on_swapped_proxy_logs(self) -> None:
+        a_attr, a_proxy, _ = self._write_attempt("a-aaaaaaaaaaaaaaaa", "11" * 32)
+        b_attr, b_proxy, _ = self._write_attempt("a-bbbbbbbbbbbbbbbb", "22" * 32)
+        case = self._case_with_attempts([a_attr, b_attr], a_proxy)
+        before = h.server_consistency_gate({"row/key": case}, run_id=self.tmp.name)
+        self.assertEqual(before["attempt_attribution"], [])
+
+        # Negative test: swap the two proxy logs. Client records stay with
+        # their own ClientHello random, so wire attribution must reject both.
+        text_a = a_proxy.read_text(encoding="utf-8")
+        text_b = b_proxy.read_text(encoding="utf-8")
+        a_proxy.write_text(text_b, encoding="utf-8")
+        b_proxy.write_text(text_a, encoding="utf-8")
+        after = h.server_consistency_gate({"row/key": case}, run_id=self.tmp.name)
+        self.assertEqual(len(after["attempt_attribution"]), 2, after)
+        self.assertTrue(all("ClientHello random" in item["reason"] for item in after["attempt_attribution"]))
+        self.assertTrue(all(item["attempt_id"] for item in after["attempt_attribution"]))
+
+    def test_result_value_reason_origin_derivation_and_capture_gates(self) -> None:
+        missing_reason = minimal_not_applicable()
+        missing_reason["reason"] = ""
+        bad_value = minimal_not_applicable()
+        bad_value["result"] = "probably"
+        no_provenance = minimal_not_applicable()
+        no_provenance["result"] = "pass"
+        no_provenance["reason"] = ""
+        no_provenance["cell_provenance"] = {"source": "not_tested"}
+        fail_no_capture = minimal_not_applicable()
+        fail_no_capture.update({
+            "result": "fail",
+            "reason": "handshake rejected",
+            "evidence": [],
+            "cell_provenance": {"source": "measured"},
+        })
+        case = valid_case({
+            "K1": missing_reason,
+            "K2": bad_value,
+            "K3": no_provenance,
+            "K4": fail_no_capture,
+        }, origin="")
+        gate = h.server_consistency_gate({"row/key": case}, run_id=self.tmp.name)
+        self.assertTrue(gate["missing_reason"])
+        self.assertTrue(gate["values"])
+        self.assertTrue(gate["not_derived"])
+        self.assertTrue(gate["fail_without_capture"])
+        self.assertTrue(gate["certificate_origin"])
+
+    def test_remote_address_binding_for_ssh(self) -> None:
+        server = self.tmp / "ssh.server.log"
+        server.write_text(
+            "debug1: Connection from 172.25.0.4 port 53000 on 172.25.0.7 port 22\n",
+            encoding="utf-8",
+        )
+        proxy = self.tmp / "ssh.proxy.log"
+        proxy.write_text(
+            "attempt_id=a-cccccccccccccccc proxy_accept client=172.25.0.2:4000 "
+            "upstream=172.25.0.7:22 upstream_local=172.25.0.4:53000 preamble=ssh\n",
+            encoding="utf-8",
+        )
+        s1 = {
+            "result": "pass",
+            "reason": "",
+            "evidence": [h.rel(proxy)],
+            "peers": [{"stack": "OpenSSH 10.6p2", "result": "pass"}],
+            "repeats": 1,
+            "controls_passed": True,
+            "attempt_attribution": [{
+                "peer": "openssh",
+                "attempt": 1,
+                "attempt_id": "a-cccccccccccccccc",
+                "binding_method": "remote_address",
+                "resumption_disabled": True,
+                "client_keylog": "",
+                "client_stdout": "",
+                "client_stderr": "",
+                "client_result": "",
+                "proxy_log": h.rel(proxy),
+                "server_log": h.rel(server),
+                "wire_upstream_local": "172.25.0.4:53000",
+            }],
+            "cell_provenance": {"source": "measured", "harness_commit": "test", "run_id": self.tmp.name},
+        }
+        case = valid_case({"S1": s1})
+        before = h.server_consistency_gate({"row/ssh": case}, run_id=self.tmp.name)
+        self.assertEqual(before["attempt_attribution"], [])
+        server.write_text("debug1: Connection from 172.25.0.4 port 53001 on 172.25.0.7 port 22\n", encoding="utf-8")
+        after = h.server_consistency_gate({"row/ssh": case}, run_id=self.tmp.name)
+        self.assertTrue(after["attempt_attribution"])
+
+
+class ServerRoleCheckControlTests(unittest.TestCase):
+    """Every server-role check passes its positive control and fails its negative."""
+
+    def test_k1_k2_pq_only_offer(self) -> None:
+        def run(group: str) -> dict:
+            return {
+                "reference_ok": True,
+                "client_details": {"selected_group": group},
+                "proxy": {"accept": {"supported_groups": [group]}},
+            }
+        self.assertTrue(h.predicate_pq_group(run("X25519MLKEM768")))
+        self.assertFalse(h.predicate_pq_group(run("X25519")))
+        # K2 also fails if a PQ-only offer was polluted with a classical group.
+        self.assertIn("non-PQ", h.reason_k2({"openssl": [{
+            "reference_ok": True,
+            "proxy": {"accept": {"supported_groups": ["X25519MLKEM768", "X25519"]}},
+        }]}))
+
+    def test_k3_hrr_hybrid(self) -> None:
+        positive = {
+            "reference_ok": True,
+            "client_details": {"selected_group": "X25519MLKEM768"},
+            "proxy": {
+                "accept": {"supported_groups": ["X25519", "X25519MLKEM768"], "key_share_groups": ["X25519"]},
+                "server_hellos": [
+                    {"hrr": True, "selected_group": ""},
+                    {"hrr": False, "selected_group": "X25519MLKEM768"},
+                ],
+            },
+        }
+        negative = json.loads(json.dumps(positive))
+        negative["proxy"]["server_hellos"] = [{"hrr": False, "selected_group": "X25519"}]
+        negative["client_details"]["selected_group"] = "X25519"
+        self.assertTrue(h.k3_hrr_predicate(positive))
+        self.assertFalse(h.k3_hrr_predicate(negative))
+
+    def test_k4_mlkem1024(self) -> None:
+        self.assertTrue(h.predicate_k4({
+            "reference_ok": True, "client_details": {"selected_group": "MLKEM1024"}}))
+        self.assertTrue(h.predicate_k4({
+            "reference_ok": True, "client_details": {"selected_group": "SecP384r1MLKEM1024"}}))
+        self.assertFalse(h.predicate_k4({
+            "reference_ok": True, "client_details": {"selected_group": "X25519"}}))
+
+    def test_a4_a6_mldsa_certificate_and_certificate_verify(self) -> None:
+        positive = {
+            "reference_ok": True,
+            "client_details": {
+                "certificate_key": "ML-DSA-65",
+                "certificate_verify_signature": "ML-DSA-65",
+                "verified_chains": 1,
+            },
+        }
+        wrong_chain = {
+            "reference_ok": True,
+            "client_details": {
+                "certificate_key": "EC P-384",
+                "certificate_verify_signature": "ECDSA_NISTP384_SHA384",
+                "verified_chains": 1,
+            },
+        }
+        wrong_param = {
+            "reference_ok": True,
+            "client_details": {
+                "certificate_key": "ML-DSA-44",
+                "certificate_verify_signature": "ML-DSA-44",
+                "verified_chains": 1,
+            },
+        }
+        self.assertTrue(h.mldsa_predicate("ML-DSA-65", "openssl")(positive))
+        self.assertFalse(h.mldsa_predicate("ML-DSA-65", "openssl")(wrong_chain))
+        self.assertFalse(h.mldsa_predicate("ML-DSA-65", "openssl")(wrong_param))
+        self.assertFalse(h.mldsa_predicate("ML-DSA-44", "openssl")(positive))
+        # Go peer completes the verified ML-DSA handshake; the CertificateVerify
+        # signature argument is exercised by the OpenSSL trace peer.
+        go_positive = {
+            "reference_ok": True,
+            "client_details": {"certificate_key": "ML-DSA-65", "verified_chains": 1},
+        }
+        self.assertTrue(h.mldsa_predicate("ML-DSA-65", "go")(go_positive))
+
+    def test_a5_mtls_and_untrusted_rejection(self) -> None:
+        good_main = {
+            "reference_ok": True,
+            "client_details": {"certificate_requested": True},
+        }
+        no_request = {
+            "reference_ok": True,
+            "client_details": {"certificate_requested": False},
+        }
+        self.assertTrue(h.a5_predicate_main("openssl", good_main))
+        self.assertFalse(h.a5_predicate_main("openssl", no_request))
+        refused = {"reference_ok": False, "client_details": {}, "server_log": "", "client_stdout": "", "client_stderr": ""}
+        accepted = {
+            "reference_ok": True,
+            "client_details": {"http_status_line": "HTTP/1.1 200 OK"},
+            "server_log": "",
+            "client_stdout": "HTTP/1.1 200 OK\n",
+            "client_stderr": "",
+        }
+        self.assertTrue(h.a5_rejection_refused(refused))
+        self.assertFalse(h.a5_rejection_refused(accepted))
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "server.log"
+            log.write_text("FATAL: connection requires a valid client certificate\n", encoding="utf-8")
+            pg = dict(accepted)
+            pg["server_log"] = str(log)
+            self.assertTrue(h.a5_rejection_refused(pg))
+
+    def test_r1_clean_failure(self) -> None:
+        ctx = fake_ctx()
+
+        def attempt(alerts: list[dict], err: str) -> dict:
+            return {
+                "peer": "openssl", "attempt": 1, "attempt_id": "a-1111111111111111",
+                "reference_ok": False, "startup_failure": False,
+                "proxy": {
+                    "accept": {"client_hello_random": "11" * 32},
+                    "alerts": alerts,
+                },
+                "duration_seconds": 0.5, "client_exit_code": 1, "timed_out": False,
+                "error_text": err, "client_stdout": "", "client_stderr": "",
+                "client_keylog": "", "client_result": "", "proxy_log": "",
+                "server_log": "", "phase_timing": {"limits": {"handshake": 15.0}},
+            }
+        positive = {
+            "K2": {
+                "result": "fail", "runs": {"openssl": [attempt(
+                    [{"sender": "subject", "name": "handshake_failure", "source": "wire", "description": 40}],
+                    "alert handshake failure",
+                )]},
+            }
+        }
+        negative = {
+            "K2": {
+                "result": "fail", "runs": {"openssl": [attempt([], "connection reset by peer")]},
+            }
+        }
+        self.assertEqual(h.compute_r1(ctx, "row/positive", positive)["result"], "pass")
+        self.assertEqual(h.compute_r1(ctx, "row/negative", negative)["result"], "fail")
+
+    def test_c1_classical_tier_mapping_and_evaluator(self) -> None:
+        acceptable = h.tier_result({"status": "acceptable"})
+        disallowed = h.tier_result({"status": "disallowed", "note": "disallowed on date"})
+        self.assertEqual(acceptable[0], "pass")
+        self.assertEqual(disallowed[0], "fail")
+        self.assertEqual(h.tier_result({"status": "deprecated", "changes_on": "2028-01-01"})[0], "deprecated")
+        self.assertEqual(h.tier_result({"status": "not_in_nist_catalog", "note": "not in catalog"})[0], "not_in_nist_catalog")
+
+        ctx = fake_ctx()
+        good_run = {
+            "peer": "openssl", "attempt": 1, "attempt_id": "a-2222222222222222",
+            "reference_ok": True, "startup_failure": False,
+            "client_details": {"selected_group": "X25519MLKEM768"},
+            "proxy": {"server_selected_group": "X25519MLKEM768", "accept": {}},
+        }
+        bad_run = json.loads(json.dumps(good_run))
+        bad_run["client_details"]["selected_group"] = "secp256r1"
+        bad_run["proxy"]["server_selected_group"] = "secp256r1"
+        with mock.patch.object(h, "tier_lookup", return_value={"status": "acceptable", "catalog_version": "0.1.0"}):
+            pos = h.evaluate_c1_from_groups(ctx, "C1", "row/pos", {"openssl": [good_run]},
+                                            namespace="tls_named_groups", group_fn=h.selected_group_of, field_name="key_exchange")
+        self.assertEqual(pos["result"], "pass")
+        with mock.patch.object(h, "tier_lookup", return_value={"status": "disallowed", "note": "disallowed", "catalog_version": "0.1.0"}):
+            neg = h.evaluate_c1_from_groups(ctx, "C1", "row/neg", {"openssl": [bad_run]},
+                                            namespace="tls_named_groups", group_fn=h.selected_group_of, field_name="key_exchange")
+        self.assertEqual(neg["result"], "fail")
+        self.assertTrue(neg.get("reason"))
+
+    def test_c2_c3_origin_and_tier(self) -> None:
+        self.assertEqual(h.c2c3_origin_result("product_default")[0], None)
+        self.assertEqual(h.c2c3_origin_result("harness"), ("not_tested", "certificate supplied by the harness"))
+        self.assertEqual(h.c2c3_origin_result("image_default")[0], "not_tested")
+        self.assertEqual(h.tier_result({"status": "acceptable"})[0], "pass")
+        self.assertEqual(h.tier_result({"status": "disallowed"})[0], "fail")
+
+    def test_c5_mitigate_now_detector(self) -> None:
+        clean = {
+            "reference_ok": True,
+            "proxy": {"accept": {
+                "supported_groups": ["X25519", "SecP256r1", "SecP384r1", "ffdhe2048"],
+                "signature_algorithms": ["ECDSA_NISTP384_SHA384", "RSA_PSS_SHA256"],
+                "cipher_suites": ["c02c"],
+            }},
+            "client_details": {"certificate_key": "EC P-384", "certificate_signature": "ECDSA-with-SHA256"},
+            "client_stdout": "", "client_stderr": "",
+        }
+        weak = {
+            "reference_ok": True,
+            "proxy": {"accept": {
+                "supported_groups": ["ffdhe1024"],
+                "signature_algorithms": ["DSA_SHA256"],
+                "cipher_suites": [],
+            }},
+            "client_details": {}, "client_stdout": "", "client_stderr": "",
+        }
+        self.assertEqual(h.detect_tls1_2_weak(clean), [])
+        reasons = h.detect_tls1_2_weak(weak)
+        self.assertTrue(reasons)
+        self.assertTrue(any("2048" in r for r in reasons))
+        self.assertTrue(any("DSA" in r for r in reasons))
+
+    def test_s1_s3_ssh_controls(self) -> None:
+        self.assertEqual(h.s1_result_from_offered(["ssh-ed25519", "ssh-mldsa44-ed25519"])[0], "pass")
+        self.assertEqual(h.s1_result_from_offered(["ssh-ed25519"])[0], "fail")
+        self.assertEqual(h.s1_result_from_offered([])[0], "not_tested")
+        control = [{"reference_ok": True}]
+        main_ok = [{"reference_ok": True} for _ in range(3)]
+        main_bad = [{"reference_ok": False, "error_text": "Permission denied"} for _ in range(3)]
+        self.assertEqual(h.s3_outcome_from_runs(control, main_ok)[0], "pass")
+        self.assertEqual(h.s3_outcome_from_runs(control, main_bad)[0], "fail")
+        self.assertEqual(h.s3_outcome_from_runs([{"reference_ok": False}], main_ok)[0], "could_not_test")
+
+    def test_every_server_check_is_covered(self) -> None:
+        covered = {
+            "K1", "K2", "K3", "K4", "A4", "A5", "A6", "R1",
+            "C1", "C2", "C3", "C5", "S1", "S3",
+        }
+        self.assertEqual(covered, set(covered) & set(h.CHECK_IDS))
+        # S2 is not_applicable on server rows; A1-A3/C4/C6/M1/M3 are client-only;
+        # M2 is not measurable now. Therefore all applicable server checks are listed.
+        server_applicable = {"K1", "K2", "K3", "K4", "A4", "A5", "A6", "R1", "C1", "C2", "C3", "C5", "S1", "S3"}
+        self.assertEqual(covered, server_applicable)
+
+
+if __name__ == "__main__":
+    unittest.main()

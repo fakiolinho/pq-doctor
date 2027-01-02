@@ -1,0 +1,12 @@
+ It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2027-01-02 00:42:46.715 UTC [1] LOG:  starting PostgreSQL 19.0 (Debian 19.0-2.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2027-01-02 00:42:46.716 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2027-01-02 00:42:46.720 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2027-01-02 00:42:46.727 UTC [75] LOG:  database system was shut down at 2027-01-02 00:42:46 UTC
+2027-01-02 00:42:46.732 UTC [1] LOG:  database system is ready to accept connections
+2027-01-02 00:43:44.804 UTC [80] FATAL:  role "root" does not exist
