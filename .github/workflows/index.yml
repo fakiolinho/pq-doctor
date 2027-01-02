@@ -46,6 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -55,6 +56,12 @@ jobs:
           uvx --with-requirements docs/requirements.txt python scripts/index_ci.py validate
           uvx --with-requirements docs/requirements.txt python scripts/index_ci.py check-changelog
           uvx --with-requirements docs/requirements.txt python scripts/index_ci.py check-notices
+      - run: uvx --with-requirements docs/requirements.txt python scripts/build_index.py
+      - name: Build dataset deposit bundle
+        run: uvx --with-requirements docs/requirements.txt python scripts/build_dataset_deposit.py
+      - name: Install librsvg for social cards
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+      - run: uvx --with-requirements docs/requirements.txt python scripts/build_index_site.py
       - name: Index generator tests
         run: uvx --with-requirements docs/requirements.txt python -m unittest scripts/test_index.py
 
