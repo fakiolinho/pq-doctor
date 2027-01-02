@@ -4,7 +4,8 @@ name: Public endpoints
 
 on:
   schedule:
-    - cron: "0 4 * * *"
+    # Scheduled jobs at the top of the hour are delayed by hours.
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -83,6 +84,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
       - name: Download and verify released pq-doctor binary
         id: binary
         run: |
