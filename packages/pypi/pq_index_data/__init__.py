@@ -6,6 +6,8 @@ from typing import Any, Literal, TypedDict
 
 __version__ = "1.1.7"
 SignatureVerdict = Literal["ready", "partial", "not_ready", "unknown", "interop_gap", "not_measured"]
+CheckResult = Literal["pass", "fail", "not_tested", "not_applicable", "could_not_test", "interop_gap"]
+ProfileLevel = Literal["pass", "fail", "incomplete", "not_evaluated"]
 VersionState = Literal["ready", "after_config", "not_ready", "depends_on_base", "unknown", "not_measured_below_floor"]
 StopPoint = Literal["before_client_hello", "before_server_hello", "after_certificate", "after_certificate_verify", "completed", "unknown"]
 
@@ -37,7 +39,8 @@ class IndexCase(TypedDict, total=False):
     certificate_signature: str
     profile_version: str
     checks: dict[str, dict[str, Any]]
-    levels: dict[str, str]
+    levels: dict[str, ProfileLevel]
+    higher_parameter_sets: CheckResult | None
 
 class IndexVariant(TypedDict, total=False):
     variant: str
