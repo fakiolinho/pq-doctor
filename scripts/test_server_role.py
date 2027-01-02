@@ -788,6 +788,9 @@ class ServerRoleProvenanceAndGateTests(unittest.TestCase):
             k2["runs"]["openssl"][0]["client_keylog"] = ""
             gate2 = h.server_consistency_gate({"row/key": valid_case({"K2": k2})}, run_id="r")
             self.assertEqual(len(gate2["key_log_files"]), 1)
+            k2["runs"]["openssl"][0]["probe_output"] = {"keylog": str(keylog)}
+            gate3 = h.server_consistency_gate({"row/key": valid_case({"K2": k2})}, run_id="r")
+            self.assertEqual(gate3["key_log_files"], [])
 
     def test_batch_product_adapters_and_configs(self) -> None:
         for pid in h.BATCH_S1_PRODUCTS + h.BATCH_S2_PRODUCTS:

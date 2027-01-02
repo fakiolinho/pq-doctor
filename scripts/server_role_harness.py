@@ -6034,7 +6034,8 @@ def server_consistency_gate(cases: dict[str, dict[str, Any]], *, ctx: "RunContex
                     for run_item in items or []:
                         if not isinstance(run_item, dict) or run_item.get("startup_failure"):
                             continue
-                        keylog_rel = str(run_item.get("client_keylog") or "")
+                        probe = run_item.get("probe_output") if isinstance(run_item.get("probe_output"), dict) else {}
+                        keylog_rel = str(run_item.get("client_keylog") or probe.get("keylog") or "")
                         keylog_path = ROOT / keylog_rel if keylog_rel else None
                         if not keylog_rel or not keylog_path or not keylog_path.is_file():
                             violations["key_log_files"].append({
