@@ -166,6 +166,13 @@ class FiveCheckTests(unittest.TestCase):
             self.assertTrue(entry.get("run_id"), cid)
             self.assertIn("expected_count", entry, cid)
 
+    def test_go_peer_build_summary_records_default_godebug_none(self) -> None:
+        summary = mpc.go_peer_build_summary()
+        self.assertEqual(summary.get("module_go"), "1.27")
+        self.assertEqual(summary.get("default_godebug"), "none")
+        self.assertIn("DefaultGODEBUG: none", summary.get("summary") or "")
+        self.assertTrue(str(summary.get("go_version") or "").startswith("go1.27"))
+
     def test_go_reference_server_default_mode_leaves_curve_preferences_nil(self) -> None:
         source = (ROOT / "index/harness/v2/reference_server.go").read_text(encoding="utf-8")
         self.assertNotIn("if len(cfg.CurvePreferences) == 0", source)

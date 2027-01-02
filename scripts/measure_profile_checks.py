@@ -815,11 +815,19 @@ def go_build_info(binary: Path) -> dict[str, Any]:
 def go_peer_build_summary() -> dict[str, Any]:
     binary = _cached_go_server()
     info = go_build_info(binary)
+    go_version = str(info.get("go_version") or "unknown")
+    module_go = str(info.get("module_go") or "unknown")
+    default_godebug = str(info.get("default_godebug") or "none")
+    if default_godebug != "none":
+        raise RuntimeError(f"Go peer binary {binary} records DefaultGODEBUG={default_godebug}, expected none")
+    if module_go != GO_MODULE_GO_VERSION:
+        raise RuntimeError(f"Go peer binary {binary} module go is {module_go!r}, expected {GO_MODULE_GO_VERSION!r}")
     summary = {
         "binary": binary.name,
-        "go_version": info.get("go_version") or "unknown",
-        "module_go": info.get("module_go") or "unknown",
-        "default_godebug": info.get("default_godebug") or "none",
+        "go_version": go_version,
+        "module_go": module_go,
+        "default_godebug": default_godebug,
+        "summary": f"{go_version}; module go {module_go}; DefaultGODEBUG: {default_godebug}",
     }
     if info.get("go_version_m"):
         summary["go_version_m"] = info["go_version_m"]

@@ -637,6 +637,10 @@ def evaluate_structured(check_id: str, data: dict[str, Any], row: dict[str, Any]
             if isinstance(entry.get("controls_provenance"), dict):
                 payload["controls_provenance"] = entry["controls_provenance"]
                 break
+        for entry in present:
+            if isinstance(entry.get("go_peer_build"), dict):
+                payload["go_peer_build"] = entry["go_peer_build"]
+                break
         merged_attribution = []
         for entry in present:
             for item in (entry.get("attempt_attribution") or []):
