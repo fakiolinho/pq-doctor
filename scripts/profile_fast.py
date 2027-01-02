@@ -1080,6 +1080,15 @@ def refresh_overlay(as_of: str) -> None:
     )
 
 
+def current_branch() -> str:
+    proc = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=str(ROOT), text=True, capture_output=True, timeout=30, check=False,
+    )
+    value = (proc.stdout or "").strip()
+    return value if value and value != "HEAD" else "main"
+
+
 def commit_batch(paths: list[str], message: str) -> None:
     existing = [p for p in dict.fromkeys(paths) if (ROOT / p).exists()]
     if not existing:
@@ -1090,31 +1099,33 @@ def commit_batch(paths: list[str], message: str) -> None:
     if not staged:
         return
     subprocess.run(["git", "commit", "-m", message], cwd=str(ROOT), check=True, timeout=300)
-    push = subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=str(ROOT), text=True, capture_output=True, timeout=300, check=False)
+    branch = current_branch()
+    push = subprocess.run(["git", "push", "origin", f"HEAD:{branch}"], cwd=str(ROOT), text=True, capture_output=True, timeout=300, check=False)
     print(f"[git] {message}: {time.time()-started:.2f}s push_rc={push.returncode}", flush=True)
 
 
 def verify_origin_overlay(run_id: str) -> tuple[bool, str]:
-    """Every run ends by proving its run id is present on origin/main."""
+    """Every run ends by proving its run id is present on the current origin branch."""
+    branch = current_branch()
     fetch = subprocess.run(
-        ["git", "fetch", "origin", "main"],
+        ["git", "fetch", "origin", branch],
         cwd=str(ROOT), text=True, capture_output=True, timeout=300, check=False,
     )
     if fetch.returncode != 0:
-        return False, f"git fetch origin main failed: {(fetch.stderr or fetch.stdout).strip()[:300]}"
+        return False, f"git fetch origin {branch} failed: {(fetch.stderr or fetch.stdout).strip()[:300]}"
     rev_proc = subprocess.run(
-        ["git", "rev-parse", "origin/main"], cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
+        ["git", "rev-parse", f"origin/{branch}"], cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
     )
     rev = (rev_proc.stdout or "").strip()
     summary_rel = f"index/results/overlays/profile-1.1/fast-pass/{run_id}/summary.json"
     exists = subprocess.run(
-        ["git", "cat-file", "-e", f"origin/main:{summary_rel}"],
+        ["git", "cat-file", "-e", f"origin/{branch}:{summary_rel}"],
         cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
     )
     if exists.returncode != 0:
-        return False, f"origin/main {rev or 'unknown'} does not contain {summary_rel}"
+        return False, f"origin/{branch} {rev or 'unknown'} does not contain {summary_rel}"
     show = subprocess.run(
-        ["git", "show", f"origin/main:{summary_rel}"],
+        ["git", "show", f"origin/{branch}:{summary_rel}"],
         cwd=str(ROOT), text=True, capture_output=True, timeout=60, check=False,
     )
     try:
@@ -1122,16 +1133,16 @@ def verify_origin_overlay(run_id: str) -> tuple[bool, str]:
     except json.JSONDecodeError:
         summary = {}
     if str(summary.get("run_id") or "") != run_id:
-        return False, f"origin/main {rev} summary for {run_id} reports run_id={summary.get('run_id')!r}"
+        return False, f"origin/{branch} {rev} summary for {run_id} reports run_id={summary.get('run_id')!r}"
     cited = subprocess.run(
-        ["git", "grep", "-q", run_id, "origin/main", "--",
+        ["git", "grep", "-q", run_id, f"origin/{branch}", "--",
          "index/results/overlays/profile-1.1/cases",
          "index/results/overlays/profile-1.1/index.json"],
         cwd=str(ROOT), text=True, capture_output=True, timeout=120, check=False,
     )
     if cited.returncode != 0:
-        return False, f"origin/main {rev} overlay does not cite run id {run_id}"
-    return True, f"origin/main {rev} contains and cites run {run_id}"
+        return False, f"origin/{branch} {rev} overlay does not cite run id {run_id}"
+    return True, f"origin/{branch} {rev} contains and cites run {run_id}"
 
 
 def main() -> int:
