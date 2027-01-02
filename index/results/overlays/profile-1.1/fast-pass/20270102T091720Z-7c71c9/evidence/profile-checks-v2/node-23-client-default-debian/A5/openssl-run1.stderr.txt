@@ -1,0 +1,23 @@
+attempt_id=a-23fd3925e8e147cb
+node:internal/tls/secure-context:70
+    context.setCert(cert);
+            ^
+
+Error: error:03000072:digital envelope routines::decode error
+    at node:internal/tls/secure-context:70:13
+    at Array.forEach (<anonymous>)
+    at setCerts (node:internal/tls/secure-context:68:3)
+    at configSecureContext (node:internal/tls/secure-context:191:5)
+    at Object.createSecureContext (node:_tls_common:113:3)
+    at Object.connect (node:_tls_wrap:1764:48)
+    at Agent.createConnection (node:https:173:22)
+    at Agent.createSocket (node:_http_agent:324:26)
+    at Agent.addRequest (node:_http_agent:276:10)
+    at new ClientRequest (node:_http_client:347:16) {
+  opensslErrorStack: [ 'error:0A00018F:SSL routines::ee key too small' ],
+  library: 'digital envelope routines',
+  reason: 'decode error',
+  code: 'ERR_OSSL_EVP_DECODE_ERROR'
+}
+
+Node.js v23.11.1
